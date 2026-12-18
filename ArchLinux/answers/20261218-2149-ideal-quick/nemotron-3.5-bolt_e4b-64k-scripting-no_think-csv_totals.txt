@@ -1,0 +1,18 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Use awk to read the CSV, skip the header, sum salaries by department,
+# and then sort the output by department name.
+awk -F',' 'NR > 1 {
+    department = $2;
+    salary = $3;
+    salaries[department] += salary;
+} END {
+    for (dept in salaries) {
+        print dept, salaries[dept];
+    }
+}' data.csv | sort
+```

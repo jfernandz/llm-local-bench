@@ -1,0 +1,24 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+if [ "$#" -ne 1 ]; then
+    echo "usage: script.sh DIR" >&2
+    exit 2
+fi
+
+DIR="$1"
+
+if [ ! -d "$DIR" ]; then
+    exit 3
+fi
+
+# Count regular files directly inside the directory
+# find "$DIR" -maxdepth 1 -type f -print | wc -l
+# Using a glob pattern for simplicity and efficiency on most systems
+count=$(find "$DIR" -maxdepth 1 -type f | wc -l)
+
+echo "$count"
+```

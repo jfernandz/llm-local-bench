@@ -1,0 +1,59 @@
+=== REASONING ===
+
+=== ANSWER ===
+We need to write a Python function top_k_words(text, k). The function should return the list of the k most frequent words in the text. Requirements:
+
+- Case-insensitive: so we should convert text to lower case.
+- Ignore punctuation: we need to strip punctuation from the text. The text may contain punctuation, but we only consider words as sequences of alphabetic characters? Or we need to remove punctuation characters. Typically, we can use regex to find words: sequences of letters (maybe also digits? Usually words are alphabetic). We'll treat any sequence of letters (a-z) as a word. We'll ignore punctuation, i.e., remove non-alphabetic characters, but also consider apostrophes? Typically, we can just split on non-alphabetic characters. We'll use re.findall(r'\b[a-z]+\b', text.lower()) or re.findall(r'[a-z]+', text.lower()). That will extract all lowercase letter sequences.
+
+- Ties broken alphabetically: when counts are equal, we sort by word alphabetically. Since we want the top k words, we need to sort by frequency descending, then for equal frequency, by word ascending. Then take the first k.
+
+Implementation steps:
+1. Import re.
+2. Convert text to lower.
+3. Find all words: re.findall(r'[a-z]+', text.lower()) - this ignores digits and punctuation.
+4. Count frequencies: use collections.Counter.
+5. Sort the items: sorted by (-count, word) because we want descending count and ascending word.
+6. Return the first k words: [word for word, count in sorted_items[:k]].
+
+Edge cases: k might be larger than number of unique words, then we return all words. k might be <=0? Should handle: if k <=0, return empty list. Also, if text is empty, return empty.
+
+We need to return only the code. So we output the function definition.
+
+Let's write it.
+
+We'll include necessary imports. We'll use re and collections.
+
+We'll also handle that k might be None? But we'll assume integer.
+
+Write code:
+
+def top_k_words(text, k):
+    import re
+    from collections import Counter
+    # Extract words
+    words = re.findall(r'[a-z]+', text.lower())
+    # Count
+    counts = Counter(words)
+    # Sort
+    sorted_items = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+    # Return top k
+    return [word for word, count in sorted_items[:k]]
+
+But careful: if k > len(sorted_items), we return all. That's fine.
+
+We can also handle k<=0: return [].
+
+Let's incorporate that.
+
+We'll produce final code.</think>```python
+def top_k_words(text, k):
+    import re
+    from collections import Counter
+    if k <= 0:
+        return []
+    words = re.findall(r'[a-z]+', text.lower())
+    counts = Counter(words)
+    sorted_items = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+    return [word for word, count in sorted_items[:k]]
+```

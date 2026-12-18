@@ -1,0 +1,28 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def to_snake_case(s):
+    """
+    Converts camelCase or PascalCase names to snake_case, treating acronyms 
+    as a single word (e.g., "HTTPServerError" -> "http_server_error").
+    """
+    # 1. Insert a space before any uppercase letter that is followed by a lowercase letter 
+    #    (Handles PascalCase/camelCase transitions like 'S' in 'Server')
+    s = re.sub(r'([A-Z])([a-z])', r' \1\2', s)
+    
+    # 2. Insert a space before any uppercase letter that is preceded by a lowercase letter 
+    #    (Handles camelCase transitions like 'S' in 'serverS')
+    s = re.sub(r'([a-z])([A-Z])', r'\1 \2', s)
+    
+    # 3. Handle acronyms followed by a word (e.g., 'HTTP' followed by 'Server')
+    #    This pattern looks for an uppercase letter followed by an uppercase letter 
+    #    that is itself followed by a lowercase letter, and inserts a space before 
+    #    the last uppercase letter of the acronym group.
+    s = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1 \2', s)
+    
+    # 4. Convert to lowercase and replace spaces with underscores
+    return s.lower().replace(' ', '_')
+```

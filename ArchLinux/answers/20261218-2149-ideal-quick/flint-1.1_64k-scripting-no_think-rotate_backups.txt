@@ -1,0 +1,40 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Directory to operate in
+dir="backups"
+
+# Create an array of backup files matching the pattern
+backups=( "$dir"/backup-*.tar )
+
+# If no backups, exit
+if [ ${#backups[@]} -eq 0 ]; then
+    exit 0
+fi
+
+# Sort backups by date in filename (YYYY-MM-DD format sorts lexicographically)
+IFS=$'\n' sorted=($(sort <<< "${backups[@]}")); unset IFS
+
+# Count total backups
+total=${#sorted[@]}
+
+# Determine how many to keep (max 3)
+if [ $total -le 3 ]; then
+    exit 0
+fi
+
+# Keep the three most recent (last three after sorting ascending)
+keep_count=3
+for (( i=total-1; i>=total-keep_count; i-- )); do
+    echo "Keeping: ${sorted[i]}"
+done
+
+# Delete all except the three most recent
+for (( i=0; i<total-keep_count; i++ )); do
+    echo "Deleting: ${sorted[i]}"
+    rm -f "${sorted[i]}"
+done
+```

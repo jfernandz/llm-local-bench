@@ -1,0 +1,27 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+from collections import Counter
+
+def top_k_words(text, k):
+    # Convert to lowercase and remove punctuation
+    text = text.lower()
+    words = re.findall(r'\b\w+\b', text)
+
+    # Count word frequencies
+    word_counts = Counter(words)
+
+    # Convert to a list of (word, frequency) tuples
+    items = list(word_counts.items())
+
+    # Sort: Primary key is frequency (descending), secondary key is word (alphabetical ascending)
+    # We use -count for descending order of frequency in Python's standard sort
+    items.sort(key=lambda item: (-item[1], item[0]))
+
+    # Extract the top k words
+    top_k = [item[0] for item in items[:k]]
+
+    return top_k
+```

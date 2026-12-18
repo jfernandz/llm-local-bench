@@ -1,0 +1,7 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+awk '{count[$1]++} END {for (ip in count) print count[ip], ip}' access.log | sort -k1,1nr -k2,2 | head -n 3
+```

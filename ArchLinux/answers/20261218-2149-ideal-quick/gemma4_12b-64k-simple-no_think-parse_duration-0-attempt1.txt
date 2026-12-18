@@ -1,0 +1,30 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def parse_duration(s):
+    units = {
+        'd': 86400,
+        'h': 3600,
+        'm': 60,
+        's': 1
+    }
+    total_seconds = 0
+    # Regex to find pairs of digits and the following unit character
+    matches = re.findall(r'(\d+)([dhms])', s)
+    
+    for value, unit in matches:
+        total_seconds += int(value) * units[unit]
+        
+    # Handle trailing seconds if no unit is provided (e.g., "90s" matches, but "90" wouldn't)
+    # If the string ends in digits without a unit, they are treated as seconds.
+    # However, based on your examples, the unit is always present.
+    
+    # Handle cases where only seconds are provided without a letter (if applicable)
+    if not matches and s.isdigit():
+        return int(s)
+
+    return total_seconds
+```

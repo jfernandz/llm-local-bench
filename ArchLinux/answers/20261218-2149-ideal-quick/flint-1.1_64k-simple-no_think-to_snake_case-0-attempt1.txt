@@ -1,0 +1,19 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+def to_snake_case(s):
+    # Insert underscore before uppercase letters (except first character)
+    # Then convert to lowercase
+    result = []
+    prev = None
+    for i, ch in enumerate(s):
+        if ch.isupper() and i > 0:
+            # Check if previous character is lowercase or digit -> insert underscore
+            # Also check if next character is lowercase -> insert underscore (for consecutive uppercase)
+            if prev.islower() or prev.isdigit() or (not s[i+1:].isalpha() if i+1 < len(s) else False):
+                result.append('_')
+        result.append(ch.lower())
+        prev = ch
+    return ''.join(result)
+```

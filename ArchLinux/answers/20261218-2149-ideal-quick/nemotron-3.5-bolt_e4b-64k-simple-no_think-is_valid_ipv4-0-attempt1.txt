@@ -1,0 +1,24 @@
+=== REASONING ===
+
+=== ANSWER ===
+def is_valid_ipv4(s):
+    parts = s.split('.')
+    if len(parts) != 4:
+        return False
+
+    for part in parts:
+        if not part.isdigit():
+            return False
+        if not part:  # Handles empty strings resulting from consecutive dots like "1..2.3"
+            return False
+        if len(part) > 1 and part.startswith('0'):  # Disallow leading zeros (e.g., "01")
+            return False
+        try:
+            num = int(part)
+            if not (0 <= num <= 255):
+                return False
+        except ValueError:
+            # Should be covered by isdigit(), but for robustness
+            return False
+
+    return True

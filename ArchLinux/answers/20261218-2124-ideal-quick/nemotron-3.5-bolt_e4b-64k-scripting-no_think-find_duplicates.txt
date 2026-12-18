@@ -1,0 +1,33 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+find . -maxdepth 1 -type f ! -name "$(basename "$0")" -print0 | while IFS= read -r -d $'\0' file; do
+    # Calculate a hash for the file content
+    hash=$(sha256sum "$file" | cut -d ' ' -f 1)
+    # Store file paths grouped by hash in an associative array
+    # This requires Bash 4+
+    declare -A hashes
+    hashes["$hash"]+="$file\n"
+done
+
+# Re-iterate or use the collected data to find duplicates
+# Since we need to process files to build the map first, a two-pass approach is simplest.
+# Rerunning find to populate the map for clarity/simplicity in a single script structure
+declare -A hashes
+find . -maxdepth 1 -type f ! -name "$(basename "$0")" -print0 | while IFS= read -r -d $'\0' file; do
+    hash=$(sha256sum "$file" | cut -d ' ' -f 1)
+    hashes["$hash"]="${hashes["$hash"]} $file"
+done
+
+# Print paths for hashes associated with more than one file
+for hash in "${!hashes[@]}"; do
+    files_list="${hashes[$hash]}"
+    # Use awk or similar to split the space-separated list and count
+    count=$(echo "$files_list" | wc -w)
+    if [ "$count" -gt 1 ]; then
+        echo "$files_list" | tr ' ' '\n'
+    fi
+done
+```

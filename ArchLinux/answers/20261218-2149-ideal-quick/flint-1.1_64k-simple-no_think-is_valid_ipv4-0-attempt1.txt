@@ -1,0 +1,15 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+def is_valid_ipv4(s):
+    parts = s.split('.')
+    if len(parts) != 4:
+        return False
+    for part in parts:
+        if not part or not part.isdigit() or (len(part) > 1 and part[0] == '0') or len(part) > 1 and not part[0].isdigit():
+            return False
+        if not 0 <= int(part) <= 255:
+            return False
+    return True
+```

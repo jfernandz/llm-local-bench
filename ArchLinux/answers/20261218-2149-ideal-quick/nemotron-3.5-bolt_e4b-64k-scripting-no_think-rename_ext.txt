@@ -1,0 +1,27 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Initialize a counter to track which file is being processed
+count=0
+
+# Find all files ending in .jpeg, safely handling spaces
+find . -maxdepth 1 -type f -name "*.jpeg" | while IFS= read -r filepath; do
+    # Increment the counter for each found file
+    count=$((count + 1))
+
+    # Check if the count is odd (i.e., process every other file, starting from the 1st)
+    # The requirement is "Leave every other file untouched", meaning we modify the 1st, 3rd, 5th, etc.
+    # If we want to modify 1st, 3rd, 5th, we check if count % 2 != 0
+    if (( count % 2 != 0 )); then
+        # Construct the new filename by replacing .jpeg with .jpg
+        # Use parameter expansion for robust renaming, handling spaces automatically
+        new_filename="${filepath%.jpeg}.jpg"
+
+        # Perform the rename
+        mv "$filepath" "$new_filename"
+    fi
+done
+```

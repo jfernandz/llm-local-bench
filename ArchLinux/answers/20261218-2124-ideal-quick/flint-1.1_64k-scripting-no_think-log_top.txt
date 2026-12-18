@@ -1,0 +1,39 @@
+=== REASONING ===
+
+=== ANSWER ===
+We need to write a bash script that reads access.log, parses each line: IP METHOD PATH STATUS. Count requests per IP, then output top 3 IPs by count, descending, one per line "COUNT IP". If ties? The problem says "the three IP addresses with the most requests, most frequent first". Typically if ties, we need some tie-breaking? Not specified. Could sort by count then IP? Usually if tie, maybe by IP lexicographically? The problem statement doesn't specify. I'll assume sort by count descending, then IP ascending (or just by count, and if ties maybe any order? But for determinism, I'll sort by count then IP). Also note: The file access.log in current directory.
+
+We need to write a bash script. Could use awk or sort/uniq. I'll use awk to count, then sort. Let's design:
+
+awk '{ count[$1]++ } END { for (i in count) print count[i], i }' access.log | sort -k1,1nr -k2,2 | head -n 3
+
+But sort -k1,1nr sorts numerically on first field, then by second field (IP) as string. That gives ties by IP ascending. That's fine.
+
+Alternatively use sort -k1,1 -k2,2 but need numeric descending for count. I'll do: sort -k1,1nr -k2,2. Then head -3.
+
+But ensure output format: "COUNT IP" (space separated). The awk prints count and IP, so that's fine.
+
+Edge cases: If less than 3 IPs, just print all. head -3 will do that.
+
+Also consider that the file might not exist? But assume it exists.
+
+Write the script as:
+
+#!/bin/bash
+awk '{ count[$1]++ } END { for (i in count) print count[i], i }' access.log | sort -k1,1nr -k2,2 | head -n 3
+
+But we need to output only the script in a single code block. The instruction says: "Return only the bash script in a single code block." So we output just the script.
+
+I'll make it a complete script with shebang? Usually they want just the commands, but we can include shebang. I'll include #!/bin/bash for clarity.
+
+Also consider using awk to directly output top 3 without sort? Could use sort inside awk but not needed.
+
+I'll produce:
+
+#!/bin/bash
+awk '{ count[$1]++ } END { for (i in count) print count[i], i }' access.log | sort -k1,1nr -k2,2 | head -n 3
+
+Make sure to use single quotes properly. I'll write it as a code block.</think>```bash
+#!/bin/bash
+awk '{ count[$1]++ } END { for (i in count) print count[i], i }' access.log | sort -k1,1nr -k2,2 | head -n 3
+```

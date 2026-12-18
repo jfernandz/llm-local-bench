@@ -1,0 +1,29 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+def parse_duration(s):
+    total = 0
+    i = 0
+    n = len(s)
+    while i < n:
+        j = i
+        while j < n and s[j].isdigit():
+            j += 1
+        if j == i:
+            break
+        num = int(s[i:j])
+        unit = s[j] if j < n else None
+        if unit == 'd':
+            total += num * 86400
+        elif unit == 'h':
+            total += num * 3600
+        elif unit == 'm':
+            total += num * 60
+        elif unit == 's':
+            total += num
+        else:
+            break
+        i = j + 1 if j < n else n
+    return total
+```

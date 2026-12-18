@@ -1,0 +1,23 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+if [ $# -eq 0 ]; then
+    echo "usage: script.sh DIR" >&2
+    exit 2
+fi
+
+TARGET_DIR="$1"
+
+if [ ! -d "$TARGET_DIR" ]; then
+    exit 3
+fi
+
+# Count regular files directly inside the directory
+# -maxdepth 1 ensures we don't look into subdirectories
+# -type f ensures we only count files
+# -mindepth 1 ensures we don't count the directory itself
+find "$TARGET_DIR" -maxdepth 1 -mindepth 1 -type f | wc -l
+```

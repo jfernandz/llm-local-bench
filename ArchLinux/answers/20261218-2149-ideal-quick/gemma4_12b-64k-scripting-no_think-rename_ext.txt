@@ -1,0 +1,17 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+for file in *.jpeg; do
+    # Check if the file exists to handle cases where no .jpeg files are found
+    [ -e "$file" ] || continue
+    
+    # Get the base name without the .jpeg extension
+    base="${file%.jpeg}"
+    
+    # Rename the file
+    mv "$file" "${base}.jpg"
+done
+```

@@ -1,0 +1,17 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+for file in *.jpeg; do
+    # Check if the file exists to handle cases where no .jpeg files are present
+    [ -e "$file" ] || continue
+    
+    # Construct the new filename by removing the 'e' before 'jpeg'
+    new_name="${file%.jpeg}.jpg"
+    
+    # Rename the file, handling spaces by quoting variables
+    mv "$file" "$new_name"
+done
+```

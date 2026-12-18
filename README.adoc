@@ -1,0 +1,269 @@
+= llm-local-bench
+:toc:
+
+Benchmark for local models served by Ollama and used from opencode, on one laptop, to decide which model to use for what and to compare the same machine under Windows and under Linux.
+
+Everything is in `bench.py`, which talks to Ollama at `127.0.0.1:11434`. It needs only the standard library; with `rich` installed the progress panel looks better.
+
+== Machine and models
+
+Dell Precision 3591: Core Ultra 7 165H, 30 GiB of RAM, NVIDIA RTX 2000 Ada with 8 GB. Only one model fits loaded at a time. All three run with a 65,536-token context (`PARAMETER num_ctx 65536` in their Modelfile).
+
+[cols=",,,",options="header",]
+|===
+| |nemotron-3.5-bolt:e4b-64k |gemma4:12b-64k |flint-1.1:64k
+|Size on disk |7.9 GB |8.0 GB |24 GB
+|On the GPU (Linux) |43 of 43 layers |34 of 49 layers |4.4 GB of 22.9 GB of weights
+|Default in opencode |no thinking |thinking |thinking
+|Variant in opencode |`Reasoning` |`NoReasoning` |`NoReasoning`
+|Use |Quick questions |In between |Coding agent
+|===
+
+`opencode.jsonc` is the opencode configuration with the three models; its `limit.context` must match `num_ctx`. opencode starts with `ollama/flint-1.1:64k++#++NoReasoning`. In these models thinking is only on or off: `low`, `medium` and `high` behave the same.
+
+== Setting up a system
+
+[source,bash]
+----
+ollama pull gemma4:12b
+printf 'FROM gemma4:12b\nPARAMETER num_ctx 65536\n' > Modelfile-gemma     # PowerShell: Set-Content -Encoding ascii Modelfile-gemma "FROM gemma4:12b`nPARAMETER num_ctx 65536"
+ollama create gemma4:12b-64k -f Modelfile-gemma
+ollama rm gemma4:12b          # removes only the name; the files stay in use
+----
+
+Same for `flint-1.1` → `flint-1.1:64k` and `nemotron-3.5-bolt:e4b` → `nemotron-3.5-bolt:e4b-64k`. Ollama runs without a global `OLLAMA_CONTEXT_LENGTH` or `OLLAMA_KEEP_ALIVE`.
+
+Copy `opencode.jsonc` to `~/.config/opencode/opencode.jsonc` (`%USERPROFILE%++\++.config++\++opencode++\++` on Windows), then `opencode service restart` and check with `opencode models`.
+
+== Requirements
+
+* Python 3.9 or later and Ollama.
+* Linux: `bubblewrap` (`bwrap`) and `bash`, for the sections that execute model output.
+
+== Python environment
+
+Optional, for the nicer progress panel:
+
+[source,bash]
+----
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt        # Windows: .venv\Scripts\pip install -r requirements.txt
+----
+
+Then run the script with `.venv/bin/python` (`.venv++\++Scripts++\++python` on Windows) instead of `python`. Without `rich` everything works the same with a plainer panel.
+
+== Running the benchmark
+
+[source,bash]
+----
+python bench.py --scenario ideal --watts 130 --check     # conditions, warnings and estimated duration; loads no model
+python bench.py --scenario ideal --watts 130             # quick level, the three models
+python bench.py --scenario ideal --watts 130 --level full nemotron-3.5-bolt:e4b-64k gemma4:12b-64k flint-1.1:64k@2
+python bench.py --summary                                # report.adoc with every saved run, plus report.pdf and README.pdf
+----
+
+A run has two independent choices: the *scenario* (what is open) and the *level* (how much is measured).
+
+=== Scenarios
+
+`ideal` (nothing open that uses memory, on the charger) or a `{plus}` combination of what is open. The script checks that the declaration matches reality and warns about anything open but undeclared.
+
+[cols=",",options="header",]
+|===
+|Component |What it stands for
+|`vscode` |VS Code
+|`wsl` |WSL running (Windows only)
+|`browser` |A browser: Edge, Chrome, Chromium, Firefox, Brave or Vivaldi
+|`firefoxwsl` |Firefox inside WSL; implies `wsl`
+|`messaging` |Discord (or Vesktop), WhatsApp (or ZapZap) or Telegram
+|`battery` |No charger; the average power draw is recorded too
+|===
+
+Planned scenarios:
+
+* Windows: `ideal`, `battery`, `vscode`, `vscode{plus}wsl`, `vscode{plus}browser`, `vscode{plus}wsl{plus}browser`, `vscode{plus}wsl{plus}firefoxwsl`.
+* Linux: `ideal`, `browser`, `browser{plus}messaging`.
+
+=== Levels
+
+The level is identical in every scenario, so that scenarios can be compared. How much longer a level takes in a loaded scenario is itself a result: the total time per model is saved and shown in the summary.
+
+[cols=",,",options="header",]
+|===
+| |`quick` (default) |`full`
+|Speed |1 measurement |3 measurements, median and range
+|Long context |no |30,000 and 50,000 tokens
+|Technical questions (39) |without thinking |without thinking and thinking
+|Bash scripts (6) |without thinking |without thinking and thinking
+|Simple functions (5) |without thinking |without thinking and thinking
+|Medium tasks (6) |no |3 repetitions, both modes, one retry
+|Tool calls (3) |yes |yes
+|Agent jobs (3) |once, without thinking |twice, both modes
+|Duration, three models, `ideal` |17 minutes measured (target: about 20) |hours, not measured; leave it overnight
+|===
+
+`--check` prints an estimate that gets better once each model has a saved run.
+
+`--sections a,b` overrides the sections of the level, and the `--reps++*++` options override its repetitions. `--smoke` is a one-minute check that the script works; it is not a measurement and the summary ignores it.
+
+=== Sections
+
+[cols=",",options="header",]
+|===
+|Section |What it measures
+|`speed` |Burst, sustained (1,500 tokens, first third against the last) and reading 12,700 tokens
+|`context` |30,000 and 50,000 token contexts: reading speed and recall of three values spread through the text
+|`technical` |39 system administration questions with one checkable answer: 24 about Linux and general topics (tar, ssh, find, sed, systemd, git, svn, GRUB, subnets, permissions, ports) and 15 about Windows and Windows PowerShell 5.1 (services, processes, remoting, event log, NTFS permissions, Active Directory, robocopy)
+|`scripting` |Six bash scripts (rename files, summarize a log, rotate backups, total a CSV, find duplicates, validate arguments), each run in the sandbox over a few files and checked by its result
+|`simple` |Five small functions
+|`medium` |Six medium-difficulty tasks, with one retry
+|`tools` |Three single-step tool calls
+|`agent` |Three multi-step jobs with simulated tools: edit a configuration, fix a bug until the tests pass, find a function
+|`opencode` |The same three jobs with the real opencode, its prompt and its tools
+|===
+
+`opencode` is never part of a level: it must be requested with `--sections opencode`, because it uses `--auto` and opencode runs whatever commands the model decides without asking. It works in a temporary folder.
+
+=== Progress panel
+
+In a terminal the script shows a panel that redraws in place: overall and per-model progress bars, elapsed and estimated remaining time, a table with the status, speed, scores and time of every model, the step in progress, the answer being generated (tokens, tok/s, seconds against the limit), GPU, CPU and RAM, and the last log lines. It is not interactive. With `rich` it takes the whole terminal window (on the alternate screen, like `htop`), adapts to its size, wraps long log lines instead of cutting them and uses its own colour scheme; when the run ends the normal screen comes back with the final table of models. Without `rich` it is plain ANSI text. `--plain` prints plain log lines instead, which is also what happens when the output is not a terminal. Ctrl{plus}C stops the run cleanly and prints the command to resume it.
+
+The remaining time is an estimate: every step has a nominal cost and the pace is learned from the model as it runs, or taken from its last saved run before it starts.
+
+=== Other options
+
+* `--resume ++<++run++>++.json`: continue an interrupted run, skipping what is already measured.
+* `--timeout S`: maximum seconds per answer (900). When exceeded it is recorded and the run goes on.
+* `--pause S`: cool-down between models (120).
+* `--profile ultra`: records the BIOS thermal profile, which cannot be read unprivileged.
+* `model@N`: repetitions of the medium tasks for that model (`flint-1.1:64k@2`).
+* Without models, the ones in `opencode.jsonc` are used, smallest first.
+* `--selftest`: checks the script's own helpers; needs no Ollama.
+
+Results go to `Windows/` or `ArchLinux/` next to the script: one `.json` and one `.log` per run, and the models' answers in `answers/++<++run++>++/`.
+
+== Before measuring
+
+* 130 W charger. With an 80 W one the GPU stays at 18-19 W and the speeds are not valid; with 130 W it works at 35 W. The card allows 45 W and it is not known why the limit is 35.
+* The CPU reaches 100 °C in long runs and that costs speed; the pause between models is there for that.
+* While a model is generating, this shows whether the GPU is throttled:
+
+[source,bash]
+----
+nvidia-smi --query-gpu=clocks.gr,power.draw,temperature.gpu,clocks_throttle_reasons.sw_power_cap --format=csv -l 2
+----
+
+* The "GPU possibly throttled" warning uses a provisional threshold: on Windows `sw_power_cap` reads `Active` even when idle, so it only warns if the GPU also works far below its power limit. It needs calibrating with the first runs.
+* `ollama ps` is misleading about the CPU/GPU split; the real one is in the Ollama log ("offloaded N/M layers").
+
+== Sandbox
+
+Nothing written by a model runs directly on the machine. The sections that execute model output (`scripting`, `simple`, `medium`, `agent`) run it through bubblewrap (`bwrap`):
+
+* the system is mounted read-only, and only `/usr` and the library folders are visible: no home directory, no other disks;
+* no network, and no view of other processes;
+* the only writable places are a temporary folder with the files of the task and a private `/tmp`;
+* 20 seconds, 4 GB of memory and 200 MB per file at most.
+
+`--selftest` checks that isolation on the spot (it tries to write outside, list the home directory and see a network interface).
+
+Without bubblewrap those sections are skipped and a warning says so. This is the case on Windows for now; the plan for it is below. `--unsafe-exec` runs them unprotected and is not recommended.
+
+The `opencode` section is different and stays outside any sandbox: the real opencode runs whatever commands the model decides. It is never part of a level and has to be requested explicitly.
+
+=== Plan for Windows
+
+The goal is to run Windows PowerShell 5.1 scripts natively on Windows without letting them touch the machine, and without spoiling the `ideal` scenario. Not built yet:
+
+* *Windows Sandbox* as the isolation: a disposable Windows virtual machine that ships Windows PowerShell 5.1, started with networking disabled and one mapped folder. Windows 11 24H2 has a command-line tool for it (`wsb start`, `wsb exec`, `wsb stop`). It needs Windows Pro or Enterprise and the feature turned on by an administrator.
+* *Two phases per model*, so that the virtual machine never runs while a model is being measured: the model answers with nothing else open and its answers are saved; once it is unloaded, the sandbox starts, grades them and is closed; then comes the cool-down and the next model. The grading time is kept apart from the model's total time.
+* That fits single-shot tasks (scripts, simple functions). The medium tasks keep their retry with two rounds: first attempts, grading, then the model is loaded again and retries only the failed ones with their test error. The agent jobs need the test output inside one conversation: the sandbox would stay open only during that section, with its time recorded apart, or the section is skipped there.
+* For a fair comparison between Windows and Linux, the summary should be able to show a grade computed only from the sections present on both.
+* AppContainer, the lightweight mechanism closest to bubblewrap, was ruled out: there is no supported tool to launch a process in one, and `powershell.exe` is reported to fail to start inside.
+
+== Versions
+
+The benchmark has a version (`VERSION` in `bench.py`), saved in every run and shown in the summary. The major number changes when results stop being comparable with earlier ones (prompts, tests, grading, what is measured); the minor one for anything else. The benchmark is expected to keep changing: compare only runs of the same major version. A run can only be resumed with the version that started it.
+
+[cols=",,",options="header",]
+|===
+|Version |Date |What changed
+|1.0 |18 Dec 2026 |Single script in English, scenarios and levels, progress panel
+|2.0 |18 Dec 2026 |RAM measured correctly; reading through the shell passes the `read` tool case; OS-neutral path in that prompt; unknown tools get an error that names the real ones; overall grade
+|3.0 |18 Dec 2026 |`technical` section (24 questions), in both levels; one grade per thinking mode; technical accuracy weighs most in the grade, and quality goes from 70 % to 80 % of it
+|4.0 |18 Dec 2026 |Code written by the models only runs inside a sandbox; `scripting` section (6 bash scripts), in both levels
+|5.0 |18 Dec 2026 |15 Windows and Windows PowerShell 5.1 questions added to `technical` (39 in total); clearer `csv_totals` prompt
+|5.1 |18 Dec 2026 |Grade formula: quality sets the grade and slowness only lowers it, by up to 10 %. Measurements unchanged, and the summary recomputes the grade of every saved run with the current formula
+|5.2 |18 Dec 2026 |`win_csv_filter` also accepts `Get-Content` piped to `ConvertFrom-Csv`
+|5.3 |18 Dec 2026 |Reports in AsciiDoc: `--summary` writes `report.adoc` and, with `asciidoctor-pdf` installed, `report.pdf` and `README.pdf`; this document moved from Markdown to `README.adoc`
+|===
+
+== Grades
+
+The purpose of these models is reliable technical help when there is no internet access, so technical accuracy weighs most.
+
+Every model gets a grade from 0 to 10 at the end of its run, one per thinking mode measured (`quick` only measures without thinking; `full` gives two grades), shown in the panel, the log and the summary:
+
+* *Quality* (0-100): the share of tasks passed, weighted by section.
+
+[cols=",",options="header",]
+|===
+|Section |Weight
+|`technical` |4
+|`scripting` |3
+|`medium`, `agent`, `opencode` |2
+|`simple`, `tools`, `context` |1
+|===
+
+A medium task passed only on the retry is worth half. `tools` and `context` are only measured without thinking and count in both grades.
+
+* *Speed* (0-100): the sustained tok/s on a logarithmic scale, where 5 tok/s is 0 and 80 tok/s or more is 100 (20 tok/s is 50). For the thinking grade the tok/s are divided by how many times longer the model took on the same tasks when thinking.
+* *Grade* = quality, lowered by up to 10 % for being slow: `quality × (1 − 0.1 × (1 − speed/100)) / 10`. Speed alone earns nothing: a fast model that gets everything wrong scores 0, and the slowest possible model that gets everything right scores 9. Accuracy matters far more than time.
+
+The summary also shows the time each mode spent on the tasks. The weights, the speed scale and the cost of slowness are a judgement call written at the top of `bench.py` (`GRADE++_*++`), not a measurement. The grade saved in a run's `.json` uses the formula of its version, but the summary always recomputes it with the current one. Grades only compare runs of the same level and major version.
+
+== How memory is measured
+
+* *RAM free* is what the system reports as available, minus the model file that Ollama maps from disk. Linux counts those mapped pages as reclaimable cache, so the raw figure barely moves when a model loads (with Flint loaded it still says 27 GB when only about 5 GB are really free).
+* *Ollama RAM* is the memory held by the Ollama server and its runner process (`llama-server`). With Flint it is about 23 GB; with Nemotron, 4.5 GB.
+* *On GPU (Ollama)* is the percentage Ollama itself reports, and it is misleading: it says 96 % for Flint, which keeps most of its weights in RAM. The VRAM actually used is in `vram_max_mb`.
+
+On Windows the free figure comes straight from the system and the Ollama one from the working set of its processes; neither has been checked there yet.
+
+== How answers are graded
+
+* `technical`: the model is asked for just the command or the value; the answer passes if it contains every required piece (for example `-L 8080:localhost:80` and `admin@srv1`). The patterns are in `TECHNICAL` in `bench.py`, each with an answer that must pass and one that must fail, checked by `--selftest`. It is a text check: nothing is executed, and an answer that hedges by listing several options can slip through.
+* `scripting`: the script is extracted, run in the sandbox over prepared files, and the result is checked (files left behind, output, exit status). Each task has a reference script that `--selftest` runs.
+* `simple` and `medium`: the code block is extracted and run in the sandbox against fixed asserts.
+* `tools`: the right call must be made. For "read this file", `read_file` and reading through `run_command` both count; the calls are saved either way. Nothing is executed: the tools are simulated.
+* `agent`: the final state of the files, or the final answer, is checked. Calling a tool that does not exist returns an error that names the real ones and does not fail the job by itself; looping until the 12-step limit does.
+
+== Results
+
+Linux, 18 Dec 2026, `ideal`, `quick`, 130 W charger, without thinking. Two runs 25 minutes apart, with the same questions and tasks: `ArchLinux/20261218-2124-ideal-quick` (version 5.1) and `ArchLinux/20261218-2149-ideal-quick` (version 5.3). Each took about 17 minutes, 4 of them cool-down pauses. Each cell shows the first run / the second run.
+
+[cols="3,2,2,2",options="header"]
+|===
+|Without thinking |Nemotron |Gemma |Flint
+|Grade |8.5 / 7.7 |9.1 / 9.1 |8.0 / 6.9
+|Quality (0-100) |85 / 77 |97 / 97 |82 / 71
+|Speed (0-100) |97 / 100 |37 / 39 |74 / 74
+|Technical questions (39) |33 / 31 |36 / 36 |31 / 26
+|Bash scripts (6) |4 / 3 |6 / 6 |4 / 4
+|Simple functions (5) |5 / 4 |5 / 5 |4 / 4
+|Tool calls (3) |3 / 3 |3 / 3 |3 / 3
+|Agent jobs (3) |3 / 3 |3 / 3 |3 / 2
+|Sustained speed, tok/s |74.5 / 80.1 |14.0 / 14.7 |38.9 / 38.9
+|Reading a long prompt, tok/s |2,070 / 2,124 |549 / 543 |308 / 308
+|Total time |1:13 / 1:20 |5:49 / 5:59 |6:20 / 4:47
+|RAM held by Ollama, GB |6.2 / 6.1 |11.3 / 11.5 |25.0 / 25.0
+|Lowest free RAM, GB |22.4 / 22.5 |17.4 / 17.1 |3.8 / 3.7
+|===
+
+* Gemma is the most accurate without thinking and the only one that repeats its result: the same three technical questions missed in both runs (`umask`, `cron_count` and the WinRM port) and every script passed. It is also the slowest by far.
+* Nemotron and Flint are not stable from one run to the next: Nemotron's grade moved 0.8 points and Flint's 1.1 with nothing changed. With one sample per task, only differences larger than about a point mean something at this level. `full` is the level to trust.
+* Flint without thinking is the least accurate on technical questions, and leaks stray `</think>` or `</arg_value>` tags into some answers.
+* Every model failed `cron_count` in both runs.
+* Speed and memory figures repeat within a few percent.
+* In the first run, Nemotron's `win_csv_filter` answer (`Get-Content` piped to `ConvertFrom-Csv`) was first graded as a failure and regraded: it is valid, and version 5.2 accepts it.
+* The CPU reaches 100 °C or more with every model.

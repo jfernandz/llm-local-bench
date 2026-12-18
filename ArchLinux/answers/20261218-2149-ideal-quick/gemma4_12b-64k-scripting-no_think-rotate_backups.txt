@@ -1,0 +1,19 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Navigate to the directory or specify it
+TARGET_DIR="backups/"
+
+# Move into the directory to avoid path issues
+cd "$TARGET_DIR" || exit
+
+# List files matching the pattern, sort them in reverse (newest first), 
+# skip the first 3, and delete the rest.
+ls -1 backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar | \
+sort -r | \
+tail -n +4 | \
+xargs -I {} rm "{}"
+```

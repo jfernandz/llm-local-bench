@@ -1,0 +1,41 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Create a temporary directory to store file hashes
+TMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+# Get all regular files recursively, excluding the script itself
+# We use -type f to ensure we only process files
+find . -type f ! -name "$(basename "$0")" | while read -r file; do
+    # Generate a hash of the file content
+    # Using sha256sum for accuracy
+    hash=$(sha256sum "$file" | awk '{print $1}')
+    echo "$hash" > "$TMP_DIR/$(echo -n "$hash" | md5sum | awk '{print $1}')"
+    # Note: We use a temporary file name based on a hash of the content hash 
+    # to handle potential collisions or naming issues.
+done
+
+# A more robust approach using an associative array to count occurrences of hashes
+declare -A file_hashes
+declare -A hash_to_files
+
+# First pass: collect all files and their hashes
+while IFS= read -r -d '' file; do
+    hash=$(sha256sum "$file" | awk '{print $1}')
+    file_hashes["$file"]="$hash"
+    hash_to_files["$hash"]+="$file "
+done < <(find . -type f ! -name "$(basename "$0")" -print0)
+
+# Second pass: print files whose hash appears more than once
+for file in "${!file_hashes[@]}"; do
+    hash="${file_hashes[$file]}"
+    count=$(echo "${hash_to_files[$hash]}" | wc -w)
+    if [ "$count" -gt 1 ]; then
+        echo "$file"
+    fi
+done
+```

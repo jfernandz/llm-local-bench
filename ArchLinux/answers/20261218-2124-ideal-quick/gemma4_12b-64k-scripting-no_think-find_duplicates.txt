@@ -1,0 +1,36 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Create a temporary directory to store hashes
+tmp_dir=$(mktemp -d)
+trap 'rm -rf "$tmp_dir"' EXIT
+
+# Create an associative array to store content hashes
+declare -A file_hashes
+
+# Find all regular files, excluding the script itself
+# Using -print0 to handle filenames with spaces/newlines correctly
+while IFS= read -r -d '' file; do
+    # Skip the script itself if it's in the current directory
+    if [[ "$file" == *"$0" ]]; then continue; fi
+    
+    # Calculate MD5 hash of the file content
+    hash=$(md5sum "$file" | awk '{print $1}')
+    
+    # Store the hash and the relative path
+    file_hashes["$hash"]+="$file "
+done < <(find . -type f -not -path '*/.*' -print0)
+
+# Identify and print files that share a hash with others
+for hash in "${!file_hashes[@]}"; do
+    paths=(${file_hashes[$hash]})
+    if [ ${#paths[@]} -gt 1 ]; then
+        for path in "${paths[@]}"; do
+            echo "$path"
+        done
+    fi
+done
+```

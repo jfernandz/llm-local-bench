@@ -1,0 +1,44 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Find all backup files matching the pattern and sort them by date (newest first)
+# The date format YYYY-MM-DD ensures correct lexicographical sorting.
+BACKUPS=$(ls -t backups/backup-*-*.tar 2>/dev/null)
+
+# Check if any backups were found
+if [ -z "$BACKUPS" ]; then
+    echo "No backup files found in backups/."
+    exit 0
+fi
+
+# Get the list of files, pipe to read line by line, and store in an array
+mapfile -t FILES_TO_DELETE < <(ls -t backups/backup-*-*.tar | tail -n +4)
+
+# Determine how many files to delete (total - 3)
+NUM_TO_DELETE=$((${#FILES_TO_DELETE[@]} - 3))
+
+# Delete the oldest files (which are at the beginning of the array if sorted by ls -t,
+# but since ls -t gives newest first, the oldest are at the end, so we delete from the start up to NUM_TO_DELETE)
+
+# Wait, ls -t lists newest first. We want to keep the top 3 (newest).
+# We need to delete all except the last 3 elements of the list if the list was sorted oldest to newest.
+# Since ls -t gives newest first, the files to delete are from index 0 up to (count - 3).
+
+COUNT=${#FILES_TO_DELETE[@]}
+FILES_TO_KEEP=3
+
+if [ "$COUNT" -le "$FILES_TO_KEEP" ]; then
+    echo "Fewer than or equal to $FILES_TO_KEEP backups found. No files to delete."
+    exit 0
+fi
+
+# Delete the first (COUNT - FILES_TO_KEEP) files from the array
+for ((i=0; i<COUNT-FILES_TO_KEEP; i++)); do
+    FILE="${FILES_TO_DELETE[$i]}"
+    echo "Deleting: $FILE"
+    rm "$FILE"
+done
+```

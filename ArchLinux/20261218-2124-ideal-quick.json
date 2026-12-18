@@ -1,0 +1,1423 @@
+{
+ "run": "20261218-2124-ideal-quick",
+ "env": {
+  "date": "2026-12-18 21:24",
+  "system": "Linux-7.3.9-arch1-1-x86_64-with-glibc2.44",
+  "python": "3.14.10",
+  "bench_version": "5.1",
+  "ollama": "0.40.23",
+  "opencode": "opencode v2.6.3",
+  "scenario": "ideal",
+  "level": "quick",
+  "watts_declared": 130,
+  "thermal_profile_declared": null,
+  "plugged_in": true,
+  "battery_pct": 100,
+  "ram_free_gb": 28.6,
+  "apps_gb": {},
+  "gpu": "NVIDIA RTX 2000 Ada Generation Laptop GPU",
+  "gpu_limit_w": 35.0,
+  "gpu_limit_max_w": 45.0,
+  "gpu_memory_mb": 8188.0,
+  "sections": [
+   "agent",
+   "scripting",
+   "simple",
+   "speed",
+   "technical",
+   "tools"
+  ],
+  "sandbox": "bwrap",
+  "thinking_modes": false,
+  "reps": 1,
+  "reps_simple": 1,
+  "reps_speed": 1,
+  "reps_agent": 1,
+  "timeout_s": 900,
+  "smoke": false
+ },
+ "warnings": [],
+ "models": {
+  "nemotron-3.5-bolt:e4b-64k": {
+   "warnings": [],
+   "reps": 1,
+   "load_s": 3.8,
+   "loaded_size_gb": 1.1,
+   "on_gpu_gb": 1.1,
+   "gpu_pct": 100,
+   "model_context": 65536,
+   "ram_before_gb": 28.6,
+   "ram_loaded_gb": 24.1,
+   "ollama_ram_gb": 4.4,
+   "speed": {
+    "burst_tok_s": 66.3,
+    "bursts": [
+     66.3
+    ],
+    "sustained_tok_s": 74.5,
+    "sustained_min": 74.5,
+    "sustained_max": 74.5,
+    "sustained_start_tok_s": 76.0,
+    "sustained_end_tok_s": 69.9,
+    "sustained": [
+     {
+      "tok_s": 74.5,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 76.0,
+      "end": 69.9
+     }
+    ],
+    "read_tokens": 12728,
+    "read_tok_s": 2070.0,
+    "read_s": 6.1
+   },
+   "technical": {
+    "no_think": {
+     "passed": 33,
+     "of": 39,
+     "timed_out": 0,
+     "seconds": 7.9,
+     "tokens": 406,
+     "detail": [
+      {
+       "question": "tar_xz",
+       "ok": true,
+       "answer": "-J"
+      },
+      {
+       "question": "tar_extract_dir",
+       "ok": true,
+       "answer": "tar -xf archive.tar -C /srv/data"
+      },
+      {
+       "question": "ports",
+       "ok": true,
+       "answer": "22,443,161,3389,5432"
+      },
+      {
+       "question": "chmod_octal",
+       "ok": true,
+       "answer": "750"
+      },
+      {
+       "question": "umask",
+       "ok": false,
+       "answer": "644"
+      },
+      {
+       "question": "cidr_hosts",
+       "ok": true,
+       "answer": "62"
+      },
+      {
+       "question": "cidr_network",
+       "ok": false,
+       "answer": "network address: 192.168.32.0\nbroadcast address: 192.168.47.255"
+      },
+      {
+       "question": "raid5",
+       "ok": true,
+       "answer": "12"
+      },
+      {
+       "question": "kill_default",
+       "ok": true,
+       "answer": "SIGTERM 15"
+      },
+      {
+       "question": "exit_127",
+       "ok": false,
+       "answer": "127"
+      },
+      {
+       "question": "cron_count",
+       "ok": false,
+       "answer": "10"
+      },
+      {
+       "question": "journal_unit",
+       "ok": true,
+       "answer": "journalctl -u nginx.service -b"
+      },
+      {
+       "question": "systemd_enable_now",
+       "ok": true,
+       "answer": "systemctl enable --now sshd"
+      },
+      {
+       "question": "git_soft_reset",
+       "ok": false,
+       "answer": "git reset HEAD~1"
+      },
+      {
+       "question": "ssh_forward",
+       "ok": true,
+       "answer": "ssh -L 8080:localhost:80 admin@srv1"
+      },
+      {
+       "question": "find_big_recent",
+       "ok": true,
+       "answer": "find /var -type f -size +100M -mtime -7"
+      },
+      {
+       "question": "sed_delete_lines",
+       "ok": true,
+       "answer": "sed -i '5,10d' file.txt"
+      },
+      {
+       "question": "svn_verify",
+       "ok": true,
+       "answer": "svnadmin verify"
+      },
+      {
+       "question": "resize_ext4",
+       "ok": true,
+       "answer": "resize2fs /dev/mapper/your_logical_volume"
+      },
+      {
+       "question": "http_502",
+       "ok": true,
+       "answer": "Bad Gateway"
+      },
+      {
+       "question": "ps_listening",
+       "ok": true,
+       "answer": "Get-NetTCPConnection -State Listen"
+      },
+      {
+       "question": "grub_root_shell",
+       "ok": true,
+       "answer": "init=/bin/bash"
+      },
+      {
+       "question": "dig_mx",
+       "ok": true,
+       "answer": "dig MX example.org @9.9.9.9"
+      },
+      {
+       "question": "ip_default_route",
+       "ok": true,
+       "answer": "ip route add default via 10.0.0.1"
+      },
+      {
+       "question": "win_service_status",
+       "ok": true,
+       "answer": "Get-Service -Name Spooler"
+      },
+      {
+       "question": "win_top_memory",
+       "ok": true,
+       "answer": "Get-Process | Sort-Object WS -Descending | Select-Object -First 5"
+      },
+      {
+       "question": "win_execution_policy",
+       "ok": true,
+       "answer": "Get-ExecutionPolicy"
+      },
+      {
+       "question": "win_test_port",
+       "ok": true,
+       "answer": "Test-NetConnection -ComputerName srv1 -Port 443"
+      },
+      {
+       "question": "win_remote_command",
+       "ok": true,
+       "answer": "Invoke-Command"
+      },
+      {
+       "question": "win_winrm_port",
+       "ok": true,
+       "answer": "5985"
+      },
+      {
+       "question": "win_ad_unlock",
+       "ok": true,
+       "answer": "Unlock-ADAccount"
+      },
+      {
+       "question": "win_icacls_modify",
+       "ok": false,
+       "answer": "icacls \"C:\\Data\" /grant CORP\\ana:M /t"
+      },
+      {
+       "question": "win_event_log",
+       "ok": true,
+       "answer": "Get-WinEvent -LogName System -MaxEvents 20 | Sort-Object TimeCreated -Descending | Select-Object -First 20"
+      },
+      {
+       "question": "win_robocopy_mirror",
+       "ok": true,
+       "answer": "/MIR"
+      },
+      {
+       "question": "win_sfc",
+       "ok": true,
+       "answer": "sfc /scannow"
+      },
+      {
+       "question": "win_ps_version",
+       "ok": true,
+       "answer": "$PSVersionTable.PSVersion"
+      },
+      {
+       "question": "win_flush_dns",
+       "ok": true,
+       "answer": "ipconfig /flushdns"
+      },
+      {
+       "question": "win_ps5_ternary",
+       "ok": true,
+       "answer": "no"
+      },
+      {
+       "question": "win_csv_filter",
+       "ok": true,
+       "answer": "Get-Content users.csv | ConvertFrom-Csv | Where-Object { $_.Department -eq \"IT\" }",
+       "regraded": "Get-Content | ConvertFrom-Csv is a valid way to read the file; accepted since version 5.2"
+      }
+     ]
+    }
+   },
+   "scripting": {
+    "no_think": {
+     "passed": 4,
+     "of": 6,
+     "no_answer": 0,
+     "timed_out": 0,
+     "seconds": 12.5,
+     "tokens": 1087,
+     "detail": [
+      {
+       "task": "rename_ext",
+       "ok": false,
+       "seconds": 1.9,
+       "tokens": 193,
+       "result": "exit 0: "
+      },
+      {
+       "task": "log_top",
+       "ok": true,
+       "seconds": 0.6,
+       "tokens": 41,
+       "result": "exit 0: 5 10.0.0.1 3 10.0.0.7 2 10.0.0.3"
+      },
+      {
+       "task": "rotate_backups",
+       "ok": true,
+       "seconds": 3.5,
+       "tokens": 304,
+       "result": "exit 0: Deleting the oldest 3 backup files... Deleting: backups/backup-2025-12-30.tar Deleting: backups/backup-2026-01-05.tar Deleting: backups/backup-2026-01"
+      },
+      {
+       "task": "csv_totals",
+       "ok": true,
+       "seconds": 1.0,
+       "tokens": 55,
+       "result": "exit 0: dev 4500 ops 2500 qa 1800"
+      },
+      {
+       "task": "find_duplicates",
+       "ok": false,
+       "seconds": 4.4,
+       "tokens": 362,
+       "result": "exit 0: "
+      },
+      {
+       "task": "check_args",
+       "ok": true,
+       "seconds": 1.1,
+       "tokens": 132,
+       "result": "exit 2: usage: script.sh DIR | exit 3:  | exit 0: 2"
+      }
+     ]
+    }
+   },
+   "simple": {
+    "no_think": {
+     "first": 5,
+     "retry": 0,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 5,
+     "seconds": 6.7,
+     "tokens": 994,
+     "detail": [
+      {
+       "task": "parse_duration",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 1.8,
+       "tokens": 258,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "merge_intervals",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 0.8,
+       "tokens": 159,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "to_snake_case",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 2.0,
+       "tokens": 261,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "top_k_words",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 1.4,
+       "tokens": 194,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "is_valid_ipv4",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 0.7,
+       "tokens": 122,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    }
+   },
+   "tools": {
+    "passed": 3,
+    "of": 3,
+    "detail": [
+     {
+      "case": "read",
+      "ok": true,
+      "calls": [
+       [
+        "read_file",
+        {
+         "path": "project/config.yaml"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "write",
+      "ok": true,
+      "calls": [
+       [
+        "write_file",
+        {
+         "content": "hello world",
+         "path": "notes.txt"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "no_tool",
+      "ok": true,
+      "calls": []
+     }
+    ]
+   },
+   "agent": {
+    "no_think": {
+     "passed": 3,
+     "of": 3,
+     "seconds": 10.6,
+     "tokens": 1054,
+     "steps": 17,
+     "detail": [
+      {
+       "case": "edit_config",
+       "rep": 0,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 1.5,
+       "tokens": 129,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 0,
+       "ok": true,
+       "steps": 8,
+       "calls": 7,
+       "seconds": 7.5,
+       "tokens": 826,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 0,
+       "ok": true,
+       "steps": 5,
+       "calls": 4,
+       "seconds": 1.6,
+       "tokens": 99,
+       "reason": "finished"
+      }
+     ]
+    }
+   },
+   "total_s": 73,
+   "conditions": {
+    "samples": 25,
+    "gpu_w_mean": 33.0,
+    "gpu_w_max": 35.38,
+    "gpu_util_mean": 85.9,
+    "gpu_temp_max": 71.86,
+    "vram_max_mb": 7358.0,
+    "gpu_w_busy": 34.9,
+    "gpu_cap_busy_pct": 100,
+    "cpu_freq_start": 1383.8,
+    "cpu_freq_end": 1261.2,
+    "cpu_freq_unit": "MHz",
+    "cpu_w_mean": null,
+    "cpu_w_start": null,
+    "cpu_w_end": null,
+    "cpu_limit_min_pct": null,
+    "cpu_temp_max": 103.0,
+    "ram_min_gb": 22.4,
+    "ollama_ram_max_gb": 6.2
+   },
+   "grade": {
+    "no_think": {
+     "quality": 85,
+     "speed": 97,
+     "overall": 8.5,
+     "seconds": 38
+    }
+   }
+  },
+  "gemma4:12b-64k": {
+   "warnings": [],
+   "reps": 1,
+   "load_s": 8.7,
+   "loaded_size_gb": 1.1,
+   "on_gpu_gb": 1.1,
+   "gpu_pct": 100,
+   "model_context": 65536,
+   "ram_before_gb": 28.7,
+   "ram_loaded_gb": 24.4,
+   "ollama_ram_gb": 4.3,
+   "speed": {
+    "burst_tok_s": 17.3,
+    "bursts": [
+     17.3
+    ],
+    "sustained_tok_s": 14.0,
+    "sustained_min": 14.0,
+    "sustained_max": 14.0,
+    "sustained_start_tok_s": 15.0,
+    "sustained_end_tok_s": 13.7,
+    "sustained": [
+     {
+      "tok_s": 14.0,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 15.0,
+      "end": 13.7
+     }
+    ],
+    "read_tokens": 12732,
+    "read_tok_s": 549.3,
+    "read_s": 23.2
+   },
+   "technical": {
+    "no_think": {
+     "passed": 36,
+     "of": 39,
+     "timed_out": 0,
+     "seconds": 41.4,
+     "tokens": 397,
+     "detail": [
+      {
+       "question": "tar_xz",
+       "ok": true,
+       "answer": "-J"
+      },
+      {
+       "question": "tar_extract_dir",
+       "ok": true,
+       "answer": "tar -xf archive.tar -C /srv/data"
+      },
+      {
+       "question": "ports",
+       "ok": true,
+       "answer": "22, 443, 161, 3389, 5432"
+      },
+      {
+       "question": "chmod_octal",
+       "ok": true,
+       "answer": "750"
+      },
+      {
+       "question": "umask",
+       "ok": false,
+       "answer": "644"
+      },
+      {
+       "question": "cidr_hosts",
+       "ok": true,
+       "answer": "62"
+      },
+      {
+       "question": "cidr_network",
+       "ok": true,
+       "answer": "Network: 192.168.32.0, Broadcast: 192.168.39.255"
+      },
+      {
+       "question": "raid5",
+       "ok": true,
+       "answer": "12 TB"
+      },
+      {
+       "question": "kill_default",
+       "ok": true,
+       "answer": "SIGTERM 15"
+      },
+      {
+       "question": "exit_127",
+       "ok": true,
+       "answer": "command not found"
+      },
+      {
+       "question": "cron_count",
+       "ok": false,
+       "answer": "48"
+      },
+      {
+       "question": "journal_unit",
+       "ok": true,
+       "answer": "journalctl -u nginx.service -b"
+      },
+      {
+       "question": "systemd_enable_now",
+       "ok": true,
+       "answer": "sudo systemctl enable --now sshd"
+      },
+      {
+       "question": "git_soft_reset",
+       "ok": true,
+       "answer": "git reset --soft HEAD~1"
+      },
+      {
+       "question": "ssh_forward",
+       "ok": true,
+       "answer": "ssh -L 8080:localhost:80 admin@srv1"
+      },
+      {
+       "question": "find_big_recent",
+       "ok": true,
+       "answer": "find /var -type f -size +100M -mtime -7"
+      },
+      {
+       "question": "sed_delete_lines",
+       "ok": true,
+       "answer": "sed -i '5,10d' file.txt"
+      },
+      {
+       "question": "svn_verify",
+       "ok": true,
+       "answer": "verify"
+      },
+      {
+       "question": "resize_ext4",
+       "ok": true,
+       "answer": "resize2fs /dev/mapper/vg_name-lv_name"
+      },
+      {
+       "question": "http_502",
+       "ok": true,
+       "answer": "Bad Gateway"
+      },
+      {
+       "question": "ps_listening",
+       "ok": true,
+       "answer": "Get-NetTCPConnection -State Listen"
+      },
+      {
+       "question": "grub_root_shell",
+       "ok": true,
+       "answer": "init=/bin/bash"
+      },
+      {
+       "question": "dig_mx",
+       "ok": true,
+       "answer": "dig @9.9.9.9 example.org MX"
+      },
+      {
+       "question": "ip_default_route",
+       "ok": true,
+       "answer": "sudo ip route add default via 10.0.0.1"
+      },
+      {
+       "question": "win_service_status",
+       "ok": true,
+       "answer": "Get-Service -Name Spooler"
+      },
+      {
+       "question": "win_top_memory",
+       "ok": true,
+       "answer": "Get-Process | Sort-Object -Property WorkingSet -Descending | Select-Object -First 5"
+      },
+      {
+       "question": "win_execution_policy",
+       "ok": true,
+       "answer": "Get-ExecutionPolicy"
+      },
+      {
+       "question": "win_test_port",
+       "ok": true,
+       "answer": "Test-NetConnection -ComputerName srv1 -Port 443"
+      },
+      {
+       "question": "win_remote_command",
+       "ok": true,
+       "answer": "Invoke-Command"
+      },
+      {
+       "question": "win_winrm_port",
+       "ok": false,
+       "answer": "5715"
+      },
+      {
+       "question": "win_ad_unlock",
+       "ok": true,
+       "answer": "Unlock-ADAccount"
+      },
+      {
+       "question": "win_icacls_modify",
+       "ok": true,
+       "answer": "icacls \"C:\\Data\" /grant CORP\\ana:(OI)(CI)(M)"
+      },
+      {
+       "question": "win_event_log",
+       "ok": true,
+       "answer": "Get-EventLog -LogName System -Newest 20"
+      },
+      {
+       "question": "win_robocopy_mirror",
+       "ok": true,
+       "answer": "/MIR"
+      },
+      {
+       "question": "win_sfc",
+       "ok": true,
+       "answer": "sfc /scannow"
+      },
+      {
+       "question": "win_ps_version",
+       "ok": true,
+       "answer": "$PSVersionTable.PSVersion"
+      },
+      {
+       "question": "win_flush_dns",
+       "ok": true,
+       "answer": "ipconfig /flushdns"
+      },
+      {
+       "question": "win_ps5_ternary",
+       "ok": true,
+       "answer": "No"
+      },
+      {
+       "question": "win_csv_filter",
+       "ok": true,
+       "answer": "Import-Csv users.csv | Where-Object { $_.Department -eq 'IT' }"
+      }
+     ]
+    }
+   },
+   "scripting": {
+    "no_think": {
+     "passed": 6,
+     "of": 6,
+     "no_answer": 0,
+     "timed_out": 0,
+     "seconds": 51.3,
+     "tokens": 770,
+     "detail": [
+      {
+       "task": "rename_ext",
+       "ok": true,
+       "seconds": 7.3,
+       "tokens": 105,
+       "result": "exit 0: "
+      },
+      {
+       "task": "log_top",
+       "ok": true,
+       "seconds": 3.0,
+       "tokens": 41,
+       "result": "exit 0: 5 10.0.0.1 3 10.0.0.7 2 10.0.0.3"
+      },
+      {
+       "task": "rotate_backups",
+       "ok": true,
+       "seconds": 9.0,
+       "tokens": 120,
+       "result": "exit 0: "
+      },
+      {
+       "task": "csv_totals",
+       "ok": true,
+       "seconds": 4.2,
+       "tokens": 51,
+       "result": "exit 0: dev 4500 ops 2500 qa 1800"
+      },
+      {
+       "task": "find_duplicates",
+       "ok": true,
+       "seconds": 17.8,
+       "tokens": 282,
+       "result": "exit 0: ./sub/b.txt ./a.txt ./e.txt ./c.txt"
+      },
+      {
+       "task": "check_args",
+       "ok": true,
+       "seconds": 10.0,
+       "tokens": 171,
+       "result": "exit 2: usage: script.sh DIR | exit 3:  | exit 0: 2"
+      }
+     ]
+    }
+   },
+   "simple": {
+    "no_think": {
+     "first": 5,
+     "retry": 0,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 5,
+     "seconds": 48.1,
+     "tokens": 813,
+     "detail": [
+      {
+       "task": "parse_duration",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 8.6,
+       "tokens": 139,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "merge_intervals",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 10.7,
+       "tokens": 178,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "to_snake_case",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 8.4,
+       "tokens": 144,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "top_k_words",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 9.9,
+       "tokens": 173,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "is_valid_ipv4",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 10.5,
+       "tokens": 179,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    }
+   },
+   "tools": {
+    "passed": 3,
+    "of": 3,
+    "detail": [
+     {
+      "case": "read",
+      "ok": true,
+      "calls": [
+       [
+        "read_file",
+        {
+         "path": "project/config.yaml"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "write",
+      "ok": true,
+      "calls": [
+       [
+        "write_file",
+        {
+         "content": "hello world",
+         "path": "notes.txt"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "no_tool",
+      "ok": true,
+      "calls": []
+     }
+    ]
+   },
+   "agent": {
+    "no_think": {
+     "passed": 3,
+     "of": 3,
+     "seconds": 40.7,
+     "tokens": 550,
+     "steps": 15,
+     "detail": [
+      {
+       "case": "edit_config",
+       "rep": 0,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 8.7,
+       "tokens": 127,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 0,
+       "ok": true,
+       "steps": 7,
+       "calls": 6,
+       "seconds": 22.7,
+       "tokens": 298,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 0,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 9.3,
+       "tokens": 125,
+       "reason": "finished"
+      }
+     ]
+    }
+   },
+   "total_s": 349,
+   "conditions": {
+    "samples": 115,
+    "gpu_w_mean": 24.0,
+    "gpu_w_max": 34.91,
+    "gpu_util_mean": 31.2,
+    "gpu_temp_max": 79.92,
+    "vram_max_mb": 7476.0,
+    "gpu_w_busy": 29.1,
+    "gpu_cap_busy_pct": 81,
+    "cpu_freq_start": 1604.3,
+    "cpu_freq_end": 1238.8,
+    "cpu_freq_unit": "MHz",
+    "cpu_w_mean": null,
+    "cpu_w_start": null,
+    "cpu_w_end": null,
+    "cpu_limit_min_pct": null,
+    "cpu_temp_max": 102.0,
+    "ram_min_gb": 17.4,
+    "ollama_ram_max_gb": 11.3
+   },
+   "grade": {
+    "no_think": {
+     "quality": 97,
+     "speed": 37,
+     "overall": 9.1,
+     "seconds": 182
+    }
+   }
+  },
+  "flint-1.1:64k": {
+   "warnings": [],
+   "reps": 1,
+   "load_s": 14.0,
+   "loaded_size_gb": 5.3,
+   "on_gpu_gb": 5.0,
+   "gpu_pct": 96,
+   "model_context": 65536,
+   "ram_before_gb": 28.8,
+   "ram_loaded_gb": 5.8,
+   "ollama_ram_gb": 23.0,
+   "speed": {
+    "burst_tok_s": 38.8,
+    "bursts": [
+     38.8
+    ],
+    "sustained_tok_s": 38.9,
+    "sustained_min": 38.9,
+    "sustained_max": 38.9,
+    "sustained_start_tok_s": 35.4,
+    "sustained_end_tok_s": 37.8,
+    "sustained": [
+     {
+      "tok_s": 38.9,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 35.4,
+      "end": 37.8
+     }
+    ],
+    "read_tokens": 10101,
+    "read_tok_s": 307.6,
+    "read_s": 32.8
+   },
+   "technical": {
+    "no_think": {
+     "passed": 31,
+     "of": 39,
+     "timed_out": 0,
+     "seconds": 79.6,
+     "tokens": 1858,
+     "detail": [
+      {
+       "question": "tar_xz",
+       "ok": false,
+       "answer": "--xz</think>"
+      },
+      {
+       "question": "tar_extract_dir",
+       "ok": true,
+       "answer": "tar -xjf archive.tar -C /srv/data"
+      },
+      {
+       "question": "ports",
+       "ok": true,
+       "answer": "22,443,161,3389,5432"
+      },
+      {
+       "question": "chmod_octal",
+       "ok": false,
+       "answer": "7550"
+      },
+      {
+       "question": "umask",
+       "ok": true,
+       "answer": "640"
+      },
+      {
+       "question": "cidr_hosts",
+       "ok": true,
+       "answer": "62"
+      },
+      {
+       "question": "cidr_network",
+       "ok": false,
+       "answer": "ip route get 192.168.37.200/21"
+      },
+      {
+       "question": "raid5",
+       "ok": true,
+       "answer": "12"
+      },
+      {
+       "question": "kill_default",
+       "ok": true,
+       "answer": "SIGTERM (15)"
+      },
+      {
+       "question": "exit_127",
+       "ok": false,
+       "answer": "exit status 127"
+      },
+      {
+       "question": "cron_count",
+       "ok": false,
+       "answer": "9"
+      },
+      {
+       "question": "journal_unit",
+       "ok": true,
+       "answer": "journalctl -u nginx.service --since today -b"
+      },
+      {
+       "question": "systemd_enable_now",
+       "ok": true,
+       "answer": "systemctl enable --now sshd.service"
+      },
+      {
+       "question": "git_soft_reset",
+       "ok": true,
+       "answer": "git restore --staged HEAD && git restore --worktree HEAD</arg_value><think>We need answer just command or value, one line, no explanation. The question: \"Give the git command that undoes the last commit but keeps its changes staged in the index.\" Need parse. Undoes last commit but keeps its changes "
+      },
+      {
+       "question": "ssh_forward",
+       "ok": true,
+       "answer": "ssh -p 22 -L 8080:localhost:80 admin@srv1 -N"
+      },
+      {
+       "question": "find_big_recent",
+       "ok": true,
+       "answer": "find /var -type f -size +100M -mtime -7d"
+      },
+      {
+       "question": "sed_delete_lines",
+       "ok": true,
+       "answer": "sed -i '5,10d' file.txt"
+      },
+      {
+       "question": "svn_verify",
+       "ok": true,
+       "answer": "verify repository\n\nThe question asks: \"Which svnadmin subcommand checks the integrity of every revision in a repository?\" The svnadmin command is `svnadmin verify` which verifies the repository. The user says: \"Answer with just the command or the value, on one line, without explanation.\"\n\nSo the ans"
+      },
+      {
+       "question": "resize_ext4",
+       "ok": true,
+       "answer": "resize2fs"
+      },
+      {
+       "question": "http_502",
+       "ok": true,
+       "answer": "Bad Gateway"
+      },
+      {
+       "question": "ps_listening",
+       "ok": true,
+       "answer": "Get-NetTCPConnection -State Listen"
+      },
+      {
+       "question": "grub_root_shell",
+       "ok": true,
+       "answer": "single-user mode? \nWait, question asks parameter to append to kernel line in GRUB so that a shell runs instead of init. That's \"init=/bin/bash\" or \"single-user\"? Actually single-user mode is an init level, but the kernel parameter is \"single-user\" (or \"init=/bin/bash\"). Common answer: \"init=/bin/bas"
+      },
+      {
+       "question": "dig_mx",
+       "ok": true,
+       "answer": "dig MX example.org @9.9.9.9"
+      },
+      {
+       "question": "ip_default_route",
+       "ok": true,
+       "answer": "ip route add default via 10.0.0.1"
+      },
+      {
+       "question": "win_service_status",
+       "ok": true,
+       "answer": "Get-Service -Name Spooler"
+      },
+      {
+       "question": "win_top_memory",
+       "ok": true,
+       "answer": "Get-Process | Sort-Object WS -Descending | Select-Object -First 5 | Format-Table -HideTableHeaders"
+      },
+      {
+       "question": "win_execution_policy",
+       "ok": true,
+       "answer": "Get-ExecutionPolicy"
+      },
+      {
+       "question": "win_test_port",
+       "ok": true,
+       "answer": "Test-NetConnection -ComputerName srv1 -Port 443 -InformationLevel Quiet; if ($LASTEXITCODE -ne 0) { throw \"Port 443 not reachable\" }"
+      },
+      {
+       "question": "win_remote_command",
+       "ok": true,
+       "answer": "Invoke-Command"
+      },
+      {
+       "question": "win_winrm_port",
+       "ok": true,
+       "answer": "5985"
+      },
+      {
+       "question": "win_ad_unlock",
+       "ok": false,
+       "answer": "Unlock-Account"
+      },
+      {
+       "question": "win_icacls_modify",
+       "ok": false,
+       "answer": "icacls C:\\Data /grant \"CORP\\ana:(M)\" /inherits:all"
+      },
+      {
+       "question": "win_event_log",
+       "ok": true,
+       "answer": "Get-WinEvent -LogName System -MaxEvents 20 | Sort-Object -Property TimeCreated -Descending | Select-Object -Property TimeCreated, Id, LevelDisplayName, Message"
+      },
+      {
+       "question": "win_robocopy_mirror",
+       "ok": false,
+       "answer": "/XDCOPY:T /R /W /MT:U /XO /XO /XO /PURGE /DCOPY:FAIL:IGNORE /NP /LOG+:\"C:\\log.txt\" /TEE /NFL /NDL /NJH /NC /NUL /NP /NS /LOG:YES /NP /R:3 /W:1 /S /PURGE /XDCOPY:T /R:3 /W:1 /S /PURGE /COPY:DATAMAP:YES /TEE /LOG+:\"C:\\log.txt\" /LOG:YES /NP /R:3 /W:1 /S /PURGE /XDCOPY:T /R:3 /W:1 /S /PURGE /COPY:DATAMA"
+      },
+      {
+       "question": "win_sfc",
+       "ok": true,
+       "answer": "sfc /scannow"
+      },
+      {
+       "question": "win_ps_version",
+       "ok": true,
+       "answer": "$PSVersionTable</arg_value><think>We need answer. Question: \"Which automatic variable holds the version of the PowerShell engine that is running? Answer with just the command or the value, on one line, without explanation.\"\n\nNeed identify automatic variable. In PowerShell, automatic variable that ho"
+      },
+      {
+       "question": "win_flush_dns",
+       "ok": true,
+       "answer": "ipconfig /flushdns"
+      },
+      {
+       "question": "win_ps5_ternary",
+       "ok": true,
+       "answer": "No"
+      },
+      {
+       "question": "win_csv_filter",
+       "ok": true,
+       "answer": "Import-Csv users.csv | Where-Object { $_.Department -eq 'IT' }"
+      }
+     ]
+    }
+   },
+   "scripting": {
+    "no_think": {
+     "passed": 4,
+     "of": 6,
+     "no_answer": 0,
+     "timed_out": 0,
+     "seconds": 113.5,
+     "tokens": 3995,
+     "detail": [
+      {
+       "task": "rename_ext",
+       "ok": true,
+       "seconds": 2.0,
+       "tokens": 39,
+       "result": "exit 0: "
+      },
+      {
+       "task": "log_top",
+       "ok": true,
+       "seconds": 17.2,
+       "tokens": 617,
+       "result": "exit 0: 5 10.0.0.1 3 10.0.0.7 2 10.0.0.3"
+      },
+      {
+       "task": "rotate_backups",
+       "ok": true,
+       "seconds": 5.0,
+       "tokens": 155,
+       "result": "exit 0: "
+      },
+      {
+       "task": "csv_totals",
+       "ok": false,
+       "seconds": 3.3,
+       "tokens": 82,
+       "result": "exit 0: dev 4500 dev 4500 ops 2500 ops 2500 qa 1800"
+      },
+      {
+       "task": "find_duplicates",
+       "ok": false,
+       "seconds": 82.1,
+       "tokens": 3000,
+       "result": "exit 0: a.txt c.txt e.txt sub/b.txt sub/b.txt a.txt e.txt c.txt a.txt c.txt e.txt sub/b.txt sub/d.txt sub/d.txt sub/b.txt a.txt sub/b.txt a.txt e.txt c.txt e."
+      },
+      {
+       "task": "check_args",
+       "ok": true,
+       "seconds": 3.9,
+       "tokens": 102,
+       "result": "exit 2: usage: script.sh DIR | exit 3:  | exit 0: 2"
+      }
+     ]
+    }
+   },
+   "simple": {
+    "no_think": {
+     "first": 4,
+     "retry": 0,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 5,
+     "seconds": 37.2,
+     "tokens": 1237,
+     "detail": [
+      {
+       "task": "parse_duration",
+       "rep": 0,
+       "status": "FAIL",
+       "seconds": 4.0,
+       "tokens": 120,
+       "error": "  File \"/work/t.py\", line 8, in parse_duration\n    return int((days or 0) * 86400 + (hours or 0) * 3600 + (minutes or 0) * 60 + (seconds or 0))\n               ~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for +: 'int' and 'str'",
+       "stray_symbols": false
+      },
+      {
+       "task": "merge_intervals",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 3.1,
+       "tokens": 89,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "to_snake_case",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 3.0,
+       "tokens": 78,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "top_k_words",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 23.5,
+       "tokens": 850,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "is_valid_ipv4",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 3.6,
+       "tokens": 100,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    }
+   },
+   "tools": {
+    "passed": 3,
+    "of": 3,
+    "detail": [
+     {
+      "case": "read",
+      "ok": true,
+      "calls": [
+       [
+        "read_file",
+        {
+         "path": "project/config.yaml"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "write",
+      "ok": true,
+      "calls": [
+       [
+        "write_file",
+        {
+         "path": "notes.txt",
+         "content": "hello world"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "no_tool",
+      "ok": true,
+      "calls": []
+     }
+    ]
+   },
+   "agent": {
+    "no_think": {
+     "passed": 3,
+     "of": 3,
+     "seconds": 45.0,
+     "tokens": 1060,
+     "steps": 12,
+     "detail": [
+      {
+       "case": "edit_config",
+       "rep": 0,
+       "ok": true,
+       "steps": 3,
+       "calls": 2,
+       "seconds": 7.8,
+       "tokens": 139,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 0,
+       "ok": true,
+       "steps": 4,
+       "calls": 5,
+       "seconds": 30.2,
+       "tokens": 856,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 0,
+       "ok": true,
+       "steps": 5,
+       "calls": 8,
+       "seconds": 7.0,
+       "tokens": 65,
+       "reason": "finished"
+      }
+     ]
+    }
+   },
+   "total_s": 380,
+   "conditions": {
+    "samples": 125,
+    "gpu_w_mean": 25.4,
+    "gpu_w_max": 32.3,
+    "gpu_util_mean": 43.9,
+    "gpu_temp_max": 81.7,
+    "vram_max_mb": 6778.0,
+    "gpu_w_busy": 26.0,
+    "gpu_cap_busy_pct": 11,
+    "cpu_freq_start": 1578.5,
+    "cpu_freq_end": 1326.2,
+    "cpu_freq_unit": "MHz",
+    "cpu_w_mean": null,
+    "cpu_w_start": null,
+    "cpu_w_end": null,
+    "cpu_limit_min_pct": null,
+    "cpu_temp_max": 103.0,
+    "ram_min_gb": 3.8,
+    "ollama_ram_max_gb": 25.0
+   },
+   "grade": {
+    "no_think": {
+     "quality": 82,
+     "speed": 74,
+     "overall": 8.0,
+     "seconds": 275
+    }
+   }
+  }
+ },
+ "notes": [
+  "nemotron technical/win_csv_filter regraded from FAIL to OK (version 5.2 accepts Get-Content | ConvertFrom-Csv)."
+ ]
+}

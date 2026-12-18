@@ -1,0 +1,53 @@
+[
+ {
+  "role": "system",
+  "content": "You are a coding agent. You work on the files of a project using the available tools. When you finish, answer with a brief summary."
+ },
+ {
+  "role": "user",
+  "content": "In config.yaml, change the server port to 9090. Do not touch anything else in the file."
+ },
+ {
+  "role": "assistant",
+  "content": "I'll first read the config.yaml file to see its contents.",
+  "tool_calls": [
+   {
+    "id": "call_8hhgr0wk",
+    "function": {
+     "index": 0,
+     "name": "read_file",
+     "arguments": {
+      "path": "config.yaml"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_name": "read_file",
+  "content": "server:\n  host: 0.0.0.0\n  port: 8080\n  tls: false\nlogging:\n  level: info\n  syslog_port: 514\n"
+ },
+ {
+  "role": "assistant",
+  "content": "I'll change the port from 8080 to 9090, keeping everything else identical.",
+  "tool_calls": [
+   {
+    "id": "call_8rq6b2rz",
+    "function": {
+     "index": 0,
+     "name": "write_file",
+     "arguments": {
+      "path": "config.yaml",
+      "content": "server:\n  host: 0.0.0.0\n  port: 9090\n  tls: false\nlogging:\n  level: info\n  syslog_port: 514\n"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "role": "tool",
+  "tool_name": "write_file",
+  "content": "OK"
+ }
+]

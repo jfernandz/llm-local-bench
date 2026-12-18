@@ -1,0 +1,24 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Get the three most recent backup files, sorted by date in filename
+files=(backups/backup-*.tar)
+# If no matches, exit
+[[ -e "${files[0]}" ]] || exit 0
+
+# Sort by date part (YYYY-MM-DD) descending
+sorted=($(ls -1 backups/backup-*.tar | sort -r -t- -k2,2 -k3,3))
+
+# The three most recent
+keep=("${sorted[@]:0:3}")
+
+# Delete all matching except those
+for f in "${files[@]}"; do
+  if [[ ! " ${keep[@]} " =~ " $f " ]]; then
+    rm -f "$f"
+  fi
+done
+```

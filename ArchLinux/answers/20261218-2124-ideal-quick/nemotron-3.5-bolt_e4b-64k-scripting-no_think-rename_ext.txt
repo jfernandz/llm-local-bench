@@ -1,0 +1,26 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+declare -a jpeg_files
+for file in *.jpeg; do
+    # Check if the glob matched any files (to handle case where no .jpeg files exist)
+    if [ -f "$file" ]; then
+        jpeg_files+=("$file")
+    fi
+done
+
+# Process every other file
+for i in "${!jpeg_files[@]}"; do
+    # Check if the index is even (0, 2, 4, ...) to skip every other file
+    if (( i % 2 == 0 )); then
+        old_name="${jpeg_files[$i]}"
+        # Create new name by replacing .jpeg with .jpg
+        new_name="${old_name%.jpeg}.jpg"
+        # Rename the file, handling spaces
+        mv "$old_name" "$new_name"
+    fi
+done
+```

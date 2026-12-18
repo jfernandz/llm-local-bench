@@ -1,0 +1,377 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+shopt -s nullglob
+
+# Find regular files (excluding symlinks? "regular file" typically means -f)
+# We'll use find with -type f to match regular files only.
+
+# Get a list of all files (relative paths) excluding the script itself.
+# We'll assume the script is given as some path, but we need to exclude the script by its name? 
+# "Ignore the script itself" means we should not print the path of the script file itself.
+# So we need to know the script's path. We can get it via ${BASH_SOURCE[0]}.
+
+script_path="${BASH_SOURCE[0]}"
+
+# We'll find all regular files under the current directory, but we need to handle paths.
+# We'll use find to list files, then compute relative paths from current directory? Actually "under the current directory" means paths are relative to current directory.
+
+# Approach:
+# 1. Get all regular files under current dir (relative paths).
+# 2. For each file, compute its content hash (or compare directly).
+# 3. Find files that have the same content as at least one other file.
+# 4. Print relative paths (relative to current directory) of those files, excluding the script itself.
+
+# We'll use md5sum or sha256sum to compare content. Since we need to compare, we can store hashes.
+
+# But careful: We need to compare files by content, not by path. So we can compute a hash for each file.
+
+# We'll use a temporary file to store file->hash mapping.
+
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+
+# Find all regular files under current dir, but skip the script itself.
+# We'll get the list via find, but we need to handle relative paths.
+# Since we are in the current directory, find . -type f will give paths like ./file.
+# We'll strip the leading ./
+
+find . -type f | while read -r file; do
+    # Remove leading ./
+    rel="${file#./}"
+    # Check if this is the script itself
+    if [ "$rel" = "$script_path" ]; then
+        continue
+    fi
+    # Compute hash
+    hash=$(md5sum "$file" | cut -d' ' -f1) # or sha256sum
+    echo "$rel $hash" >> "$tmp"
+done
+
+# Now, we need to find files that have a hash that appears more than once.
+# We'll read the tmp file, count hashes.
+# We'll use awk or sort/uniq.
+
+# First, extract hashes and count.
+# We'll use sort and uniq -c to count.
+
+# Let's build a list of files with their hashes, then count.
+# We can do:
+
+sort -k2 "$tmp" | awk '{count[$2]++} END{for(c in count) if(count[c]>1) print c}' > /tmp/hashes_duplicate.txt
+
+# But better: we can do it in one pass.
+
+# Actually, we can do:
+
+# For each line, get the hash. Then find hashes that appear more than once.
+
+# We'll do it with awk:
+awk '{
+    files[$2] = files[$2] " " $1
+    count[$2]++
+}
+END{
+    for (hash in count) {
+        if (count[hash] > 1) {
+            n = split(files[hash], arr, " ")
+            for (i=1; i<=n; i++) print arr[i]
+        }
+    }
+}' "$tmp" | sort -u
+
+# This will print the relative paths of all files whose hash appears more than once.
+# But we need to ensure we exclude the script itself. We already excluded it when generating tmp.
+# Also, we need to print only those paths, one per line.
+
+# Let's put it together.
+
+# We'll write a clean script.
+
+# Actually, simpler: use associative array in bash.
+
+# But bash version? We'll assume bash 4+.
+
+declare -A hash_count
+declare -A file_hash
+
+# We'll iterate over files, compute hash, store.
+# But we need to exclude script.
+
+# Let's write a clean script:
+
+#!/bin/bash
+
+# Get the script path
+script_path="${BASH_SOURCE[0]}"
+
+# Use associative arrays
+declare -A hash_to_files
+
+# Find all regular files under current directory (excluding script)
+while IFS= read -r -d '' file; do
+    rel="${file#./}"
+    # Skip if rel is the script path
+    if [ "$rel" = "$script_path" ]; then
+        continue
+    fi
+    # Compute hash (using md5sum or sha256sum)
+    hash=$(md5sum "$file" | cut -d' ' -f1)
+    # Store mapping
+    hash_to_files[$hash]="${hash_to_files[$hash]} $rel"
+done < <(find . -type f -print0)
+
+# Now iterate over hashes, find those with more than one file
+for hash in "${!hash_to_files[@]}"; do
+    # Split the list
+    files_str="${hash_to_files[$hash]}"
+    # Count spaces to determine number of files
+    # We'll use read -a
+    read -ra files_arr <<< "$files_str"
+    if [ ${#files_arr[@]} -gt 1 ]; then
+        for f in "${files_arr[@]}"; do
+            echo "$f"
+        done
+    fi
+done
+
+# But this will print duplicates if multiple hashes have same files? Actually a file can only have one hash, so it will appear only once.
+# However, we need to ensure we don't print duplicates if a file appears in multiple hash lists? Not possible.
+
+# But we need to output only the relative paths, one per line.
+# The above will print each file that belongs to a hash with count>1.
+# But we need to ensure we don't print the script itself (already skipped).
+
+# Also, we need to consider that the script might be invoked via a relative path? We'll use BASH_SOURCE.
+
+# Let's refine.
+
+# Actually, the above loop might have issues with word splitting. Better to store files in an array per hash.
+
+# Let's rewrite more robustly:
+
+#!/bin/bash
+
+script_path="${BASH_SOURCE[0]}"
+
+declare -A hash_files
+
+# Use find to get files
+find . -type f -print0 | while IFS= read -r -d '' file; do
+    rel="${file#./}"
+    if [ "$rel" = "$script_path" ]; then
+        continue
+    fi
+    hash=$(md5sum "$file" | cut -d' ' -f1)
+    # Use associative array in subshell? This won't work because while is in subshell.
+    # We'll use process substitution to avoid subshell.
+done
+
+# Let's do it without while in subshell.
+
+# Better: use a for loop over find output, but find output might have spaces. Use -print0.
+
+# We'll use a temp file.
+
+# I'll write a clean version:
+
+#!/bin/bash
+
+set -e
+
+script_path="${BASH_SOURCE[0]}"
+
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+
+# Store file->hash
+find . -type f -print0 | while IFS= read -r -d '' file; do
+    rel="${file#./}"
+    if [ "$rel" = "$script_path" ]; then
+        continue
+    fi
+    hash=$(md5sum "$file" | cut -d' ' -f1)
+    echo "$rel $hash" >> "$tmp"
+done
+
+# Now find hashes that appear more than once, and print files.
+awk '{
+    count[$2]++
+    files[$2] = files[$2] " " $1
+}
+END{
+    for (h in count) {
+        if (count[h] > 1) {
+            n = split(files[h], arr, " ")
+            for (i=1; i<=n; i++) print arr[i]
+        }
+    }
+}' "$tmp" | sort -u
+
+# This should work. But note: files might contain spaces? The relative path could have spaces. Our approach with space-separated may break if filenames have spaces.
+# Better to store as separate lines: hash then file? Or use a different delimiter.
+
+# Let's use a more robust approach: store each file and its hash in two lines, then use sort.
+
+# We'll do:
+
+# For each file, output: hash \t file
+# Then use sort on hash, and use uniq -c to find duplicates.
+
+# Simpler: use md5sum directly to compare files? Actually we need to find files that have identical content to at least one other file. We can compute checksums and group.
+
+# I'll write a clean script using associative arrays without subshell issues.
+
+# Since we are in bash, we can use mapfile and process substitution.
+
+# Let's do:
+
+#!/bin/bash
+
+script_path="${BASH_SOURCE[0]}"
+
+declare -A hash_to_files
+
+# Get list of files using find, then process each.
+while IFS= read -r -d '' file; do
+    rel="${file#./}"
+    if [ "$rel" = "$script_path" ]; then
+        continue
+    fi
+    hash=$(md5sum "$file" | cut -d' ' -f1)
+    hash_to_files[$hash]="${hash_to_files[$hash]} $rel"
+done < <(find . -type f -print0)
+
+# Now output
+for hash in "${!hash_to_files[@]}"; do
+    files_str="${hash_to_files[$hash]}"
+    # Count words
+    if [[ "$files_str" == *" "* ]]; then
+        # At least two files? Actually we need to count.
+        # We'll split using read -ra
+        read -ra files_arr <<< "$files_str"
+        if [ ${#files_arr[@]} -gt 1 ]; then
+            for f in "${files_arr[@]}"; do
+                echo "$f"
+            done
+        fi
+    fi
+done
+
+# This still has issues with filenames containing spaces because we join with spaces.
+
+# Better to store each file in a separate array per hash. We can use a nested associative array? Bash doesn't support that easily.
+
+# Alternative: use a temp file with lines "hash file" and then use sort and uniq.
+
+# I'll provide a robust script using temp file and awk.
+
+# Let's craft the final answer.
+
+# I'll write a script that:
+# - find all regular files under current directory (excluding the script itself)
+# - compute md5 (or sha256) for each
+# - store pairs (hash, file)
+# - find hashes that occur more than once
+# - output all files that have such hash (i.e., all files in groups with duplicate hash)
+
+# This can be done with a single awk that reads the list.
+
+# We'll generate a list: "hash file" for each file, then use sort and uniq -c.
+
+# Let's do:
+
+#!/bin/bash
+
+script_path="${BASH_SOURCE[0]}"
+
+# Temporary file to store hash and file
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+
+# Find files and store
+find . -type f -print0 | while IFS= read -r -d '' file; do
+    rel="${file#./}"
+    if [ "$rel" = "$script_path" ]; then
+        continue
+    fi
+    hash=$(md5sum "$file" | cut -d' ' -f1)
+    echo "$hash $rel" >> "$tmp"
+done
+
+# Now find hashes with count>1
+# We'll sort by hash, then count.
+# Use awk to count per hash and then output files.
+
+awk '{
+    count[$1]++
+    files[$1] = files[$1] "\n" $2
+}
+END{
+    for (h in count) {
+        if (count[h] > 1) {
+            # Split files by newline, print each
+            n = split(files[h], arr, "\n")
+            for (i=2; i<=n; i++) print arr[i]
+        }
+    }
+}' "$tmp" | sort -u
+
+# This should work. Note: files might contain spaces, but we are using space as delimiter in "hash file", which could break if file has spaces.
+# Actually, we used echo "$hash $rel", which puts a space between hash and rel. If rel contains spaces, the awk $1 will be hash and $2 will be first part of rel, losing the rest.
+# Better to use a tab or other delimiter.
+
+# We'll use a tab: echo -e "$hash\t$rel"
+
+# Let's adjust.
+
+# I'll write a clean script using a tab delimiter.
+
+# Also, we need to ensure we don't output the script itself (already excluded).
+
+# I'll produce the final script.
+
+# I'll also consider using sha256sum for better hash, but md5 is fine.
+
+# Let's write the final answer.
+
+# The script:
+
+#!/bin/bash
+
+script_path="${BASH_SOURCE[0]}"
+
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+
+# Store hash and file
+find . -type f -print0 | while IFS= read -r -d '' file; do
+    rel="${file#./}"
+    if [ "$rel" = "$script_path" ]; then
+        continue
+    fi
+    hash=$(md5sum "$file" | cut -d' ' -f1)
+    printf '%s\t%s\n' "$hash" "$rel" >> "$tmp"
+done
+
+# Now find hashes that appear more than once
+awk -F'\t' '
+{
+    count[$1]++
+    files[$1] = files[$1] $2 "\n"
+}
+END{
+    for (h in count) {
+        if (count[h] > 1) {
+            n = split(files[h], arr, "\n")
+            for (i=1; i<=n; i++) if (arr[i] != "") print arr[i]
+        }
+    }
+}' "$tmp" | sort -u
+
+# This should output each file once, but if a file appears in multiple duplicate groups? It won't because each file has one hash.
+
+# However, we need to ensure that if a hash has more than one file, we print all files in that group. The above prints

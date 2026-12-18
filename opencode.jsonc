@@ -1,0 +1,36 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Local Ollama models. Each one is a variant with its own context (num_ctx);
+  // the "limit" here must match that context, or opencode does not compact in time.
+  // Without a variant ("Default") the model thinks; the "NoReasoning" variant turns it off and is the startup one
+  // (model: ...#NoReasoning). Without thinking, flint answers much sooner.
+  "model": "ollama/flint-1.1:64k#NoReasoning",
+  // Local models only: hides the opencode cloud models (the "Free" ones), so that code never leaves the machine.
+  "enabled_providers": ["ollama"],
+  "provider": {
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "options": { "baseURL": "http://localhost:11434/v1" },
+      "models": {
+        "flint-1.1:64k": {
+          "limit": { "context": 65536, "output": 8192 },
+          "options": { "reasoningEffort": "medium" },
+          "variants": { "NoReasoning": { "reasoningEffort": "none" } }
+        },
+        "nemotron-3.5-bolt:e4b-64k": {
+          // Quick-question model: no thinking by default; the "Reasoning" variant turns it on.
+          "limit": { "context": 65536, "output": 8192 },
+          "options": { "reasoningEffort": "none" },
+          "variants": { "Reasoning": { "reasoningEffort": "medium" } }
+        },
+        "gemma4:12b-64k": {
+          // Between nemotron and flint; it does not fit entirely on the GPU (34 of 49 layers).
+          "limit": { "context": 65536, "output": 8192 },
+          "options": { "reasoningEffort": "medium" },
+          "variants": { "NoReasoning": { "reasoningEffort": "none" } }
+        }
+      }
+    }
+  }
+}
+

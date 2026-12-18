@@ -1,0 +1,22 @@
+=== REASONING ===
+
+=== ANSWER ===
+def parse_duration(s):
+    units = {'d': 86400, 'h': 3600, 'm': 60, 's': 1}
+    total_seconds = 0
+    current_unit = ''
+    current_value = ''
+
+    for char in s:
+        if char.isdigit():
+            current_value += char
+        elif char in units:
+            if current_value:
+                total_seconds += int(current_value) * units[current_unit]
+            current_unit = char
+            current_value = ''
+    
+    if current_value and current_unit:
+        total_seconds += int(current_value) * units[current_unit]
+        
+    return total_seconds

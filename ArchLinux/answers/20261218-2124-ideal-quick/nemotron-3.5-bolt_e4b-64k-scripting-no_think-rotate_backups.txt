@@ -1,0 +1,32 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Find all backup files, sort them by date (oldest first),
+# then skip the first N-3 (where N is the total count), and delete the rest.
+
+# 1. Find all matching files and store them in an array, sorted by date (oldest first)
+#    The sort naturally orders by date if the format is YYYY-MM-DD.
+BACKUPS=($(ls -v backups/backup-*-*.tar 2>/dev/null))
+
+# 2. Check if there are any backups
+if [ ${#BACKUPS[@]} -le 3 ]; then
+    echo "Fewer than or equal to 3 backups found. No files to delete."
+    exit 0
+fi
+
+# 3. Calculate how many files to delete (Total - 3)
+NUM_TO_DELETE=$(( ${#BACKUPS[@]} - 3 ))
+
+# 4. Delete the oldest 'NUM_TO_DELETE' files
+echo "Deleting the oldest $NUM_TO_DELETE backup files..."
+for (( i=0; i<NUM_TO_DELETE; i++ )); do
+    file_to_delete="${BACKUPS[$i]}"
+    echo "Deleting: ${file_to_delete}"
+    rm "${file_to_delete}"
+done
+
+echo "Cleanup complete. The three most recent backups remain."
+```

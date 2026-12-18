@@ -1,0 +1,59 @@
+=== REASONING ===
+
+=== ANSWER ===
+We need to write a Python function top_k_words(text, k) that returns the list of the k most frequent words in the text. Requirements: case-insensitive, ignoring punctuation. Ties are broken alphabetically. Only return the code.
+
+We'll need to import re or use string methods to remove punctuation. We'll tokenize by splitting on non-alphanumeric characters? But ignoring punctuation means we treat words as sequences of alphabetic characters? Probably split on any non-letter (maybe also numbers? Usually words are alphabetic, but could include numbers? The problem says "ignoring punctuation", so we can strip punctuation from each word or split on non-word characters. Typically we can use regex to find all words: \b\w+\b? But that includes numbers. Since it says "words", maybe we only consider alphabetic sequences? I'd assume we treat any sequence of letters (maybe including digits?) but punctuation like .,!? etc. To be safe, we can split on any non-alphanumeric and then treat each token that is not empty. But "ignoring punctuation" could mean remove punctuation from the text and then split on whitespace. However, if we remove punctuation, "hello, world" becomes "hello world", then split works. But what about "it's"? Removing punctuation would yield "its"? That might be acceptable. Alternatively, we can use regex to find all sequences of letters (or alphanumeric). I'll go with: extract all tokens that consist only of alphabetic characters? Or use re.findall(r'[a-zA-Z]+')? That would treat "it's" as "it" and "s". That's common. I'll assume we extract words as sequences of alphabetic characters (case-insensitive). Then we convert to lower case.
+
+We'll count frequencies using collections.Counter.
+
+Then we need to sort: by frequency descending, then alphabetically for ties. Since we want the k most frequent, we sort the items by (-count, word) then take the first k.
+
+Edge cases: k > number of unique words? Then return all? Usually return min(k, len). But the problem says "the k most frequent", so if k is larger, return all? Or maybe we just take first k of sorted list, but if k exceeds length, we return all. I'll assume we return all if k > number of unique words.
+
+Also, if text is empty or no words, return empty list.
+
+Implementation steps:
+- Use re.findall(r'[a-zA-Z]+', text) to get words.
+- Convert each to lower().
+- Count using Counter.
+- Sort items: sorted(counter.items(), key=lambda x: (-x[1], x[0]))
+- Then return [word for word, count in sorted_items[:k]]
+
+But careful: ties broken alphabetically means if two words have same frequency, the one that comes first alphabetically (i.e., 'apple' before 'banana') should be first. Sorting by word ascending does that.
+
+So final code.
+
+Only code, no explanation. We'll import re and collections.
+
+Write function.
+
+We'll also handle if k <=0? Not specified, but maybe return empty.
+
+I'll write:
+
+import re
+from collections import Counter
+
+def top_k_words(text, k):
+    words = re.findall(r'[a-zA-Z]+', text.lower())
+    # but we can do text.lower() then findall
+    # Actually, we can do: words = re.findall(r'[a-zA-Z]+', text.lower())
+    # Then count
+    counts = Counter(words)
+    # sort by (-count, word)
+    sorted_items = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+    return [word for word, _ in sorted_items[:k]]
+
+We need to be careful: if k is not positive, maybe return empty. But not required.
+
+Let's produce the code.</think>```python
+import re
+from collections import Counter
+
+def top_k_words(text, k):
+    words = re.findall(r'[a-zA-Z]+', text.lower())
+    counts = Counter(words)
+    sorted_items = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+    return [word for word, _ in sorted_items[:k]]
+```

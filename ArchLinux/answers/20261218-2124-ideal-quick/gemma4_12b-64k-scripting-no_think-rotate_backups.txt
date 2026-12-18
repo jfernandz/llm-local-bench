@@ -1,0 +1,13 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Change to the directory where backups are located
+cd backups/ || exit
+
+# Get the list of files matching the pattern, sorted in reverse chronological order
+# Then skip the first 3 (the 3 most recent) and delete the rest.
+ls -1 backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar | sort -r | tail -n +4 | xargs -I {} rm "{}"
+```

@@ -1,0 +1,91 @@
+=== REASONING ===
+
+=== ANSWER ===
+We need to write a bash script that reads data.csv, which has header "name,department,salary" and then rows. We need to compute total salary per department, print each department and total, sorted by department name.
+
+We can use awk for simplicity. Steps: skip header, split by comma, accumulate sum for department, then sort by department.
+
+We'll read the file, use awk -F, to process. For each line after header, sum salary for each department. Then output sorted by department name. Since we need to print department name and total, sorted by department name. We can store in associative array (in awk) or use sort on output.
+
+Simplest: use awk to compute sums, output "department total", then sort. But we need to sort by department name. Since we can output unsorted then sort.
+
+We need to handle header: skip first line. Use NR>1.
+
+Pseudo:
+
+awk -F, 'NR>1 {sum[$2]+=$3} END {for (d in sum) print d, sum[d]}' data.csv | sort
+
+But sort by department name: if we output "dept total", sorting alphabetically by first field. That's fine.
+
+However, we need to be careful: total should be printed as integer? It might be integer or floating? The example shows integer. We'll assume integer. Could use printf "%.0f" if needed.
+
+Also, ensure we skip header: use NR>1.
+
+We need to output as "department total", space separated.
+
+So script:
+
+#!/bin/bash
+awk -F, 'NR>1 {sum[$2]+=$3} END {for (d in sum) printf "%s %.0f\n", d, sum[d]}' data.csv | sort
+
+But if total can be decimal, maybe print without rounding? The example shows integer. We'll assume integer.
+
+Alternatively, we can use awk to sort? Better to sort outside.
+
+Also, we need to consider if department names might have spaces? Probably not.
+
+We'll write the script in a code block.
+
+We need to return only the bash script, in a single code block. So we output the script content.
+
+Let's write:
+
+#!/bin/bash
+awk -F, 'NR>1 {sum[$2]+=$3} END {for (d in sum) printf "%s %.0f\n", d, sum[d]}' data.csv | sort
+
+But we need to ensure we handle missing lines? Probably fine.
+
+Alternatively, we could use a while read loop but awk is easier.
+
+We'll produce the code block.
+
+Make sure to use correct quoting. We'll use double quotes for the outer? The script is bash, we'll put in code block.
+
+I'll output:
+
+```bash
+#!/bin/bash
+awk -F, 'NR>1 {sum[$2]+=$3} END {for (d in sum) printf "%s %.0f\n", d, sum[d]}' data.csv | sort
+```
+
+But we might want to use awk's default output with print, but then we need to format. Let's decide.
+
+Better: awk '{...}' and then sort by department. If we do:
+
+awk -F, 'NR>1 {sum[$2]+=$3} END {for (d in sum) print d, sum[d]}' data.csv | sort
+
+That outputs "dept total". That's fine. sort will sort by first field (department) since default sort compares whole line, but since first field is department, it will sort by department first. That's acceptable. However, if two departments have same name? Not possible.
+
+So simpler: awk -F, 'NR>1 {sum[$2]+=$3} END {for (d in sum) print d, sum[d]}' data.csv | sort
+
+We'll output that.
+
+We need to be careful about the header: we skip first line. That's correct.
+
+Also, note that the file might have trailing spaces? We'll assume clean.
+
+We'll produce the script.
+
+I'll include a shebang? Not required but we can.
+
+I'll output:
+
+```bash
+#!/bin/bash
+awk -F, 'NR>1 {sum[$2]+=$3} END {for (d in sum) print d, sum[d]}' data.csv | sort
+```
+
+That's it.</think>```bash
+#!/bin/bash
+awk -F, 'NR>1 {sum[$2]+=$3} END {for (d in sum) print d, sum[d]}' data.csv | sort
+```

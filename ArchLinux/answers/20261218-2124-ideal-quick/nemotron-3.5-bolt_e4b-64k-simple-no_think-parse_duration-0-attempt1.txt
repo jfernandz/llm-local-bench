@@ -1,0 +1,29 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def parse_duration(s):
+    """
+    Converts a duration string (e.g., "2h45m", "90s", "1d2h3m4s") into total seconds (int).
+    Units: d (days), h (hours), m (minutes), s (seconds).
+    """
+    total_seconds = 0
+    
+    # Regex to find number followed by a unit (d, h, m, s)
+    matches = re.findall(r'(\d+)([dhms])', s)
+    
+    unit_multipliers = {
+        'd': 24 * 60 * 60,  # seconds in a day
+        'h': 60 * 60,       # seconds in an hour
+        'm': 60,            # seconds in a minute
+        's': 1              # seconds
+    }
+    
+    for value_str, unit in matches:
+        value = int(value_str)
+        total_seconds += value * unit_multipliers[unit]
+        
+    return total_seconds
+```

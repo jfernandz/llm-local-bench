@@ -1,0 +1,10 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+tail -n +2 data.csv | cut -d, -f2 | while read -r dept; do
+  total=$(awk -F, -v d="$dept" 'NR>1 && $2==d {sum+=$3} END {print sum+0}' data.csv)
+  echo "$dept $total"
+done | sort
+```

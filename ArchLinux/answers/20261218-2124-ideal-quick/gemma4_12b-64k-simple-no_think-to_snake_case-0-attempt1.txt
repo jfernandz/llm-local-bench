@@ -1,0 +1,13 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def to_snake_case(s: str) -> str:
+    # Handle the transition from lowercase/digit to uppercase (e.g., camelCase -> camel_case)
+    s = re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)
+    # Handle the transition from uppercase acronyms to new words (e.g., HTTPServer -> HTTP_Server)
+    s = re.sub(r'([A-Z])([A-Z][a-z])', r'\1_\2', s)
+    return s.lower()
+```

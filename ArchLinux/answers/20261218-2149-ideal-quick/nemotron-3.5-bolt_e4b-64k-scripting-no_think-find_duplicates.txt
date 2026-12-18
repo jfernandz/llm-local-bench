@@ -1,0 +1,32 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Find all regular files, store their paths, and then process them.
+# We use find to get all regular files in the current directory and its subdirectories,
+# excluding the script itself if it's in the current directory.
+find . -maxdepth 999 -type f ! -name "$(basename "$0")" -print0 | 
+while IFS= read -r -d $'\0' file; do
+    # Calculate the SHA256 hash of the file content
+    hash=$(sha256sum "$file" | awk '{print $1}')
+    # Store the hash and the file path in an associative array (requires bash 4+)
+    hashes["$hash"]="${hashes["$hash"]} $file"
+done
+
+# Iterate through the stored hashes
+for hash in "${!hashes[@]}"; do
+    files="${hashes[$hash]}"
+    # Split the string of files for this hash into an array
+    read -r -a file_list <<< "$files"
+
+    # Check if more than one file has this hash (i.e., content is identical to at least one other file)
+    if [ ${#file_list[@]} -gt 1 ]; then
+        # Print all paths associated with this hash, one per line
+        for f in "${file_list[@]}"; do
+            echo "$f"
+        done
+    fi
+done
+```
