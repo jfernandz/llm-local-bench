@@ -196,6 +196,7 @@ The benchmark has a version (`VERSION` in `bench.py`), saved in every run and sh
 |5.1 |18 Dec 2026 |Grade formula: quality sets the grade and slowness only lowers it, by up to 10 %. Measurements unchanged, and the summary recomputes the grade of every saved run with the current formula
 |5.2 |18 Dec 2026 |`win_csv_filter` also accepts `Get-Content` piped to `ConvertFrom-Csv`
 |5.3 |18 Dec 2026 |Reports in AsciiDoc: `--summary` writes `report.adoc` and, with `asciidoctor-pdf` installed, `report.pdf` and `README.pdf`; this document moved from Markdown to `README.adoc`
+|5.4 |18 Dec 2026 |Readable report: `report.pdf` has one page per run, with one column per model, one row per result and the list of what each model got wrong
 |===
 
 == Grades
@@ -239,6 +240,8 @@ On Windows the free figure comes straight from the system and the Ollama one fro
 * `agent`: the final state of the files, or the final answer, is checked. Calling a tool that does not exist returns an error that names the real ones and does not fail the job by itself; looping until the 12-step limit does.
 
 == Results
+
+The results of every saved run are in link:report.pdf[`report.pdf`]: one page per run, with a table that has one column per model, and the list of what each model got wrong. `python bench.py --summary` regenerates it.
 
 Linux, 18 Dec 2026, `ideal`, `quick`, 130 W charger, without thinking. Two runs 25 minutes apart, with the same questions and tasks: `ArchLinux/20261218-2124-ideal-quick` (version 5.1) and `ArchLinux/20261218-2149-ideal-quick` (version 5.3). Each took about 17 minutes, 4 of them cool-down pauses. Each cell shows the first run / the second run.
 

@@ -90,7 +90,7 @@ UNITS = {'load': 400, 'burst': 350, 'read': 300, 'technical': (60, 700), 'script
 CONTEXT_TARGETS = (30000, 50000)
 # Version of the benchmark, saved with every run. Major: results stop being comparable with earlier ones
 # (prompts, tests, grading, what is measured). Minor: anything else.
-VERSION = '5.3'
+VERSION = '5.4'
 # Grade of a model, 0 to 10, one per thinking mode. It is the weighted share of tasks passed (quality), lowered by up
 # to GRADE_SPEED_COST for being slow: speed alone earns nothing, because a fast wrong answer is worthless. Speed is on a
 # log scale between GRADE_SPEED tok/s (0 and 100 points). The weights are a judgement call, not a measurement:
@@ -1259,63 +1259,71 @@ def ansi_terminal():
 
 
 def summary():
-    """AsciiDoc report with every run saved next to the script (Windows/, ArchLinux/...): report.adoc, and the PDFs if asciidoctor-pdf is installed."""
+    """AsciiDoc report of every run saved next to the script (Windows/, ArchLinux/...): report.adoc, and the PDFs if asciidoctor-pdf is installed.
+    One section per run, newest first: a table with one column per model and one row per result, then what each model got wrong."""
     def frac(d, retry=False):
         if not d:
             return '-'
         if 'first' in d:
-            return f"{d['first']}" + (f"→{d['first'] + d['retry']}" if retry else '') + f"/{d['of']}"
-        return f"{d['passed']}/{d['of']}"
+            return f"{d['first'] + (d['retry'] if retry else 0)} of {d['of']}" + (f" ({d['first']} first try)" if retry and d['retry'] else '')
+        return f"{d['passed']} of {d['of']}"
 
-    def g(d, *keys):
+    def g(d, *keys, unit=''):
         for k in keys:
-            d = (d or {}).get(k)
-        return '-' if d is None else d
-    speed, quality = [], []
-    for path, d in saved_runs():
+            d = (d or {}).get(k) if isinstance(d, dict) else None
+        return '-' if d is None else f'{d}{unit}'
+
+    def failed(r, mode):
+        """Names of the tasks a model failed in one mode, by section."""
+        found = []
+        for sec in ('technical', 'scripting', 'simple', 'medium', 'agent'):
+            det = ((r.get(sec) or {}).get(mode) or {}).get('detail') or []
+            bad = sorted({x.get('question') or x.get('task') or x.get('case') for x in det if not x.get('ok', x.get('status') == 'OK')})
+            if bad:
+                found.append(f"{sec}: " + ', '.join(f'`{b}`' for b in bad))
+        bad = [x['case'] for x in (r.get('tools') or {}).get('detail') or [] if not x.get('ok')] if mode == 'no_think' else []
+        return found + ([f"tools: " + ', '.join(f'`{b}`' for b in bad)] if bad else [])
+    out = ['= llm-local-bench: results', f'Generated {time.strftime("%Y-%m-%d %H:%M")} by bench.py {VERSION}', ':toc:', '',
+           'Every section below is one run of the benchmark: the same questions and tasks given to each model, one model loaded at a time. '
+           'The newest run comes first.', '',
+           '* *Grade*: 0 to 10. It is the quality, lowered by up to 10 % when the model is slow. Recomputed here with the current formula.',
+           '* *Quality*: weighted share of tasks passed, 0 to 100. Technical questions weigh most, then scripts.',
+           '* *Speed score*: 0 to 100 on a logarithmic scale of tokens per second.',
+           '* "Thinking" columns appear only in runs of the `full` level, which measures each model with and without thinking.',
+           '* Runs are only comparable when the first number of their benchmark version is the same.']
+    runs = [(p, d) for p, d in saved_runs() if not d['env'].get('smoke')]
+    for path, d in sorted(runs, key=lambda x: x[1]['run'], reverse=True):
         e = d['env']
-        if e.get('smoke'):
-            continue
+        cols = []  # one column per model and thinking mode measured
         for model, r in d['models'].items():
-            v = r.get('speed') or {}; c = r.get('conditions') or {}
-            ctx = r.get('context') if isinstance(r.get('context'), list) else []
-            base = [os.path.basename(os.path.dirname(path)), d['run'][:13], e.get('bench_version', '-'), e['scenario'], e.get('level', '-'), model]
             gr = grade(r)
-            warn = len(d.get('warnings', [])) + len(r.get('warnings', [])) + (1 if r.get('error') else 0)
-            total = hms(r['total_s']) if r.get('total_s') else '-'
-            if v or ctx:
-                speed.append(base + [total, f"{e.get('watts_declared') or '?'} W", f"{g(r, 'gpu_pct')} %", g(v, 'burst_tok_s'),
-                                     f"{g(v, 'sustained_tok_s')} ({g(v, 'sustained_min')}-{g(v, 'sustained_max')})" if v else '-',
-                                     f"{g(v, 'sustained_start_tok_s')}→{g(v, 'sustained_end_tok_s')}" if v else '-', g(v, 'read_tok_s'),
-                                     ' / '.join(str(x['read_tok_s']) for x in ctx) or '-',
-                                     g(c, 'ram_min_gb'), g(c, 'ollama_ram_max_gb'), f"{g(c, 'cpu_w_start')}→{g(c, 'cpu_w_end')}", g(c, 'gpu_w_busy'), g(r, 'battery', 'watts'), warn])
-            if ctx or any(k in r for k in ('technical', 'scripting', 'simple', 'medium', 'tools', 'agent', 'opencode')):
-                quality.append(base + [total, g(gr, 'no_think', 'overall'), g(gr, 'thinking', 'overall'),
-                                       hms(gr['no_think']['seconds']) if 'no_think' in gr else '-', hms(gr['thinking']['seconds']) if 'thinking' in gr else '-',
-                                       frac((r.get('technical') or {}).get('no_think')), frac((r.get('technical') or {}).get('thinking')),
-                                       frac((r.get('scripting') or {}).get('no_think')), frac((r.get('scripting') or {}).get('thinking')), frac((r.get('simple') or {}).get('no_think')), frac((r.get('simple') or {}).get('thinking')),
-                                       frac((r.get('medium') or {}).get('no_think'), True), frac((r.get('medium') or {}).get('thinking'), True),
-                                       frac(r.get('tools')), frac((r.get('agent') or {}).get('no_think')), frac((r.get('agent') or {}).get('thinking')),
-                                       frac((r.get('opencode') or {}).get('no_think')), f"{sum(1 for x in ctx if x.get('ok'))}/{len(ctx)}" if ctx else '-', warn])
-
-    out = [f'= llm-local-bench: saved runs', f'Generated {time.strftime("%Y-%m-%d %H:%M")} by bench.py {VERSION}; grades recomputed with its formula',
-           ':pdf-page-layout: landscape', ':pdf-page-size: A3', '']
-
-    def table(title, head, rows):
-        # columns that are empty in every run are left out, so that the table fits a page
-        keep = [i for i in range(len(head)) if any(str(r[i]) not in ('-', '-→-') for r in rows)] or range(len(head))
-        # widths in proportion to the longest value (or the longest word of the heading), so that values are not broken
-        cols = ','.join(str(max([len(str(r[i])) for r in rows] + [len(w) for w in head[i].split()]) + 2) for i in keep)
-        out.extend(['', '<<<' if len(out) > 6 else '', f'== {title}', '', f'[%header,cols="{cols}"]', '|===', ' '.join('|' + head[i] for i in keep)])
-        out.extend(' '.join('|' + str(row[i]).replace('|', '\\|') for i in keep) for row in rows)
-        out.append('|===')
-        if not rows:
-            out.append('(no saved runs)')
-    common = ['System', 'Run', 'Bench', 'Scenario', 'Level', 'Model', 'Total time']
-    table('Speed and conditions', common + ['Charger', 'On GPU (Ollama)', 'Burst tok/s', 'Sustained tok/s (min-max)', 'Sustained start→end', 'Read tok/s',
-                                           'Read 30k / 50k', 'RAM min GB', 'Ollama RAM GB', 'CPU W start→end', 'GPU W busy', 'Battery W', 'Warnings'], speed)
-    table('Quality', common + ['Grade /10', 'Grade thinking', 'Tasks time', 'Tasks time thinking', 'Technical', 'Technical thinking', 'Scripting', 'Scripting thinking', 'Simple', 'Simple thinking', 'Medium (1st→retry)', 'Medium thinking', 'Tools', 'Agent', 'Agent thinking',
-                               'opencode', 'Context recall', 'Warnings'], quality)
+            cols.extend((model, mode, r, gr[mode]) for mode, _ in MODES if mode in gr)
+        if not cols:
+            continue
+        rows = [('Grade (0-10)', lambda m, r, x: f"*{x['overall']}*"), ('Quality (0-100)', lambda m, r, x: x['quality']), ('Speed score (0-100)', lambda m, r, x: x['speed']),
+                ('Technical questions', lambda m, r, x: frac((r.get('technical') or {}).get(m))), ('Scripts', lambda m, r, x: frac((r.get('scripting') or {}).get(m))),
+                ('Simple functions', lambda m, r, x: frac((r.get('simple') or {}).get(m))), ('Medium tasks, with one retry', lambda m, r, x: frac((r.get('medium') or {}).get(m), True)),
+                ('Tool calls', lambda m, r, x: frac(r.get('tools'))), ('Agent jobs', lambda m, r, x: frac((r.get('agent') or {}).get(m))),
+                ('Time spent on the tasks', lambda m, r, x: hms(x['seconds'])), ('Speed, tokens per second', lambda m, r, x: g(r, 'speed', 'sustained_tok_s')),
+                ('Reading a long prompt, tokens per second', lambda m, r, x: g(r, 'speed', 'read_tok_s')), ('Total time of the model', lambda m, r, x: hms(r['total_s']) if r.get('total_s') else '-'),
+                ('RAM held by Ollama', lambda m, r, x: g(r, 'conditions', 'ollama_ram_max_gb', unit=' GB')), ('Lowest free RAM', lambda m, r, x: g(r, 'conditions', 'ram_min_gb', unit=' GB')),
+                ('GPU power while working', lambda m, r, x: g(r, 'conditions', 'gpu_w_busy', unit=' W')), ('Highest CPU temperature', lambda m, r, x: g(r, 'conditions', 'cpu_temp_max', unit=' °C'))]
+        warn = len(d.get('warnings', [])) + sum(len(r.get('warnings', [])) + (1 if r.get('error') else 0) for r in d['models'].values())
+        out.extend(['', '<<<', f"== {d['run']}", '',
+                    f"{os.path.basename(os.path.dirname(path))}, {e['date']}. Scenario `{e['scenario']}`, level `{e.get('level', '-')}`, benchmark version {e.get('bench_version', '-')}, "
+                    f"charger {e.get('watts_declared') or '?'} W, Ollama {e.get('ollama', '?')}. " + (f'{warn} warnings: see the `.log` of the run.' if warn else 'No warnings.'), '',
+                    f'[%header,cols="5,{",".join("3" * len(cols))}"]', '|===',
+                    '| ' + ' '.join('|' + model + (' (thinking)' if mode == 'thinking' else '') for model, mode, r, x in cols)])
+        for label, fn in rows:
+            cells = [str(fn(mode, r, x)) for model, mode, r, x in cols]
+            if any(c != '-' for c in cells):  # results the run did not measure are left out
+                out.append(f'|{label} ' + ' '.join('|' + c for c in cells))
+        out.extend(['|===', '', '=== What each model got wrong', ''])
+        for model, mode, r, x in cols:
+            bad = failed(r, mode)
+            out.append(f"* *{model}{' (thinking)' if mode == 'thinking' else ''}*: " + ('; '.join(bad) if bad else 'nothing') + '.')
+    if not runs:
+        out.extend(['', '(no saved runs)'])
     here = os.path.dirname(os.path.abspath(__file__)); report = os.path.join(here, 'report.adoc')
     open(report, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
     print('\n'.join(out)); print(f'\nwritten: {report}')

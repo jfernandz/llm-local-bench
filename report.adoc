@@ -1,33 +1,75 @@
-= llm-local-bench: saved runs
-Generated 2026-12-18 22:15 by bench.py 5.3; grades recomputed with its formula
-:pdf-page-layout: landscape
-:pdf-page-size: A3
+= llm-local-bench: results
+Generated 2026-12-18 22:22 by bench.py 5.4
+:toc:
 
+Every section below is one run of the benchmark: the same questions and tasks given to each model, one model loaded at a time. The newest run comes first.
 
-
-== Speed and conditions
-
-[%header,cols="11,15,7,10,7,27,9,9,10,7,18,11,8,6,8,6,10"]
-|===
-|System |Run |Bench |Scenario |Level |Model |Total time |Charger |On GPU (Ollama) |Burst tok/s |Sustained tok/s (min-max) |Sustained start→end |Read tok/s |RAM min GB |Ollama RAM GB |GPU W busy |Warnings
-|ArchLinux |20261218-2124 |5.1 |ideal |quick |nemotron-3.5-bolt:e4b-64k |0:01:13 |130 W |100 % |66.3 |74.5 (74.5-74.5) |76.0→69.9 |2070.0 |22.4 |6.2 |34.9 |0
-|ArchLinux |20261218-2124 |5.1 |ideal |quick |gemma4:12b-64k |0:05:49 |130 W |100 % |17.3 |14.0 (14.0-14.0) |15.0→13.7 |549.3 |17.4 |11.3 |29.1 |0
-|ArchLinux |20261218-2124 |5.1 |ideal |quick |flint-1.1:64k |0:06:20 |130 W |96 % |38.8 |38.9 (38.9-38.9) |35.4→37.8 |307.6 |3.8 |25.0 |26.0 |0
-|ArchLinux |20261218-2149 |5.3 |ideal |quick |nemotron-3.5-bolt:e4b-64k |0:01:20 |130 W |100 % |68.9 |80.1 (80.1-80.1) |83.9→78.8 |2123.6 |22.5 |6.1 |34.8 |0
-|ArchLinux |20261218-2149 |5.3 |ideal |quick |gemma4:12b-64k |0:05:59 |130 W |100 % |18.0 |14.7 (14.7-14.7) |16.0→13.8 |543.1 |17.1 |11.5 |28.4 |0
-|ArchLinux |20261218-2149 |5.3 |ideal |quick |flint-1.1:64k |0:04:47 |130 W |96 % |39.7 |38.9 (38.9-38.9) |35.1→32.7 |308.2 |3.7 |25.0 |25.9 |0
-|===
+* *Grade*: 0 to 10. It is the quality, lowered by up to 10 % when the model is slow. Recomputed here with the current formula.
+* *Quality*: weighted share of tasks passed, 0 to 100. Technical questions weigh most, then scripts.
+* *Speed score*: 0 to 100 on a logarithmic scale of tokens per second.
+* "Thinking" columns appear only in runs of the `full` level, which measures each model with and without thinking.
+* Runs are only comparable when the first number of their benchmark version is the same.
 
 <<<
-== Quality
+== 20261218-2149-ideal-quick
 
-[%header,cols="11,15,7,10,7,27,9,7,9,11,11,8,7,7,10"]
+ArchLinux, 2026-12-18 21:49. Scenario `ideal`, level `quick`, benchmark version 5.3, charger 130 W, Ollama 0.40.23. No warnings.
+
+[%header,cols="5,3,3,3"]
 |===
-|System |Run |Bench |Scenario |Level |Model |Total time |Grade /10 |Tasks time |Technical |Scripting |Simple |Tools |Agent |Warnings
-|ArchLinux |20261218-2124 |5.1 |ideal |quick |nemotron-3.5-bolt:e4b-64k |0:01:13 |8.5 |0:00:38 |33/39 |4/6 |5/5 |3/3 |3/3 |0
-|ArchLinux |20261218-2124 |5.1 |ideal |quick |gemma4:12b-64k |0:05:49 |9.1 |0:03:02 |36/39 |6/6 |5/5 |3/3 |3/3 |0
-|ArchLinux |20261218-2124 |5.1 |ideal |quick |flint-1.1:64k |0:06:20 |8.0 |0:04:35 |31/39 |4/6 |4/5 |3/3 |3/3 |0
-|ArchLinux |20261218-2149 |5.3 |ideal |quick |nemotron-3.5-bolt:e4b-64k |0:01:20 |7.7 |0:00:44 |31/39 |3/6 |4/5 |3/3 |3/3 |0
-|ArchLinux |20261218-2149 |5.3 |ideal |quick |gemma4:12b-64k |0:05:59 |9.1 |0:03:16 |36/39 |6/6 |5/5 |3/3 |3/3 |0
-|ArchLinux |20261218-2149 |5.3 |ideal |quick |flint-1.1:64k |0:04:47 |6.9 |0:03:00 |26/39 |4/6 |4/5 |3/3 |2/3 |0
+| |nemotron-3.5-bolt:e4b-64k |gemma4:12b-64k |flint-1.1:64k
+|Grade (0-10) |*7.7* |*9.1* |*6.9*
+|Quality (0-100) |77 |97 |71
+|Speed score (0-100) |100 |39 |74
+|Technical questions |31 of 39 |36 of 39 |26 of 39
+|Scripts |3 of 6 |6 of 6 |4 of 6
+|Simple functions |4 of 5 |5 of 5 |4 of 5
+|Tool calls |3 of 3 |3 of 3 |3 of 3
+|Agent jobs |3 of 3 |3 of 3 |2 of 3
+|Time spent on the tasks |0:00:44 |0:03:16 |0:03:00
+|Speed, tokens per second |80.1 |14.7 |38.9
+|Reading a long prompt, tokens per second |2123.6 |543.1 |308.2
+|Total time of the model |0:01:20 |0:05:59 |0:04:47
+|RAM held by Ollama |6.1 GB |11.5 GB |25.0 GB
+|Lowest free RAM |22.5 GB |17.1 GB |3.7 GB
+|GPU power while working |34.8 W |28.4 W |25.9 W
+|Highest CPU temperature |101.0 °C |103.0 °C |103.0 °C
 |===
+
+=== What each model got wrong
+
+* *nemotron-3.5-bolt:e4b-64k*: technical: `cidr_network`, `cron_count`, `exit_127`, `git_soft_reset`, `kill_default`, `umask`, `win_csv_filter`, `win_icacls_modify`; scripting: `find_duplicates`, `rename_ext`, `rotate_backups`; simple: `parse_duration`.
+* *gemma4:12b-64k*: technical: `cron_count`, `umask`, `win_winrm_port`.
+* *flint-1.1:64k*: technical: `chmod_octal`, `cidr_network`, `cron_count`, `git_soft_reset`, `grub_root_shell`, `journal_unit`, `raid5`, `svn_verify`, `umask`, `win_ad_unlock`, `win_csv_filter`, `win_icacls_modify`, `win_robocopy_mirror`; scripting: `find_duplicates`, `rotate_backups`; simple: `to_snake_case`; agent: `find`.
+
+<<<
+== 20261218-2124-ideal-quick
+
+ArchLinux, 2026-12-18 21:24. Scenario `ideal`, level `quick`, benchmark version 5.1, charger 130 W, Ollama 0.40.23. No warnings.
+
+[%header,cols="5,3,3,3"]
+|===
+| |nemotron-3.5-bolt:e4b-64k |gemma4:12b-64k |flint-1.1:64k
+|Grade (0-10) |*8.5* |*9.1* |*8.0*
+|Quality (0-100) |85 |97 |82
+|Speed score (0-100) |97 |37 |74
+|Technical questions |33 of 39 |36 of 39 |31 of 39
+|Scripts |4 of 6 |6 of 6 |4 of 6
+|Simple functions |5 of 5 |5 of 5 |4 of 5
+|Tool calls |3 of 3 |3 of 3 |3 of 3
+|Agent jobs |3 of 3 |3 of 3 |3 of 3
+|Time spent on the tasks |0:00:38 |0:03:02 |0:04:35
+|Speed, tokens per second |74.5 |14.0 |38.9
+|Reading a long prompt, tokens per second |2070.0 |549.3 |307.6
+|Total time of the model |0:01:13 |0:05:49 |0:06:20
+|RAM held by Ollama |6.2 GB |11.3 GB |25.0 GB
+|Lowest free RAM |22.4 GB |17.4 GB |3.8 GB
+|GPU power while working |34.9 W |29.1 W |26.0 W
+|Highest CPU temperature |103.0 °C |102.0 °C |103.0 °C
+|===
+
+=== What each model got wrong
+
+* *nemotron-3.5-bolt:e4b-64k*: technical: `cidr_network`, `cron_count`, `exit_127`, `git_soft_reset`, `umask`, `win_icacls_modify`; scripting: `find_duplicates`, `rename_ext`.
+* *gemma4:12b-64k*: technical: `cron_count`, `umask`, `win_winrm_port`.
+* *flint-1.1:64k*: technical: `chmod_octal`, `cidr_network`, `cron_count`, `exit_127`, `tar_xz`, `win_ad_unlock`, `win_icacls_modify`, `win_robocopy_mirror`; scripting: `csv_totals`, `find_duplicates`; simple: `parse_duration`.
