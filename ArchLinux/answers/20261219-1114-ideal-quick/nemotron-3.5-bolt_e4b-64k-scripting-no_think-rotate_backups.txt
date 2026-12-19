@@ -1,0 +1,17 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Find all backup files, sort them by date (oldest first), skip the first N-3, and delete the rest.
+# We use printf and sort to get the files in chronological order.
+# Then we use tail -n +4 to get all but the first three.
+# Finally, we use xargs rm to delete them.
+
+find backups -maxdepth 1 -type f -name "backup-*-*.tar" -print0 | \
+xargs -0 -n 1 basename | \
+sort | \
+tail -n +4 | \
+xargs -I {} rm "backups/{}"
+```

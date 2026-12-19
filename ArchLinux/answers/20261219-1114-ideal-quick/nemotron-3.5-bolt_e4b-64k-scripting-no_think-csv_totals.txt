@@ -1,0 +1,19 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Use awk to process the CSV file:
+# 1. Skip the header (NR>1).
+# 2. Add the salary ($3) to an array indexed by the department ($2).
+# 3. In the END block, iterate over the associative array and print the result.
+awk -F',' 'NR>1 {
+    department[$2] += $3
+}
+END {
+    for (dept in department) {
+        print dept, department[dept]
+    }
+}' data.csv | sort
+```

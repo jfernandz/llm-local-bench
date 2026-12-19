@@ -1,0 +1,12 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def to_snake_case(s):
+    s = re.sub(r'(?<=[a-z0-9])(?=[A-Z])', '_', s)
+    s = re.sub(r'(?<=[A-Z])(?=[A-Z][a-z])', '_', s)
+    s = s.replace(' ', '_')
+    return s.lower()
+```

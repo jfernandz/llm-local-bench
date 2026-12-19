@@ -1,0 +1,16 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+# List backup files sorted by date, keep the first three, delete the rest.
+cd backups || exit 1
+
+# Collect matching files sorted by date (newest first)
+mapfile -t sorted < <(ls -1 backup-*.tar | sort -r)
+
+# Determine which to keep: the first three (newest)
+for f in "${sorted[@]:3}"; do
+  rm -f "$f"
+done
+```

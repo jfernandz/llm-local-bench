@@ -1,0 +1,39 @@
+=== REASONING ===
+
+=== ANSWER ===
+def parse_duration(s):
+    total_seconds = 0
+    time_map = {'d': 86400, 'h': 3600, 'm': 60, 's': 1}
+    
+    # Use a simple iterative approach to find unit boundaries
+    i = 0
+    while i < len(s):
+        # Look for a digit starting at i
+        if s[i].isdigit():
+            j = i
+            while j < len(s) and s[j].isdigit():
+                j += 1
+            
+            # Extract the number string
+            number_str = s[i:j]
+            if not number_str:
+                i += 1
+                continue
+            
+            number = int(number_str)
+            
+            # Check for a unit immediately following the number
+            if j < len(s) and s[j] in time_map:
+                unit = s[j]
+                total_seconds += number * time_map[unit]
+                i = j + 1  # Move past the number and the unit
+            else:
+                # If there is no unit, something is malformed for this simple parser, 
+                # but we advance past the number anyway to avoid infinite loops
+                i = j
+        else:
+            # If the character is not a digit (e.g., a unit already processed or a separator, 
+            # though input format suggests tight packing), just advance
+            i += 1
+            
+    return total_seconds

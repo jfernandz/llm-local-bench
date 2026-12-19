@@ -1,0 +1,45 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Use find with -print0 for safety with filenames containing spaces
+find . -maxdepth 1 -type f -name "*.jpeg" -print0 | while IFS= read -r -d $'\0' jpeg_file; do
+    # Get the base name without the path (e.g., "image.jpeg" instead of "./image.jpeg")
+    filename=$(basename "$jpeg_file")
+
+    # Check if the file's position in the list (conceptually) is odd or even.
+    # Since 'find' doesn't inherently provide a stable, sequential counter across all executions,
+    # we rely on counting the files processed within this loop execution.
+
+    # A more robust way to "leave every other file untouched" is to pre-list and then iterate with a counter.
+    # Re-implementing the logic outside the pipe loop for accurate counting.
+    : # Placeholder, the actual logic is below the while loop structure
+done
+
+# --- Robust implementation using array indexing ---
+
+# 1. Find all matching files and store them in an array
+mapfile -t jpeg_files < <(find . -maxdepth 1 -type f -name "*.jpeg" -print0 | xargs -0)
+
+# 2. Iterate over the array, processing only the odd-indexed elements (1st, 3rd, 5th, etc.)
+# Bash arrays are 0-indexed, so we process indices 0, 2, 4, ... (even indices)
+for i in "${!jpeg_files[@]}"; do
+    # Check if the index 'i' is even (0, 2, 4, ...), which corresponds to the 1st, 3rd, 5th file.
+    if (( i % 2 == 0 )); then
+        jpeg_file="${jpeg_files[i]}"
+        # Get the base name (e.g., "my photo.jpeg")
+        filename=$(basename "$jpeg_file")
+        
+        # Create the new name by replacing .jpeg with .jpg
+        new_filename="${filename%.jpeg}.jpg"
+        
+        # Perform the rename (using full paths for safety)
+        if [ -f "$jpeg_file" ]; then
+            mv "$jpeg_file" "$(dirname "$jpeg_file")/$new_filename"
+            echo "Renamed: $filename -> $new_filename" # Optional feedback
+        fi
+    fi
+done
+```

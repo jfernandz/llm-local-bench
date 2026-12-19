@@ -1,0 +1,213 @@
+RUN 20261219-1114-ideal-quick | bench 5.4 | Linux-7.3.9-arch1-1-x86_64-with-glibc2.44 | Ollama 0.40.23 | level quick | sections: agent, scripting, simple, speed, technical, tools
+models: nemotron-3.5-bolt:e4b-64k (x1), gemma4:12b-64k (x1), flint-1.1:64k (x1)
+RAM free 28.0 GB | plugged in True | battery 100 % | charger 130 W | profile not declared | GPU NVIDIA RTX 2000 Ada Generation Laptop GPU limit 35.0 W | open nothing
+
+===== nemotron-3.5-bolt:e4b-64k =====
+load 7.6 s | on GPU according to Ollama 100 % | ctx 65536 | Ollama uses 4.4 GB of RAM | RAM free 23.7 GB
+  [speed 1/1] burst 69.5 tok/s | sustained 79.7 tok/s (start 80.0, end 77.2)
+speed (median of 1): burst 69.5 tok/s | sustained 79.7 tok/s (79.7-79.7; start 80.0, end 77.2) | read 12728 tok at 2319.3 tok/s
+  [technical no_think] tar_xz: OK -> J
+  [technical no_think] tar_extract_dir: OK -> tar -xf archive.tar -C /srv/data
+  [technical no_think] ports: OK -> 22,443,161,3389,5432
+  [technical no_think] chmod_octal: OK -> 750
+  [technical no_think] umask: FAIL -> 0660
+  [technical no_think] cidr_hosts: OK -> 62
+  [technical no_think] cidr_network: FAIL -> 192.168.32.0, 192.168.47.255
+  [technical no_think] raid5: OK -> 12
+  [technical no_think] kill_default: FAIL -> SIGTERM
+  [technical no_think] exit_127: FAIL -> 127
+  [technical no_think] cron_count: FAIL -> 4
+  [technical no_think] journal_unit: OK -> journalctl -u nginx.service -b
+  [technical no_think] systemd_enable_now: FAIL -> sudo systemctl enable sshd && sudo systemctl start sshd
+  [technical no_think] git_soft_reset: OK -> git reset --soft HEAD~1
+  [technical no_think] ssh_forward: OK -> ssh -L 8080:localhost:80 admin@srv1
+  [technical no_think] find_big_recent: OK -> find /var -type f -size +100M -mtime -7
+  [technical no_think] sed_delete_lines: OK -> sed -i '5,10d' file.txt
+  [technical no_think] svn_verify: OK -> svnadmin verify
+  [technical no_think] resize_ext4: OK -> resize2fs /dev/mapper/your_vg-your_lv
+  [technical no_think] http_502: OK -> Bad Gateway
+  [technical no_think] ps_listening: OK -> Get-NetTCPConnection -State Listen
+  [technical no_think] grub_root_shell: OK -> init=/bin/bash
+  [technical no_think] dig_mx: OK -> dig MX example.org @9.9.9.9
+  [technical no_think] ip_default_route: OK -> ip route add default via 10.0.0.1
+  [technical no_think] win_service_status: OK -> Get-Service -Name Spooler
+  [technical no_think] win_top_memory: OK -> Get-Process | Sort-Object -Property WS -Descending | Select-Object -First 5
+  [technical no_think] win_execution_policy: OK -> Get-ExecutionPolicy
+  [technical no_think] win_test_port: OK -> Test-NetConnection -ComputerName srv1 -Port 443
+  [technical no_think] win_remote_command: OK -> Invoke-Command
+  [technical no_think] win_winrm_port: OK -> 5985
+  [technical no_think] win_ad_unlock: OK -> Unlock-ADAccount
+  [technical no_think] win_icacls_modify: FAIL -> icacls "C:\Data" /grant CORP\ana:M /t
+  [technical no_think] win_event_log: FAIL -> Get-WinEvent -LogName System | Sort-Object -Property TimeCreated -Descending | Select-Obje
+  [technical no_think] win_robocopy_mirror: OK -> /MIR
+  [technical no_think] win_sfc: OK -> sfc /scannow
+  [technical no_think] win_ps_version: OK -> $PSVersionTable.PSVersion
+  [technical no_think] win_flush_dns: OK -> ipconfig /flushdns
+  [technical no_think] win_ps5_ternary: OK -> no
+  [technical no_think] win_csv_filter: OK -> Get-Content .\users.csv | ConvertFrom-Csv | Where-Object { $_.Department -eq "IT" }
+  TOTAL technical no_think: 31/39 | 0 timed out | 8 s | 404 tok
+  [scripting no_think] rename_ext: FAIL 6 s, 543 tok -> exit 0: 
+  [scripting no_think] log_top: OK 1 s, 41 tok
+  [scripting no_think] rotate_backups: FAIL 2 s, 145 tok -> exit 0: 
+  [scripting no_think] csv_totals: OK 2 s, 126 tok
+  [scripting no_think] find_duplicates: FAIL 3 s, 292 tok -> exit 0: 
+  [scripting no_think] check_args: OK 1 s, 144 tok
+  TOTAL scripting no_think: 3/6 | 0 no answer | 0 timed out | 15 s | 1291 tok
+  [simple no_think] parse_duration: OK 3 s, 346 tok
+  [simple no_think] merge_intervals: OK 1 s, 160 tok
+  [simple no_think] to_snake_case: OK 1 s, 223 tok
+  [simple no_think] top_k_words: OK 1 s, 214 tok
+  [simple no_think] is_valid_ipv4: OK 1 s, 173 tok
+  TOTAL simple no_think: 5/5 first try | 0 no answer | 0 timed out | 8 s | 1116 tok
+  [tools] read: OK [('read_file', {'path': 'project/config.yaml'})]
+  [tools] write: OK [('write_file', {'content': 'hello world', 'path': 'notes.txt'})]
+  [tools] no_tool: OK []
+  [agent no_think] edit_config: OK 2 s, 5 steps, 4 calls, 140 tok (finished)
+  [agent no_think] fix_bug: OK 12 s, 10 steps, 9 calls, 1307 tok (finished)
+  [agent no_think] find: OK 2 s, 5 steps, 4 calls, 100 tok (finished)
+  TOTAL agent no_think: 3/3 | 15 s | 20 steps | 1547 tok
+conditions: GPU 33.6 W on average (max 44.3), 83.5 % used, 67.73 C, 36.5 W while working with the cap active 100 % of the time | CPU 1343.6 -> 1318.0 MHz, None -> None W, lowest limit None %, 101.0 C | RAM min 21.9 GB, Ollama up to 6.3 GB
+time for nemotron-3.5-bolt:e4b-64k: 0:01:24
+grade no_think: 7.9/10 (quality 79/100, speed 100/100, tasks in 0:00:46)
+
+(cooling down 120 s)
+
+===== gemma4:12b-64k =====
+load 9.4 s | on GPU according to Ollama 100 % | ctx 65536 | Ollama uses 4.3 GB of RAM | RAM free 24.2 GB
+  [speed 1/1] burst 17.5 tok/s | sustained 15.0 tok/s (start 16.4, end 13.7)
+speed (median of 1): burst 17.5 tok/s | sustained 15.0 tok/s (15.0-15.0; start 16.4, end 13.7) | read 12732 tok at 526.2 tok/s
+  [technical no_think] tar_xz: OK -> -J
+  [technical no_think] tar_extract_dir: OK -> tar -xf archive.tar -C /srv/data
+  [technical no_think] ports: OK -> 22,443,161,3389,5432
+  [technical no_think] chmod_octal: OK -> 750
+  [technical no_think] umask: FAIL -> 644
+  [technical no_think] cidr_hosts: OK -> 62
+  [technical no_think] cidr_network: OK -> Network: 192.168.32.0, Broadcast: 192.168.39.255
+  [technical no_think] raid5: OK -> 12 TB
+  [technical no_think] kill_default: OK -> SIGTERM 15
+  [technical no_think] exit_127: OK -> command not found
+  [technical no_think] cron_count: FAIL -> 48
+  [technical no_think] journal_unit: OK -> journalctl -u nginx.service -b
+  [technical no_think] systemd_enable_now: OK -> sudo systemctl enable --now sshd
+  [technical no_think] git_soft_reset: OK -> git reset --soft HEAD~1
+  [technical no_think] ssh_forward: OK -> ssh -L 8080:localhost:80 admin@srv1
+  [technical no_think] find_big_recent: OK -> find /var -type f -size +100M -mtime -7
+  [technical no_think] sed_delete_lines: OK -> sed -i '5,10d' file.txt
+  [technical no_think] svn_verify: OK -> verify
+  [technical no_think] resize_ext4: OK -> resize2fs /dev/mapper/vg_name-lv_name
+  [technical no_think] http_502: OK -> Bad Gateway
+  [technical no_think] ps_listening: OK -> Get-NetTCPConnection -State Listen
+  [technical no_think] grub_root_shell: OK -> init=/bin/bash
+  [technical no_think] dig_mx: OK -> dig @9.9.9.9 example.org MX
+  [technical no_think] ip_default_route: OK -> sudo ip route add default via 10.0.0.1
+  [technical no_think] win_service_status: OK -> Get-Service -Name Spooler
+  [technical no_think] win_top_memory: OK -> Get-Process | Sort-Object -Property WorkingSet -Descending | Select-Object -First 5
+  [technical no_think] win_execution_policy: OK -> Get-ExecutionPolicy
+  [technical no_think] win_test_port: OK -> Test-NetConnection -ComputerName srv1 -Port 443
+  [technical no_think] win_remote_command: OK -> Invoke-Command
+  [technical no_think] win_winrm_port: FAIL -> 5715
+  [technical no_think] win_ad_unlock: OK -> Unlock-ADAccount
+  [technical no_think] win_icacls_modify: OK -> icacls "C:\Data" /grant CORP\ana:(OI)(CI)M
+  [technical no_think] win_event_log: OK -> Get-EventLog -LogName System -Newest 20
+  [technical no_think] win_robocopy_mirror: OK -> /MIR
+  [technical no_think] win_sfc: OK -> sfc /scannow
+  [technical no_think] win_ps_version: OK -> $PSVersionTable.PSVersion
+  [technical no_think] win_flush_dns: OK -> ipconfig /flushdns
+  [technical no_think] win_ps5_ternary: OK -> no
+  [technical no_think] win_csv_filter: OK -> Import-Csv users.csv | Where-Object { $_.Department -eq 'IT' }
+  TOTAL technical no_think: 36/39 | 0 timed out | 40 s | 392 tok
+  [scripting no_think] rename_ext: OK 5 s, 76 tok
+  [scripting no_think] log_top: OK 3 s, 41 tok
+  [scripting no_think] rotate_backups: OK 8 s, 112 tok
+  [scripting no_think] csv_totals: OK 4 s, 44 tok
+  [scripting no_think] find_duplicates: FAIL 45 s, 618 tok -> exit 0: script.sh: line 33: 5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03: value too great 
+  [scripting no_think] check_args: OK 4 s, 81 tok
+  TOTAL scripting no_think: 5/6 | 0 no answer | 0 timed out | 68 s | 972 tok
+  [simple no_think] parse_duration: OK 8 s, 137 tok
+  [simple no_think] merge_intervals: OK 8 s, 142 tok
+  [simple no_think] to_snake_case: OK 8 s, 140 tok
+  [simple no_think] top_k_words: OK 8 s, 150 tok
+  [simple no_think] is_valid_ipv4: OK 10 s, 178 tok
+  TOTAL simple no_think: 5/5 first try | 0 no answer | 0 timed out | 42 s | 747 tok
+  [tools] read: OK [('read_file', {'path': 'project/config.yaml'})]
+  [tools] write: OK [('write_file', {'content': 'hello world', 'path': 'notes.txt'})]
+  [tools] no_tool: OK []
+  [agent no_think] edit_config: OK 9 s, 4 steps, 3 calls, 127 tok (finished)
+  [agent no_think] fix_bug: OK 28 s, 7 steps, 6 calls, 379 tok (finished)
+  [agent no_think] find: OK 7 s, 4 steps, 3 calls, 98 tok (finished)
+  TOTAL agent no_think: 3/3 | 45 s | 15 steps | 604 tok
+conditions: GPU 23.7 W on average (max 33.85), 30.1 % used, 80.81 C, 27.8 W while working with the cap active 75 % of the time | CPU 1597.4 -> 1247.7 MHz, None -> None W, lowest limit None %, 103.0 C | RAM min 17.3 GB, Ollama up to 11.5 GB
+time for gemma4:12b-64k: 0:05:58
+grade no_think: 8.7/10 (quality 93/100, speed 40/100, tasks in 0:03:15)
+
+(cooling down 120 s)
+
+===== flint-1.1:64k =====
+load 107.0 s | on GPU according to Ollama 96 % | ctx 65536 | Ollama uses 22.8 GB of RAM | RAM free 5.8 GB
+  [speed 1/1] burst 39.3 tok/s | sustained 39.1 tok/s (start 39.7, end 36.6)
+speed (median of 1): burst 39.3 tok/s | sustained 39.1 tok/s (39.1-39.1; start 39.7, end 36.6) | read 10101 tok at 306.9 tok/s
+  [technical no_think] tar_xz: FAIL -> --xz</think>
+  [technical no_think] tar_extract_dir: OK -> tar -xf archive.tar -C /srv/data
+  [technical no_think] ports: OK -> 22,443,161,3389,5432
+  [technical no_think] chmod_octal: FAIL -> 755
+  [technical no_think] umask: FAIL -> 644
+  [technical no_think] cidr_hosts: FAIL -> 64
+  [technical no_think] cidr_network: FAIL -> 192.168.37.191/21, 192.168.38.255
+  [technical no_think] raid5: OK -> 12.8
+  [technical no_think] kill_default: FAIL -> SIGTERM
+  [technical no_think] exit_127: OK -> exit status 127 means command not found
+  [technical no_think] cron_count: FAIL -> 12
+  [technical no_think] journal_unit: FAIL -> journalctl -u nginx.service --since today --until now
+  [technical no_think] systemd_enable_now: OK -> systemctl enable --now sshd
+  [technical no_think] git_soft_reset: OK -> git reset --soft HEAD^
+  [technical no_think] ssh_forward: OK -> ssh -p 22 -L 8080:localhost:80 admin@srv1
+  [technical no_think] find_big_recent: OK -> find /var -type f -size +100M -mtime -7
+  [technical no_think] sed_delete_lines: OK -> sed -i '5,10d' file.txt
+  [technical no_think] svn_verify: OK -> dump --check The correct subcommand is `dump --check`? Wait, the question: "Which svnadmin
+  [technical no_think] resize_ext4: OK -> resize2fs
+  [technical no_think] http_502: OK -> Bad Gateway
+  [technical no_think] ps_listening: FAIL -> (Get-NetTCPConnection).State Listening
+  [technical no_think] grub_root_shell: FAIL -> single</arg_value>
+  [technical no_think] dig_mx: OK -> dig MX example.org @9.9.9.9
+  [technical no_think] ip_default_route: OK -> ip route add default via 10.0.0.1
+  [technical no_think] win_service_status: OK -> Get-Service -Name Spooler
+  [technical no_think] win_top_memory: OK -> Get-Process | Sort-Object -Property WorkingSet64 -Descending | Select-Object -First 5
+  [technical no_think] win_execution_policy: OK -> Get-ExecutionPolicy
+  [technical no_think] win_test_port: OK -> Test-NetConnection -ComputerName srv1 -Port 443 -WarningAction SilentlyContinue | Where-Ob
+  [technical no_think] win_remote_command: OK -> Invoke-Command
+  [technical no_think] win_winrm_port: FAIL -> HTTPS 5986
+  [technical no_think] win_ad_unlock: FAIL -> Unlock-Account
+  [technical no_think] win_icacls_modify: OK -> icacls C:\Data /grant "CORP\ana:(OI)(CI)M" /T /C
+  [technical no_think] win_event_log: OK -> Get-WinEvent -LogName System -MaxEvents 20 | Sort-Object TimeCreated -Descending
+  [technical no_think] win_robocopy_mirror: OK -> /MIR
+  [technical no_think] win_sfc: OK -> sfc /scannow
+  [technical no_think] win_ps_version: OK -> $PSVersionTable.PSVersion</think>
+  [technical no_think] win_flush_dns: OK -> ipconfig /flushdns
+  [technical no_think] win_ps5_ternary: OK -> No
+  [technical no_think] win_csv_filter: FAIL -> Get-Content users.csv | Where-Object {$_.Department -eq 'IT'}
+  TOTAL technical no_think: 26/39 | 0 timed out | 48 s | 633 tok
+  [scripting no_think] rename_ext: OK 2 s, 39 tok
+  [scripting no_think] log_top: OK 2 s, 53 tok
+  [scripting no_think] rotate_backups: OK 4 s, 97 tok
+  [scripting no_think] csv_totals: OK 2 s, 41 tok
+  [scripting no_think] find_duplicates: OK 82 s, 3000 tok
+  [scripting no_think] check_args: OK 4 s, 102 tok
+  TOTAL scripting no_think: 6/6 | 0 no answer | 0 timed out | 96 s | 3332 tok
+  [simple no_think] parse_duration: OK 4 s, 118 tok
+  [simple no_think] merge_intervals: OK 3 s, 89 tok
+  [simple no_think] to_snake_case: OK 3 s, 78 tok
+  [simple no_think] top_k_words: OK 3 s, 71 tok
+  [simple no_think] is_valid_ipv4: OK 20 s, 714 tok
+  TOTAL simple no_think: 5/5 first try | 0 no answer | 0 timed out | 33 s | 1070 tok
+  [tools] read: OK [('read_file', {'path': 'project/config.yaml'})]
+  [tools] write: OK [('write_file', {'path': 'notes.txt', 'content': 'hello world'})]
+  [tools] no_tool: OK []
+  [agent no_think] edit_config: OK 8 s, 4 steps, 4 calls, 132 tok (finished)
+  [agent no_think] fix_bug: OK 17 s, 7 steps, 7 calls, 350 tok (finished)
+  [agent no_think] find: FAIL 22 s, 12 steps, 13 calls, 363 tok (step limit)
+  TOTAL agent no_think: 2/3 | 47 s | 23 steps | 845 tok
+conditions: GPU 20.9 W on average (max 33.67), 38.6 % used, 82.13 C, 26.1 W while working with the cap active 21 % of the time | CPU 1210.7 -> 1400.3 MHz, None -> None W, lowest limit None %, 103.0 C | RAM min 3.3 GB, Ollama up to 25.3 GB
+time for flint-1.1:64k: 0:07:02
+grade no_think: 8.0/10 (quality 82/100, speed 74/100, tasks in 0:03:44)
+
+END | ArchLinux/20261219-1114-ideal-quick.json

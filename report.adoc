@@ -1,5 +1,5 @@
 = llm-local-bench: results
-Generated 2026-12-19 09:47 by bench.py 5.4
+Generated 2026-12-19 11:33 by bench.py 5.4
 :toc:
 
 Every section below is one run of the benchmark: the same questions and tasks given to each model, one model loaded at a time. The newest run comes first.
@@ -9,6 +9,38 @@ Every section below is one run of the benchmark: the same questions and tasks gi
 * *Speed score*: 0 to 100 on a logarithmic scale of tokens per second.
 * "Thinking" columns appear only in runs of the `full` level, which measures each model with and without thinking.
 * Runs are only comparable when the first number of their benchmark version is the same.
+
+<<<
+== 20261219-1114-ideal-quick
+
+ArchLinux, 2026-12-19 11:14. Scenario `ideal`, level `quick`, benchmark version 5.4, charger 130 W, Ollama 0.40.23. No warnings.
+
+[%header,cols="5,3,3,3"]
+|===
+| |nemotron-3.5-bolt:e4b-64k |gemma4:12b-64k |flint-1.1:64k
+|Grade (0-10) |*7.9* |*8.7* |*8.0*
+|Quality (0-100) |79 |93 |82
+|Speed score (0-100) |100 |40 |74
+|Technical questions |31 of 39 |36 of 39 |26 of 39
+|Scripts |3 of 6 |5 of 6 |6 of 6
+|Simple functions |5 of 5 |5 of 5 |5 of 5
+|Tool calls |3 of 3 |3 of 3 |3 of 3
+|Agent jobs |3 of 3 |3 of 3 |2 of 3
+|Time spent on the tasks |0:00:46 |0:03:15 |0:03:44
+|Speed, tokens per second |79.7 |15.0 |39.1
+|Reading a long prompt, tokens per second |2319.3 |526.2 |306.9
+|Total time of the model |0:01:24 |0:05:58 |0:07:02
+|RAM held by Ollama |6.3 GB |11.5 GB |25.3 GB
+|Lowest free RAM |21.9 GB |17.3 GB |3.3 GB
+|GPU power while working |36.5 W |27.8 W |26.1 W
+|Highest CPU temperature |101.0 °C |103.0 °C |103.0 °C
+|===
+
+=== What each model got wrong
+
+* *nemotron-3.5-bolt:e4b-64k*: technical: `cidr_network`, `cron_count`, `exit_127`, `kill_default`, `systemd_enable_now`, `umask`, `win_event_log`, `win_icacls_modify`; scripting: `find_duplicates`, `rename_ext`, `rotate_backups`.
+* *gemma4:12b-64k*: technical: `cron_count`, `umask`, `win_winrm_port`; scripting: `find_duplicates`.
+* *flint-1.1:64k*: technical: `chmod_octal`, `cidr_hosts`, `cidr_network`, `cron_count`, `grub_root_shell`, `journal_unit`, `kill_default`, `ps_listening`, `tar_xz`, `umask`, `win_ad_unlock`, `win_csv_filter`, `win_winrm_port`; agent: `find`.
 
 <<<
 == 20261219-0409-ideal-full

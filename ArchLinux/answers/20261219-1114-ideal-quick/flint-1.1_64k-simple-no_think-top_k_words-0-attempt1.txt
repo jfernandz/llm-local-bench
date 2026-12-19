@@ -1,0 +1,12 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+from collections import Counter
+
+def top_k_words(text, k):
+    words = re.findall(r'\b\w+\b', text.lower())
+    counts = Counter(words)
+    return [word for word, _ in sorted(counts.items(), key=lambda x: (-x[1], x[0]))[:k]]
+```

@@ -1,0 +1,18 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def to_snake_case(s):
+    """
+    Converts camelCase or PascalCase names to snake_case, treating acronyms as a single word.
+    e.g., "HTTPServerError" -> "http_server_error"
+    """
+    # 1. Insert an underscore before any uppercase letter that is followed by a lowercase letter (e.g., 'S' in 'HTTPServer')
+    s = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1_\2', s)
+    # 2. Insert an underscore before any uppercase letter that is not at the start of the string and is followed by a lowercase letter (e.g., 'S' in 'Server')
+    s = re.sub(r'([a-z\d])([A-Z])', r'\1_\2', s)
+    # 3. Convert the whole string to lowercase
+    return s.lower()
+```

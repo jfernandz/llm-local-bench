@@ -311,3 +311,22 @@ Linux, 18 Dec 2026, `ideal`, `quick`, 130 W charger, without thinking. Two runs 
 * Speed and memory figures repeat within a few percent.
 * In the first run, Nemotron's `win_csv_filter` answer (`Get-Content` piped to `ConvertFrom-Csv`) was first graded as a failure and regraded: it is valid, and version 5.2 accepts it.
 * The CPU reaches 100 °C or more with every model.
+
+=== Effect of nvidia-powerd
+
+`nvidia-powerd` is NVIDIA's service that raises the GPU power limit of a laptop under load. It was inactive in every run above. A third quick run with it active (`ArchLinux/20261219-1114-ideal-quick`, 19 Dec 2026, version 5.4) is compared here with the two quick runs without it.
+
+[cols="4,2,2,2",options="header"]
+|===
+|Without (two runs) -> with nvidia-powerd |Nemotron |Gemma |Flint
+|GPU power while working, W |34.9, 34.8 -> 36.5 |29.1, 28.4 -> 27.8 |26.0, 25.9 -> 26.1
+|Highest GPU power, W |35.4, 35.1 -> 44.3 |34.9, 35.0 -> 33.9 |32.3, 32.6 -> 33.7
+|Sustained speed, tok/s |74.5, 80.1 -> 79.7 |14.0, 14.7 -> 15.0 |38.9, 38.9 -> 39.1
+|Reading a long prompt, tok/s |2,070, 2,124 -> 2,319 |549, 543 -> 526 |308, 308 -> 307
+|Highest CPU temperature, °C |103, 101 -> 101 |102, 103 -> 103 |103, 103 -> 103
+|===
+
+* The service works: with Nemotron, the only model that runs entirely on the GPU, the power peaked at 44.3 W instead of 35 W, and reading a long prompt was about 10 % faster.
+* The average power while working barely moved (36.5 W) and the generation speed did not change: the higher limit is only used in bursts.
+* Gemma and Flint are unaffected. They keep part of the model in RAM, so the CPU and the memory limit them, not the GPU power.
+* One run only. Grades moved within what quick runs move by themselves.

@@ -1,0 +1,6 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+awk -F, 'NR>1 {total[$2]+=$3} END {for (d in total) print d, total[d]}' data.csv | sort
+```

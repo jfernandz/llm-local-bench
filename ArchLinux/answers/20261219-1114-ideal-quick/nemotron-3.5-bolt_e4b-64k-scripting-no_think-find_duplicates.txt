@@ -1,0 +1,30 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Get all regular files in the current directory and its subdirectories,
+# excluding the script itself.
+find . -maxdepth 1 -type f -not -name "$(basename "$0")" -print0 | \
+while IFS= read -r -d $'\0' file; do
+    # Use a hash of the file content as a key
+    sha256sum "$file"
+done | \
+awk '{print $1}' | \
+sort | uniq -d | \
+while read -r content_hash; do
+    # Find all files that have this content hash
+    find . -type f -print0 | \
+    while IFS= read -r -d $'\0' file; do
+        if [ ! -f "$file" ] || [ "$(basename "$file")" = "$(basename "$0")" ]; then
+            continue
+        fi
+        # Check if the content matches the hash
+        if [ "$(sha256sum "$file" | cut -d ' ' -f 1)" = "$content_hash" ]; then
+            # Print the relative path
+            echo "$file"
+        fi
+    done | sort | uniq -c | awk '$1 > 1 {print $2}' # Only print paths that appeared more than once
+done
+```

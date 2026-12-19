@@ -1,0 +1,60 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Create a temporary directory to store file hashes
+TMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+# Find all regular files, excluding the script itself
+# Then calculate the hash of their content
+# We store the hash and the relative path in a format "hash|path"
+find . -type f ! -name "$(basename "$0")" -exec sha256sum {} + | \
+sed 's|  ||' | \
+while read -r hash path; do
+    echo "$hash|$path" >> "$TMP_DIR/all_files.txt"
+done
+
+# Sort the list by hash to group identical files together
+sort -t'|' -k1,1 "$TMP_DIR/all_files.txt" -o "$TMP_DIR/sorted_files.txt"
+
+# Iterate through the sorted list and identify duplicates
+# If the hash changes, it's a new group.
+# If a hash repeats, the paths associated with it are duplicates.
+last_hash=""
+declare -A seen_hashes
+
+while IFS='|' read -r hash path; do
+    if [[ "$hash" == "$last_hash" ]]; then
+        # If we've seen this hash before, the current path is a duplicate
+        echo "$path"
+    else
+        # First time seeing this hash in the sorted list
+        # However, we need to know if this hash appears MORE than once in the total set
+        # To do this accurately while printing, we check if it exists in a "count" map
+        ((count_map["$hash"]++))
+        last_hash="$hash"
+    fi
+done < "$TMP_DIR/sorted_files.txt"
+
+# Re-run logic to print only those that have a count > 1
+# Because the previous loop is tricky for printing, we use this cleaner approach:
+# 1. Count occurrences of hashes
+# 2. Print paths for hashes that appear > 1 time
+
+# Refined logic for the final output:
+# We need to identify hashes that appear more than once.
+# A file is a duplicate if its hash exists in the set of hashes that appear > 1 time.
+
+# Get all hashes that appear more than once
+duplicates=$(awk -F'|' '{count[$1]++} END {for (h in count) if (count[h] > 1) print h}' "$TMP_DIR/all_files.txt")
+
+# Print every file whose hash is in that list
+while IFS='|' read -r hash path; do
+    if echo "$duplicates" | grep -qW "$hash"; then
+        echo "$path"
+    fi
+done < "$TMP_DIR/all_files.txt"
+```

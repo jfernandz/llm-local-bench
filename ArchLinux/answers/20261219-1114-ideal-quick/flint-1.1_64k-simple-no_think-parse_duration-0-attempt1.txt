@@ -1,0 +1,21 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def parse_duration(s: str) -> int:
+    matches = re.findall(r'(\d+)(d|h|m|s)', s)
+    total = 0
+    for num, unit in matches:
+        val = int(num)
+        if unit == 'd':
+            total += val * 86400
+        elif unit == 'h':
+            total += val * 3600
+        elif unit == 'm':
+            total += val * 60
+        elif unit == 's':
+            total += val
+    return total
+```
