@@ -16,6 +16,7 @@ Benchmark for local models (Ollama + opencode) on one laptop, to decide which mo
 - Everything in the project is in English: code, comments, prompts sent to the models, result keys and documentation.
 - The repository is public. Never write personal details into tracked files: no names, e-mail addresses, home-folder paths, employer or workplace details. Results and logs must only describe the hardware and the measurements. Private context lives in `CLAUDE.local.md`, which git ignores.
 - Commit each coherent change.
+- Write every duration as `hh:mm:ss` (`00:01:13`), in the script's output, the documents and the replies: shorter forms do not show whether they are hours or minutes.
 - Tell the user before launching anything that loads a model in Ollama: they may be using another one and it would be unloaded.
 - After every change to the script and every measurement, update `README.adoc` in the same turn, then run `python bench.py --summary` to regenerate `report.adoc`. The documents are AsciiDoc, read on GitHub; no PDFs are kept in the repository (`CLAUDE.md` stays Markdown).
 

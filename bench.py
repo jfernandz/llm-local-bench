@@ -90,7 +90,7 @@ UNITS = {'load': 400, 'burst': 350, 'read': 300, 'technical': (60, 700), 'script
 CONTEXT_TARGETS = (30000, 50000)
 # Version of the benchmark, saved with every run. Major: results stop being comparable with earlier ones
 # (prompts, tests, grading, what is measured). Minor: anything else.
-VERSION = '5.5'
+VERSION = '5.6'
 # Grade of a model, 0 to 10, one per thinking mode. It is the weighted share of tasks passed (quality), lowered by up
 # to GRADE_SPEED_COST for being slow: speed alone earns nothing, because a fast wrong answer is worthless. Speed is on a
 # log scale between GRADE_SPEED tok/s (0 and 100 points). The weights are a judgement call, not a measurement:
@@ -545,7 +545,7 @@ def median(v):
 
 def hms(s):
     s = int(max(0, s))
-    return f'{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}'
+    return f'{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}'  # always hh:mm:ss, so that hours and minutes cannot be confused
 
 
 def ollama_ram_gb():
@@ -1334,7 +1334,7 @@ def selftest():
     assert extract('```\nx = 1\n```\n```python\ndef g():\n    pass\n```', 'g').startswith('def g')
     assert extract('def h():\n    return 2\n```<unused56>') == 'def h():\n    return 2'
     assert median([3, 1, 2]) == 2 and median([1, 2]) == 1.5 and median([]) is None
-    assert hms(3725) == '1:02:05'
+    assert hms(3725) == '01:02:05' and hms(73) == '00:01:13'
     assert check_code('def f():\n    return 1', 'assert f() == 1')[0] and not check_code('def f():\n    return 2', 'assert f() == 1')[0]
     assert run_tests({'calc.py': CALC.replace('return values[middle]', 'return sorted(values)[middle]').replace(
         '(values[middle] + values[middle + 1])', '(sorted(values)[middle - 1] + sorted(values)[middle])'), 'test_calc.py': TEST_CALC})[0]

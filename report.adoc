@@ -1,5 +1,5 @@
 = llm-local-bench: results
-Generated 2026-12-19 11:45 by bench.py 5.5
+Generated 2026-12-19 11:46 by bench.py 5.6
 :toc:
 
 Every section below is one run of the benchmark: the same questions and tasks given to each model, one model loaded at a time. The newest run comes first.
@@ -25,10 +25,10 @@ ArchLinux, 2026-12-19 11:14. Scenario `ideal`, level `quick`, benchmark version 
 |Simple functions |5 of 5 |5 of 5 |5 of 5
 |Tool calls |3 of 3 |3 of 3 |3 of 3
 |Agent jobs |3 of 3 |3 of 3 |2 of 3
-|Time spent on the tasks |0:00:46 |0:03:15 |0:03:44
+|Time spent on the tasks |00:00:46 |00:03:15 |00:03:44
 |Speed, tokens per second |79.7 |15.0 |39.1
 |Reading a long prompt, tokens per second |2319.3 |526.2 |306.9
-|Total time of the model |0:01:24 |0:05:58 |0:07:02
+|Total time of the model |00:01:24 |00:05:58 |00:07:02
 |RAM held by Ollama |6.3 GB |11.5 GB |25.3 GB
 |Lowest free RAM |21.9 GB |17.3 GB |3.3 GB
 |GPU power while working |36.5 W |27.8 W |26.1 W
@@ -57,10 +57,10 @@ ArchLinux, 2026-12-19 04:09. Scenario `ideal`, level `full`, benchmark version 5
 |Medium tasks, with one retry |10 of 18 (8 first try) |11 of 18 (8 first try) |11 of 18 (10 first try) |17 of 18 (16 first try) |17 of 18 |18 of 18 (17 first try)
 |Tool calls |3 of 3 |3 of 3 |3 of 3 |3 of 3 |3 of 3 |3 of 3
 |Agent jobs |5 of 6 |6 of 6 |6 of 6 |6 of 6 |6 of 6 |6 of 6
-|Time spent on the tasks |0:05:33 |0:12:44 |0:24:19 |2:37:19 |0:24:05 |1:26:52
+|Time spent on the tasks |00:05:33 |00:12:44 |00:24:19 |02:37:19 |00:24:05 |01:26:52
 |Speed, tokens per second |79.4 |79.4 |13.0 |13.0 |38.8 |38.8
 |Reading a long prompt, tokens per second |2106.0 |2106.0 |546.4 |546.4 |307.0 |307.0
-|Total time of the model |0:20:56 |0:20:56 |3:12:24 |3:12:24 |1:58:51 |1:58:51
+|Total time of the model |00:20:56 |00:20:56 |03:12:24 |03:12:24 |01:58:51 |01:58:51
 |RAM held by Ollama |13.1 GB |13.1 GB |14.2 GB |14.2 GB |28.5 GB |28.5 GB
 |Lowest free RAM |14.7 GB |14.7 GB |14.4 GB |14.4 GB |0.2 GB |0.2 GB
 |GPU power while working |34.8 W |34.8 W |23.6 W |23.6 W |28.3 W |28.3 W
@@ -91,10 +91,10 @@ ArchLinux, 2026-12-18 21:49. Scenario `ideal`, level `quick`, benchmark version 
 |Simple functions |4 of 5 |5 of 5 |4 of 5
 |Tool calls |3 of 3 |3 of 3 |3 of 3
 |Agent jobs |3 of 3 |3 of 3 |2 of 3
-|Time spent on the tasks |0:00:44 |0:03:16 |0:03:00
+|Time spent on the tasks |00:00:44 |00:03:16 |00:03:00
 |Speed, tokens per second |80.1 |14.7 |38.9
 |Reading a long prompt, tokens per second |2123.6 |543.1 |308.2
-|Total time of the model |0:01:20 |0:05:59 |0:04:47
+|Total time of the model |00:01:20 |00:05:59 |00:04:47
 |RAM held by Ollama |6.1 GB |11.5 GB |25.0 GB
 |Lowest free RAM |22.5 GB |17.1 GB |3.7 GB
 |GPU power while working |34.8 W |28.4 W |25.9 W
@@ -122,10 +122,10 @@ ArchLinux, 2026-12-18 21:24. Scenario `ideal`, level `quick`, benchmark version 
 |Simple functions |5 of 5 |5 of 5 |4 of 5
 |Tool calls |3 of 3 |3 of 3 |3 of 3
 |Agent jobs |3 of 3 |3 of 3 |3 of 3
-|Time spent on the tasks |0:00:38 |0:03:02 |0:04:35
+|Time spent on the tasks |00:00:38 |00:03:02 |00:04:35
 |Speed, tokens per second |74.5 |14.0 |38.9
 |Reading a long prompt, tokens per second |2070.0 |549.3 |307.6
-|Total time of the model |0:01:13 |0:05:49 |0:06:20
+|Total time of the model |00:01:13 |00:05:49 |00:06:20
 |RAM held by Ollama |6.2 GB |11.3 GB |25.0 GB
 |Lowest free RAM |22.4 GB |17.4 GB |3.8 GB
 |GPU power while working |34.9 W |29.1 W |26.0 W
