@@ -1,0 +1,42 @@
+=== REASONING ===
+
+=== ANSWER ===
+We need to write a Python function top_k_words(text, k) that returns the list of k most frequent words in the text, case-insensitive and ignoring punctuation; ties broken alphabetically. Only the code. We need to consider what constitutes a word: likely sequences of alphabetic characters (maybe also digits? but typically words are alphabetic). We'll treat punctuation as anything that is not a letter (or maybe not alphanumeric? but since case-insensitive and ignoring punctuation, we can split on non-alphabetic characters). We'll use regex to extract words: \b[A-Za-z]+\b or something. Simpler: use re.findall(r"[a-zA-Z]+", text.lower()) then count.
+
+Ties broken alphabetically: when frequencies equal, sort alphabetically. So we need to sort by (-count, word) and take first k.
+
+Edge cases: k may be larger than number of distinct words; then return all.
+
+Also handle empty text: return empty list.
+
+We'll write function.
+
+We need to return only code, no explanations. So output should be the code block? The instruction: "Return only the code." So we output the code as a plain text, probably without triple backticks? Typically we output the code itself. I'll output the code without markdown.
+
+I'll write:
+
+import re
+from collections import Counter
+
+def top_k_words(text, k):
+    words = re.findall(r'[a-zA-Z]+', text.lower())
+    counts = Counter(words)
+    # sort by (-count, word) but since we want most frequent first, then alphabetical for ties.
+    # sorted items: sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    sorted_words = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return [word for word, _ in sorted_words[:k]]
+
+But careful: if there are less than k distinct words, we return all.
+
+Also consider: we might need to handle apostrophes? Typically words like "don't" might be considered as "don" and "t"? But ignoring punctuation, we can just split on non-letters, so "don't" becomes "don" and "t". That's acceptable.
+
+Alternatively, we could use regex with word boundaries, but simpler.
+
+I'll output that.</think>import re
+from collections import Counter
+
+def top_k_words(text, k):
+    words = re.findall(r'[a-zA-Z]+', text.lower())
+    counts = Counter(words)
+    sorted_words = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return [word for word, _ in sorted_words[:k]]

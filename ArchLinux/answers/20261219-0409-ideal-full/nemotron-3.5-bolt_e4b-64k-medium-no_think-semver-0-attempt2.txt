@@ -1,0 +1,113 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def compare_versions(a: str, b: str) -> int:
+    """
+    Compares two SemVer 2.0 versions.
+    Returns -1, 0, or 1.
+    """
+    def parse_version(version_str):
+        # Regex to capture MAJOR.MINOR.PATCH, optional prerelease, optional build metadata
+        # SemVer 2.0 format: MAJOR.MINOR.PATCH-PRERELEASE+BUILD
+        # We capture prerelease string which might contain dots
+        match = re.match(r"(\d+)\.(\d+)\.(\d+)(?:-([\w.-]+))?(?:\+[\w.-]+)?", version_str)
+        if not match:
+            raise ValueError(f"Invalid SemVer format: {version_str}")
+
+        major = int(match.group(1))
+        minor = int(match.group(2))
+        patch = int(match.group(3))
+        prerelease_str = match.group(4) if match.group(4) else None
+
+        prerelease_identifiers = []
+        if prerelease_str:
+            # Split by '.'
+            identifiers = prerelease_str.split('.')
+            for ident in identifiers:
+                # Check if numeric (all digits)
+                if ident.isdigit():
+                    try:
+                        prerelease_identifiers.append(int(ident))
+                    except ValueError:
+                        # Should not happen if isdigit() is true, but defensive coding
+                        prerelease_identifiers.append(ident)
+                # Otherwise, treat as ASCII text
+                else:
+                    prerelease_identifiers.append(ident)
+        
+        return (major, minor, patch, prerelease_identifiers)
+
+    try:
+        parsed_a = parse_version(a)
+        parsed_b = parse_version(b)
+
+        # 1. Compare MAJOR.MINOR.PATCH
+        v_a = (parsed_a[0], parsed_a[1], parsed_a[2])
+        v_b = (parsed_b[0], parsed_b[1], parsed_b[2])
+
+        if v_a < v_b:
+            return -1
+        if v_a > v_b:
+            return 1
+        
+        # 2. Versions are equal so far (MAJOR.MINOR.PATCH matches)
+        prerelease_a = parsed_a[3]
+        prerelease_b = parsed_b[3]
+
+        # If both have no prerelease, they are equal
+        if prerelease_a is None and prerelease_b is None:
+            return 0
+        
+        # Prerelease rule: A version with a prerelease is lower than the same version without it.
+        # (i.e., 1.0.0-alpha < 1.0.0)
+        if prerelease_a is None and prerelease_b is not None:
+            return 1  # A (no prerelease) > B (prerelease)
+        if prerelease_a is not None and prerelease_b is None:
+            return -1 # A (prerelease) < B (no prerelease)
+
+        # 3. Both have prereleases, compare identifiers
+        len_a = len(prerelease_a)
+        len_b = len(prerelease_b)
+        
+        for i in range(min(len_a, len_b)):
+            id_a = prerelease_a[i]
+            id_b = prerelease_b[i]
+
+            # Check if identifiers are numeric (they were stored as int if numeric, or string otherwise)
+            # We need to check the type stored in the list.
+            is_num_a = isinstance(id_a, int)
+            is_num_b = isinstance(id_b, int)
+
+            if is_num_a and is_num_b:
+                if id_a < id_b:
+                    return -1
+                if id_a > id_b:
+                    return 1
+            elif is_num_a and not is_num_b:
+                # Numeric is lower than alphanumeric (e.g., 1 < "a")
+                return -1
+            elif not is_num_a and is_num_b:
+                # Alphanumeric is higher than numeric
+                return 1
+            else:
+                # Both alphanumeric (strings), compare lexicographically (ASCII)
+                if id_a < id_b:
+                    return -1
+                if id_a > id_b:
+                    return 1
+        
+        # Common prefix, the one with more identifiers wins
+        if len_a < len_b:
+            return -1
+        if len_a > len_b:
+            return 1
+            
+        # Identical
+        return 0
+
+    except ValueError as e:
+        raise e
+```

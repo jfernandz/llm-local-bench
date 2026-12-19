@@ -1,0 +1,14 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+for file in *.jpeg; do
+    # Check if any .jpeg files actually exist to avoid errors if none are found
+    [ -e "$file" ] || continue
+    
+    # Remove the .jpeg extension and append .jpg
+    mv "$file" "${file%.jpeg}.jpg"
+done
+```

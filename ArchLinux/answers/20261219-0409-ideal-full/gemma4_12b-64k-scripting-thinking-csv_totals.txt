@@ -1,0 +1,68 @@
+=== REASONING ===
+*   Input: `data.csv` (header: `name,department,salary`).
+    *   Task: Calculate total salary per department.
+    *   Output Format: `department_name total_salary` (e.g., `sales 1234`).
+    *   Sorting: Sort by department name.
+    *   Constraint: Return only the bash script in a single code block.
+
+    *   `data.csv` format:
+        ```csv
+        name,department,salary
+        John Doe,Sales,50000
+        Jane Smith,Engineering,60000
+        Bob Johnson,Sales,40000
+        ```
+
+    *   Step 1: Read the file, skipping the header.
+    *   Step 2: Extract the department and salary columns.
+    *   Step 3: Aggregate salaries by department.
+    *   Step 4: Print results in the specified format.
+    *   Step 5: Sort alphabetically by department name.
+
+    *   *Option A: `awk` (Best for calculations).*
+        *   Skip header: `NR > 1`.
+        *   Field separator: `,`.
+        *   Sum salaries in an associative array: `sum[$2] += $3`.
+        *   End block: Loop through array and print.
+        *   Sort: Pipe the output to `sort`.
+
+    *   *Refining the `awk` approach:*
+        `awk -F, 'NR > 1 {sum[$2] += $3} END {for (dept in sum) print dept, sum[dept]}' data.csv | sort`
+
+    *   *Issue check:* Does `awk` print keys in a consistent order? No, usually arbitrary. Sorting the output is necessary.
+    *   *Edge case:* Are there spaces? The example "sales 1234" implies a space between name and value. `awk`'s default `print` adds a space.
+    *   *Requirement Check:* "sorted by department name". The pipe to `sort` handles this.
+
+    ```bash
+    #!/bin/bash
+    awk -F, 'NR > 1 {sum[$2] += $3} END {for (dept in sum) print dept, sum[dept]}' data.csv | sort
+    ```
+
+    *   "Write a bash script..." -> I should include the shebang.
+    *   "Return only the bash script in a single code block." -> No preamble or explanation.
+
+    ```bash
+    #!/bin/bash
+    awk -F, 'NR > 1 {sum[$2] += $3} END {for (dept in sum) print dept, sum[dept]}' data.csv | sort
+    ```
+
+    Wait, just in case the salary column has spaces or specific formats, but standard `awk` handles numbers well. The prompt shows `sales 1234` (no comma between dept and sum). `awk`'s `print dept, sum[dept]` prints `dept` then a space, then `sum[dept]`.
+
+    Wait, if I use `sort` on the end, it sorts alphabetically by the first field (department). This is correct.
+
+    Let's double check the logic:
+    - `awk -F,`: Sets comma as the delimiter.
+    - `NR > 1`: Skips the first line.
+    - `sum[$2] += $3`: Adds the 3rd field (salary) to the array indexed by the 2nd field (department).
+    - `END {for (dept in sum) print dept, sum[dept]}`: Prints every key and its total.
+    - `| sort`: Sorts the lines.
+
+    One potential issue: `awk` handles `$3` as a number. If `data.csv` has values like "50,000", it might break, but usually CSVs provided in these prompts are simple integers/floats.
+
+    Final check on the prompt: "sorted by department name".
+    `sort` does exactly that.
+=== ANSWER ===
+```bash
+#!/bin/bash
+awk -F, 'NR > 1 {sum[$2] += $3} END {for (dept in sum) print dept, sum[dept]}' data.csv | sort
+```

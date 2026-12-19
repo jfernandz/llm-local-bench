@@ -1,0 +1,296 @@
+=== REASONING ===
+The user provided a test case failure for the `justify` function.
+Input: `words = ["This", "is", "an", "example", "of", "text", "justification."]`, `width = 16`
+Expected Output: `["This    is    an", "example  of text", "justification.  "]`
+Actual Output (implied failure): The function produced something different.
+
+Let's trace the word grouping first. Width = 16.
+
+Words lengths:
+This (4)
+is (2)
+an (2)
+example (7)
+of (2)
+text (4)
+justification. (14)
+
+Line 1:
+1. "This" (4). Length 4.
+2. "is" (2). Need 1 space. 4 + 1 + 2 = 7. <= 16. Length 7.
+3. "an" (2). Need 1 space. 7 + 1 + 2 = 10. <= 16. Length 10.
+4. "example" (7). Need 1 space. 10 + 1 + 7 = 18. > 16. Stop.
+
+Line 1 words: ["This", "is", "an"]. Length 10 (words only).
+Remaining words start at index 3: "example", "of", "text", "justification."
+
+Line 2:
+1. "example" (7). Length 7.
+2. "of" (2). Need 1 space. 7 + 1 + 2 = 10. <= 16. Length 10.
+3. "text" (4). Need 1 space. 10 + 1 + 4 = 15. <= 16. Length 15.
+4. "justification." (14). Need 1 space. 15 + 1 + 14 = 30. > 16. Stop.
+
+Line 2 words: ["example", "of", "text"]. Length 15.
+Remaining words start at index 6: "justification."
+
+Line 3:
+1. "justification." (14). Length 14.
+No more words.
+
+Lines found:
+1. ["This", "is", "an"]
+2. ["example", "of", "text"]
+3. ["justification."]
+
+Now, formatting: Width = 16.
+
+Line 1: ["This", "is", "an"]. Num words = 3. Total length = 4 + 2 + 2 = 8.
+Not last line. Justify.
+Total spaces = 16 - 8 = 8.
+Num gaps = 2.
+Base space = 8 // 2 = 4.
+Extra spaces = 8 % 2 = 0.
+Spaces: 4, 4.
+Result: "This" + "    " + "is" + "    " + "an" -> "This    is    an". (Length 4 + 4 + 2 + 4 + 2 = 16). Matches expected.
+
+Line 2: ["example", "of", "text"]. Num words = 3. Total length = 7 + 2 + 4 = 13.
+Not last line. Justify.
+Total spaces = 16 - 13 = 3.
+Num gaps = 2.
+Base space = 3 // 2 = 1.
+Extra spaces = 3 % 2 = 1.
+Spaces: 2 (1+1), 1.
+Result: "example" + "  " + "of" + " " + "text" -> "example  of text". (Length 7 + 2 + 2 + 1 + 4 = 16). Matches expected.
+
+Line 3: ["justification."]. Num words = 1. Last line.
+Single word rule applies. Left-aligned.
+Word length = 14. Padding = 16 - 14 = 2.
+Result: "justification." + "  " -> "justification.  ". (Length 16). Matches expected.
+
+The logic seems correct based on the test case provided. If the assertion fails, there might be a subtle implementation error in the provided code, possibly related to how line lengths are calculated or how the loop terminates/advances.
+
+Let's re-examine the word grouping logic in the provided code:
+
+```python
+        # Check if adding the next word (plus at least one space) exceeds width
+        # If current_line_words is empty, length is just len(word)
+        # If not empty, length is current_line_length + 1 (space) + len(word)
+        potential_length = current_line_length + len(word) + (1 if current_line_words else 0)
+
+        if potential_length <= width:
+            current_line_words.append(word)
+            current_line_length += len(word)
+            i += 1
+        else:
+            # Cannot fit the next word, finalize the current line
+            lines.append(current_line_words)
+            current_line_words = []
+            current_line_length = 0
+            # Do not increment i, re-evaluate the current word in the next loop iteration
+```
+This logic correctly groups words based on the requirement that the line must fit exactly `width` characters *when padded*. Since we only count word length here (`current_line_length`), we must ensure that the final line formatting (which uses the calculated space distribution) fits exactly `width`.
+
+When checking `potential_length`, we are checking if the words fit with minimum spacing (1 space between words).
+If `current_line_words` is empty, `potential_length = len(word)`. If `len(word) <= width`, it fits.
+If `current_line_words` is not empty, `potential_length = current_line_length + len(word) + 1`. This is the length of the words plus the minimum single space needed to separate them.
+
+Example: Width 16. Line 1: ["This", "is", "an"]. Length 8.
+Next word: "example" (7). Current length 8.
+Potential length = 8 + 7 + 1 = 16.
+16 <= 16. YES. Wait, the trace showed this was 18 if "example" was added:
+Current length = 4 + 2 + 2 = 8.
+Next word "example" (7). Need 1 space. 8 + 1 + 7 = 16.
+Wait, my manual trace calculation was wrong previously:
+Line 1: ["This", "is", "an"]. Length 8.
+Next word: "example". Need 1 space. 8 + 1 + 7 = 16.
+16 <= 16. It SHOULD fit.
+
+Let's re-run the trace with the correct calculation:
+
+Width = 16. Words: ["This", "is", "an", "example", ...]
+
+i=0, word="This" (4). Current length 0. Potential = 4. <= 16. Add. Length 4. i=1. Line: ["This"]
+i=1, word="is" (2). Current length 4. Potential = 4 + 2 + 1 = 7. <= 16. Add. Length 6. i=2. Line: ["This", "is"]
+i=2, word="an" (2). Current length 6. Potential = 6 + 2 + 1 = 9. <= 16. Add. Length 8. i=3. Line: ["This", "is", "an"]
+i=3, word="example" (7). Current length 8. Potential = 8 + 7 + 1 = 16. <= 16. Add. Length 15. i=4. Line: ["This", "is", "an", "example"]
+
+Wait, the expected output suggests Line 1 is ["This", "is", "an"] (Length 10, including spaces for alignment: 4+4+2+4+2 = 16). If Line 1 was ["This", "is", "an", "example"], total word length is 4+2+2+7 = 15. Total spaces needed = 16 - 15 = 1. 3 gaps. 1//3 = 0, 1%3 = 1. Spaces: 1, 0, 0. Result: "This is an example". This is 4+1+2+1+2+1+7 = 18. This exceeds 16!
+
+Ah, the crucial point: When determining if a line fits, we must ensure that the *final justified* length is exactly `width`. If we use minimum spacing (1 space), the minimum required length is `total_word_length + (num_words - 1)`.
+
+Let's check the minimum required length for Line 1: ["This", "is", "an", "example"].
+Total word length: 15. Num words: 4. Min spaces: 3. Min required length: 18.
+Since 18 > 16, "example" cannot fit on Line 1.
+
+The provided logic uses `potential_length = current_line_length + len(word) + (1 if current_line_words else 0)`. This only checks the minimum spacing (1 space), not if the final line will fit exactly 16 characters *even when properly justified*.
+
+If a line has $N$ words and total word length $L_{words}$, the required length is always $L_{words} + (N-1) \times S_{min}$, where $S_{min}=1$.
+
+The current logic is flawed because it assumes that if the minimal spacing fits, the justification process will automatically fit, which is true only if $W - L_{words}$ is exactly $N-1$.
+
+We must ensure that $L_{words} + (N-1) \le width$.
+
+Let's adapt the condition check:
+
+$N_{new} = N_{old} + 1$. $L_{new} = L_{old} + len(word)$.
+Minimum required length = $L_{new} + (N_{new} - 1)$.
+We check if $L_{new} + N_{old} \le width$.
+
+If `current_line_words` is empty (N=0, L=0): New length = `len(word)`. Required length = `len(word)`.
+If `current_line_words` has N words (N >= 1, L=current_line_length): New length = $L + len(word)$. Required length = $L + len(word) + N$.
+
+Let $N_{old} = len(current_line_words)$.
+If $N_{old} = 0$: Check $len(word) \le width$.
+If $N_{old} > 0$: Check $current\_line\_length + len(word) + N_{old} \le width$.
+
+Let's test this improved condition:
+
+Start: N=0, L=0. Width=16.
+1. "This" (4). N=0. 4 <= 16. Add. N=1, L=4.
+2. "is" (2). N=1. 4 + 2 + 1 = 7. 7 <= 16. Add. N=2, L=6.
+3. "an" (2). N=2. 6 + 2 + 2 = 10. 10 <= 16. Add. N=3, L=8.
+4. "example" (7). N=3. 8 + 7 + 3 = 18. 18 > 16. Stop.
+
+Line 1: ["This", "is", "an"]. Correct.
+
+Next loop starts with i=3, word="example".
+Line 2: N=0, L=0.
+1. "example" (7). N=0. 7 <= 16. Add. N=1, L=7.
+2. "of" (2). N=1. 7 + 2 + 1 = 10. 10 <= 16. Add. N=2, L=9.
+3. "text" (4). N=2. 9 + 4 + 2 = 15. 15 <= 16. Add. N=3, L=13.
+4. "justification." (14). N=3. 13 + 14 + 3 = 30. 30 > 16. Stop.
+
+Line 2: ["example", "of", "text"]. Correct.
+
+Next loop starts with i=6, word="justification.".
+Line 3: N=0, L=0.
+1. "justification." (14). N=0. 14 <= 16. Add. N=1, L=14.
+
+End of words. Line 3: ["justification."]. Correct.
+
+The word grouping logic needs to be updated to reflect this precise check on minimum required length.
+
+Original implementation check:
+`potential_length = current_line_length + len(word) + (1 if current_line_words else 0)`
+
+If `current_line_words` is empty, `potential_length = len(word)`. (Correct, min length is just word length).
+If `current_line_words` is NOT empty, `potential_length = current_line_length + len(word) + 1`. (Incorrect, this only checks minimal spacing, not minimal justification).
+
+We need to replace the calculation of `potential_length` with the minimum required length needed for justification, which is $L_{words} + (N_{words} - 1)$.
+
+If $N_{old} > 0$: $N_{new} = N_{old} + 1$. $L_{new} = L_{old} + len(word)$. Required length $R = L_{new} + N_{old}$.
+If $N_{old} = 0$: $N_{new} = 1$. $L_{new} = len(word)$. Required length $R = len(word)$.
+
+Let's implement this change in the grouping loop.
+
+```python
+# Replacement for the grouping logic:
+        N_old = len(current_line_words)
+        L_new = current_line_length + len(word)
+        
+        if N_old == 0:
+            required_length = len(word)
+        else:
+            # N_new = N_old + 1. Gaps = N_old. Required length = L_new + N_old
+            required_length = L_new + N_old
+
+        if required_length <= width:
+            current_line_words.append(word)
+            current_line_length = L_new
+            i += 1
+        else:
+            # Finalize line and reset
+            lines.append(current_line_words)
+            current_line_words = []
+            current_line_length = 0
+```
+
+This revised grouping logic should produce the correct list of lines:
+1. ["This", "is", "an"]
+2. ["example", "of", "text"]
+3. ["justification."]
+
+The formatting logic already worked correctly for these lines. I will replace the grouping section with the corrected logic.
+=== ANSWER ===
+def justify(words: list[str], width: int) -> list[str]:
+    """
+    Lays out words in lines of exactly width characters, distributing spaces
+    as evenly as possible, favoring leftmost gaps.
+    """
+    if not words:
+        return []
+
+    lines = []
+    current_line_words = []
+    current_line_length = 0  # Length of words only
+    i = 0
+
+    # 1. Group words into lines based on minimum required justified length
+    while i < len(words):
+        word = words[i]
+        
+        N_old = len(current_line_words)
+        L_new = current_line_length + len(word)
+        
+        # Calculate minimum required length for justification: L_words + (N_words - 1)
+        if N_old == 0:
+            required_length = len(word)
+        else:
+            # N_new = N_old + 1. Number of gaps = N_old.
+            required_length = L_new + N_old
+
+        if required_length <= width:
+            current_line_words.append(word)
+            current_line_length = L_new
+            i += 1
+        else:
+            # Cannot fit the next word, finalize the current line
+            lines.append(current_line_words)
+            current_line_words = []
+            current_line_length = 0
+            # Do not increment i, re-evaluate the current word in the next loop iteration
+
+    # Add the last collected line
+    if current_line_words:
+        lines.append(current_line_words)
+
+    result = []
+
+    # 2. Format each line
+    for j, line_words in enumerate(lines):
+        num_words = len(line_words)
+        total_word_length = sum(len(w) for w in line_words)
+
+        # Check if this is the last line
+        is_last_line = (j == len(lines) - 1)
+
+        # Single word lines and the last line are left-aligned
+        if num_words == 1 or is_last_line:
+            line = line_words[0]
+            padding = width - len(line)
+            result.append(line + ' ' * padding)
+            continue
+
+        # Standard justification (2 or more words, not the last line)
+        
+        total_spaces = width - total_word_length
+        num_gaps = num_words - 1
+        
+        # Base space and extra spaces (distributed leftmost)
+        base_space = total_spaces // num_gaps
+        extra_spaces = total_spaces % num_gaps
+        
+        formatted_line = []
+        for k in range(num_words):
+            formatted_line.append(line_words[k])
+            
+            # Add spacing after every word except the last one
+            if k < num_gaps:
+                space_to_add = base_space
+                if k < extra_spaces:
+                    space_to_add += 1
+                formatted_line.append(' ' * space_to_add)
+
+        result.append("".join(formatted_line))
+
+    return result

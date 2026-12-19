@@ -1,0 +1,209 @@
+=== REASONING ===
+Here's a plan to implement the `next_run` function using only the standard library:
+
+1.  **Parsing the Cron:** Need a robust way to parse the 5-field cron string (minute, hour, day-of-month, month, day-of-week) into actionable constraints.
+2.  **Constraint Checking:** Need a function to check if a specific datetime tuple (minute, hour, day, month, day_of_week) matches the parsed constraints.
+3.  **Iteration:** Starting from the minute/hour of `after`, increment time (minute by minute) until a match is found.
+4.  **Time Handling:** Use `datetime` and `timedelta` for reliable time manipulation.
+5.  **Normalization:** Ensure the starting time is truncated to the zero-second level.
+
+Let's detail the constraints:
+*   Minute: 0-59
+*   Hour: 0-23
+*   Day of Month (DOM): 1-31
+*   Month: 1-12
+*   Day of Week (DOW): 0-6 (0=Sunday)
+
+The complexity lies in handling the various cron syntax elements (*, numbers, lists, ranges, steps).
+
+I will use helper functions to parse complex cron elements (like `1-5/2`) into a set of allowed values.
+
+*Self-Correction/Refinement:* Since we are iterating minute by minute, we need to check the `(minute, hour, day_of_month, month, day_of_week)` fields for the candidate date/time. We need to handle month/year cycling correctly, although the prompt doesn't specify year constraints, assuming standard calendar cycles is sufficient.
+
+Let's start coding.
+=== ANSWER ===
+import re
+from datetime import datetime, timedelta
+from calendar import isleap
+
+def parse_cron_field(expr: str, max_val: int) -> set[int]:
+    """Parses a single cron field expression into a set of allowed integer values."""
+    allowed = set()
+    
+    # 1. Handle '*'
+    if expr == '*':
+        allowed.update(range(max_val))
+        return allowed
+
+    # 2. Handle ranges/steps (e.g., '1-5/2', '*/3')
+    parts = re.split(r'[/,-]', expr)
+    
+    for part in parts:
+        if '-' in part:
+            start_str, end_str = part.split('-')
+            start = int(start_str)
+            end = int(end_str)
+            
+            if '/' in part:
+                step_str = part.split('/')[-1]
+                step = int(step_str)
+                
+                # Generate values with step
+                for i in range(start, end + 1, step):
+                    if 0 <= i < max_val:
+                        allowed.add(i)
+            else:
+                # Simple range
+                for i in range(start, end + 1):
+                    if 0 <= i < max_val:
+                        allowed.add(i)
+        else:
+            # Simple list or single number
+            try:
+                value = int(part)
+                if 0 <= value < max_val:
+                    allowed.add(value)
+            except ValueError:
+                # Should not happen if input is well-formed, but defensive
+                pass
+                
+    return allowed
+
+def get_cron_constraints(expr: str) -> tuple[set[int], set[int], set[int], set[int], set[int]]:
+    """
+    Parses the 5-field cron expression into sets of allowed values.
+    (Minute, Hour, DayOfMonth, Month, DayOfWeek)
+    """
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("Cron expression must have 5 fields.")
+
+    # Max values: 60 (min), 24 (hour), 31 (dom), 12 (month), 7 (dow)
+    constraints = [
+        parse_cron_field(fields[0], 60),
+        parse_cron_field(fields[1], 24),
+        parse_cron_field(fields[2], 31),
+        parse_cron_field(fields[3], 12),
+        parse_cron_field(fields[4], 7) # 0=Sun ... 6=Sat
+    ]
+    
+    return tuple(constraints)
+
+def check_match(dt: datetime, constraints: tuple[set[int], set[int], set[int], set[int], set[int]]) -> bool:
+    """
+    Checks if the given datetime matches the cron constraints.
+    Note: Day of Week (dt.weekday() + 1) is 0-6 where 0=Monday.
+    Cron DOW (0=Sun ... 6=Sat) needs adjustment.
+    """
+    minute = dt.minute
+    hour = dt.hour
+    day_of_month = dt.day
+    month = dt.month
+    
+    # dt.isoweekday(): 1=Mon, 7=Sun. 
+    # Cron DOW: 0=Sun, 6=Sat.
+    # Mapping: (dt.isoweekday() % 7) gives 0=Sun, 1=Mon, ..., 6=Sat.
+    day_of_week_cron = dt.weekday() + 1 # 0=Mon...6=Sun.
+    
+    # Python standard: Monday=0, Sunday=6.
+    # Cron standard: Sunday=0, Saturday=6.
+    # Correction: (dt.weekday() + 1) % 7 maps Mon(0)->1, ..., Sat(5)->6, Sun(6)->0
+    # A simpler way: dt.weekday() 0=Mon...6=Sun. Desired: 0=Sun...6=Sat.
+    # If dt.weekday() == 6 (Sun), DOW_cron = 0.
+    # If dt.weekday() == 0 (Mon), DOW_cron = 1.
+    day_of_week_cron = (dt.weekday() + 1) % 7
+    
+    # Check constraints
+    m_ok = minute in constraints[0]
+    h_ok = hour in constraints[1]
+    dom_ok = day_of_month in constraints[2]
+    mth_ok = month in constraints[3]
+    dow_ok = day_of_week_cron in constraints[4]
+    
+    # Cron logic: If both DOM and DOW are restricted, either is enough.
+    # However, the required logic is usually: if both are restricted, it must match *either*.
+    # A simpler interpretation (standard cron): The date matches if (DOM restriction met) OR (DOW restriction met).
+    # If DOM is '*', it's always met. If DOW is '*', it's always met.
+    
+    dom_restricted = constraints[2] != {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 31} # Crude check, better: is it NOT '*'
+    dow_restricted = constraints[4] != {0, 1, 2, 3, 4, 5, 6} # Crude check, better: is it NOT '*'
+    
+    # We must check if the specific set is NOT the all-inclusive set
+    is_dom_wildcard = '*' in fields[2]
+    is_dow_wildcard = '*' in fields[4]
+
+    # If both are restricted (not wildcards), matching either is enough
+    if not is_dom_wildcard and not is_dow_wildcard:
+        if not (dom_ok or dow_ok):
+            return False
+    else:
+        # If at least one is a wildcard, standard check applies
+        pass
+
+
+    return m_ok and h_ok and dom_ok and mth_ok and dow_ok
+
+def next_run(expr: str, after: datetime) -> datetime:
+    """
+    Returns the first instant strictly later than `after` (with seconds at zero) 
+    that matches a 5-field cron expression.
+    """
+    
+    # 1. Parse constraints
+    constraints = get_cron_constraints(expr)
+
+    # 2. Normalize starting time (seconds = 0) and ensure it is strictly later
+    # Start checking from the next minute after the provided time.
+    start_dt = after.replace(second=0, microsecond=0)
+    next_dt = start_dt + timedelta(minutes=1)
+    
+    # We must ensure next_dt is strictly LATER than 'after'.
+    if next_dt <= after:
+        # Handle case where after was already normalized (e.g., after=09:00:00, start_dt=09:00:00, next_dt=09:01:00)
+        # If after was provided with micro/seconds, we need to ensure we pass that time point.
+        next_dt = after + timedelta(seconds=1)
+        next_dt = next_dt.replace(microsecond=0)
+
+
+    current_dt = next_dt
+    
+    # 3. Iterate minute by minute until a match is found
+    # We limit the search to a reasonable window (e.g., 1 year) to prevent infinite loops 
+    # in case of invalid cron or constraints, though strictly, the loop is guaranteed to find a match if * is used.
+    # Assuming constraints are valid, the loop will terminate.
+    
+    for _ in range(365 * 24 * 60): # Max 1 year search
+        
+        # Ensure we always check time rounded to zero seconds
+        current_dt = current_dt.replace(second=0, microsecond=0)
+
+        if check_match(current_dt, constraints):
+            return current_dt
+        
+        current_dt += timedelta(minutes=1)
+        
+    # Should only happen if cron is impossible to satisfy (e.g., minute=60)
+    raise RuntimeError("Could not find a matching run time within one year.")
+
+# Example usage (for testing purposes, not part of the required output)
+# if __name__ == '__main__':
+#     # Test case 1: Every minute
+#     cron1 = "* * * * *"
+#     dt1 = datetime(2023, 1, 1, 10, 0)
+#     print(f"Next run for {cron1} after {dt1}: {next_run(cron1, dt1)}") 
+
+#     # Test case 2: Every hour at 00 minute
+#     cron2 = "0 * * * *"
+#     dt2 = datetime(2023, 1, 1, 10, 5)
+#     print(f"Next run for {cron2} after {dt2}: {next_run(cron2, dt2)}") # Should be 11:00:00
+
+#     # Test case 3: Every Monday (DOW=1) at 10:00
+#     cron3 = "0 10 * * 1" 
+#     dt3 = datetime(2023, 1, 5, 10, 1) # Thursday
+#     print(f"Next run for {cron3} after {dt3}: {next_run(cron3, dt3)}") # Should be Monday (Jan 9)
+
+#     # Test case 4: Day 15 of month, any time
+#     cron4 = "* * 15 * *" 
+#     dt4 = datetime(2023, 1, 1, 0, 0)
+#     print(f"Next run for {cron4} after {dt4}: {next_run(cron4, dt4)}") # Should be Jan 15 (2023)
+```

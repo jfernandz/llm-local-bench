@@ -1,0 +1,134 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+def justify(words: list[str], width: int) -> list[str]:
+    lines = []
+    current_line_words = []
+    current_line_length = 0
+
+    for word in words:
+        # Check if adding the word fits in the current line (including at least one space)
+        if not current_line_words:
+            # First word on a new line
+            current_line_words.append(word)
+            current_line_length = len(word)
+        else:
+            # Check if word + at least one space fits
+            potential_length = current_line_length + 1 + len(word)
+            if potential_length <= width:
+                current_line_words.append(word)
+                current_line_length = potential_length
+            else:
+                # Current line is full, justify it and start a new line
+                lines.append(_format_line(current_line_words, width))
+                current_line_words = [word]
+                current_line_length = len(word)
+
+    # Add the last line
+    if current_line_words:
+        lines.append(_format_line(current_line_words, width))
+
+    return lines
+
+def _format_line(words: list[str], width: int) -> str:
+    num_words = len(words)
+
+    # Case 1: Single word or Last Line (Left-aligned)
+    if num_words == 1 or words[-1] in words and words.index(words[-1]) == len(words) - 1:
+        # Check if it's the last line of the entire text, which is handled implicitly
+        # by checking if it's the last group formed, but the problem statement
+        # says "Lines with a single word AND the last line are left-aligned"
+        # Since we don't have global context here, we rely on the single-word rule 
+        # and assume the caller handles the overall "last line" if necessary, 
+        # but for robust implementation, we treat single-word lines as left-aligned.
+        
+        # For left-alignment: join with one space and pad on the right
+        line = " ".join(words)
+        return line.ljust(width)
+
+    # Case 2: Multiple words (Justified)
+    num_gaps = num_words - 1
+    
+    # Total space taken by words themselves
+    words_length = sum(len(word) for word in words)
+    
+    # Total spaces to distribute
+    total_spaces = width - words_length
+    
+    # Base spaces per gap
+    base_spaces = total_spaces // num_gaps
+    
+    # Extra spaces distributed to leftmost gaps
+    extra_spaces = total_spaces % num_gaps
+    
+    spaces = []
+    for i in range(num_gaps):
+        gap_size = base_spaces + (1 if i < extra_spaces else 0)
+        spaces.append(" " * gap_size)
+        
+    return " ".join(words[:1]) + "".join(spaces) + "".join(words[1:])
+
+# Reworking _format_line to correctly handle the "Last Line" condition without global state
+# Since we process line by line, we must check if the current line is the last one being processed.
+# The original structure of 'justify' doesn't pass this context easily. 
+# We must modify 'justify' to handle the last line logic explicitly, as only the last group
+# needs special handling if it's not single-word.
+
+def justify(words: list[str], width: int) -> list[str]:
+    lines = []
+    current_line_words = []
+    current_line_length = 0
+
+    i = 0
+    while i < len(words):
+        word = words[i]
+        
+        if not current_line_words:
+            current_line_words = [word]
+            current_line_length = len(word)
+            i += 1
+            continue
+        else:
+            potential_length = current_line_length + 1 + len(word)
+            if potential_length <= width:
+                current_line_words.append(word)
+                current_line_length = potential_length
+                i += 1
+            else:
+                # Current line is full, process it
+                lines.append(_format_line_single_pass(current_line_words, width, is_last=False))
+                current_line_words = [word]
+                current_line_length = len(word)
+                i += 1
+    
+    # Process the very last line after the loop finishes
+    if current_line_words:
+        # Determine if this is the absolute last line based on loop termination
+        lines.append(_format_line_single_pass(current_line_words, width, is_last=True))
+        
+    return lines
+
+def _format_line_single_pass(words: list[str], width: int, is_last: bool) -> str:
+    num_words = len(words)
+
+    # Rule: Single word OR Last Line -> Left-aligned
+    if num_words == 1 or is_last:
+        line = " ".join(words)
+        return line.ljust(width)
+
+    # Rule: Multiple words, not the last line -> Justified
+    num_gaps = num_words - 1
+    words_length = sum(len(word) for word in words)
+    total_spaces = width - words_length
+    
+    base_spaces = total_spaces // num_gaps
+    extra_spaces = total_spaces % num_gaps
+    
+    spaces = []
+    for i in range(num_gaps):
+        gap_size = base_spaces + (1 if i < extra_spaces else 0)
+        spaces.append(" " * gap_size)
+        
+    return "".join([words[0]] + spaces + words[1:])
+```

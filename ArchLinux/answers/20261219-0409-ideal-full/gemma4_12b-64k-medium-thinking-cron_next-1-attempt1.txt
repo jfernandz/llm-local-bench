@@ -1,0 +1,718 @@
+=== REASONING ===
+*   Input: `expr` (cron string: `minute hour day-of-month month day-of-week`), `after` (datetime).
+    *   Output: The first `datetime` strictly later than `after` (with seconds set to 0) that matches the cron expression.
+    *   Cron Specification:
+        *   Fields: Minute (0-59), Hour (0-23), Day-of-month (1-31), Month (1-12), Day-of-week (0-6, where 0=Sunday).
+        *   Special chars:
+            *   `*`: All values.
+            *   `,`: List of values (e.g., `1,3,5`).
+            *   `-`: Range (e.g., `1-5`).
+            *   `/`: Step (e.g., `*/15` or `1-10/2`).
+    *   Logical Rule: If both Day-of-Month and Day-of-Week are specified, a match occurs if *either* matches (OR logic).
+    *   Constraint: Only use the Python standard library.
+    *   Output Format: A single block of Python code.
+
+    *   Need `datetime` and `timedelta`.
+    *   Need a helper function to check if a specific value matches a cron part.
+
+    *   `*`: True for any value.
+    *   `1-5`: True if value is in range [1, 5].
+    *   `1,3,5`: True if value is in list.
+    *   `*/15`: True if value % 15 == 0.
+    *   `1-10/2`: True if value is in [1, 10] AND value % 2 == 0.
+
+    Let's refine the "Cron Parser" for a single field:
+    A cron field follows the structure `start-end/step`.
+    Actually, the standard way to parse these is:
+    1. Split by comma (multiple components).
+    2. For each component, check if there's a slash (step).
+    3. If there's a slash, split into "range" and "step".
+    4. The "range" can be `*` or `a-b`.
+    5. Check if the target value matches the range AND satisfies the step.
+
+    *   `after` input: The problem says "strictly later than `after` (with seconds at zero)".
+    *   Let's normalize `after` to zero seconds (or even zero microseconds) first? The prompt says "strictly later than `after` (with seconds at zero)". This usually means we should treat the input `after` as a timestamp, and the result's seconds/microseconds will be 0.
+    *   Actually, the most robust way to find the "next" time is to start from `after`. If `after` doesn't match, check the next possible minute.
+
+    Wait, what's the step size? The smallest unit is a minute.
+    Algorithm:
+    1. Let `current = after`.
+    2. If `current.second != 0` or `current.microsecond != 0`, we should technically start looking at the next minute or the same minute at 00s.
+    3. But the prompt says "strictly later than `after` (with seconds at zero)". Let's assume we look for the next `datetime` where `.second == 0` and `.microsecond == 0` and the time matches the cron.
+
+    Better approach:
+    1. Ensure `current` starts at the smallest possible minute increment *after* `after` if `after`'s seconds/microseconds are non-zero.
+    2. If `after` is `10:00:30`, we start checking from `10:01:00`.
+    3. If `after` is `10:00:00`, we start checking from `10:01:00`.
+    4. Or even better: Start at `after`. If `after.second > 0`, set it to `after + 1 min` and zero the seconds.
+    5. Iterate minute by minute? No, that's slow for large jumps (e.g., if the cron is once a month).
+
+    Wait, if the cron is `0 0 1 1 *`, and `after` is `2023-12-31 23:59`, the next match is `2024-01-01 00:00`. Minute-by-minute is okay for small gaps but potentially slow. However, since the smallest unit is a minute, and we only need the *first* one, we can just increment by 1 minute.
+
+    *Correct Logic for "strictly later":*
+    If `after` is `12:00:00`, the next match must be `> 12:00:00`.
+    If `after` is `12:00:01`, the next match must be `> 12:00:01`.
+    Because the cron only matches on the minute mark (seconds are always 0), the first possible candidate is `after` rounded up to the next minute (if `after` is already at a minute mark, it's the *next* minute).
+
+    Let's refine:
+    ```python
+    current = after
+    if current.second > 0 or current.microsecond > 0:
+        # If it's 10:00:01, the next possible cron match is 10:01:00
+        current = current.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    else:
+        # If it's 10:00:00, the next possible cron match is 10:01:00
+        current = current + timedelta(minutes=1)
+    ```
+    Wait, if the cron is `0 * * * *` and `after` is `10:00:00`, the next match is `11:00:00`.
+    If `after` is `10:59:00`, the next match is `11:00:00`.
+    If `after` is `10:00:30`, the next match is `11:00:00`.
+
+    Wait, if the cron is `* * * * *` (every minute) and `after` is `10:00:30`, the next match is `10:01:00`.
+
+    Algorithm Revised:
+    1. Start at `current = after`.
+    2. If `current.second > 0` or `current.microsecond > 0`:
+       `current = current.replace(second=0, microsecond=0) + timedelta(minutes=1)`
+    3. If `current.second == 0` and `current.microsecond == 0`:
+       Check if `current` matches `expr`.
+       If yes, return `current`.
+       If no, `current += timedelta(minutes=1)`.
+
+    Wait, even if `current.second == 0`, we need to check if it's *strictly* later than `after`.
+    Actually, if we start at `current = after` and the cron matches `current`, we only return it if `current > after`.
+    If `current` does not match, we increment by 1 minute.
+    But `after` might be `12:00:00` and the cron might match `12:00:00`. We need the *next* one, which is `12:01:00` (if it matches) or later.
+
+    Let's do this:
+    ```python
+    dt = after
+    # Normalize to start looking from the next possible minute
+    if dt.second > 0 or dt.microsecond > 0:
+        dt = dt.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    else:
+        dt = dt + timedelta(minutes=1)
+    ```
+    Wait, if `after` is `10:00:00` and cron is `* * * * *`, the result should be `10:01:00`.
+    If `after` is `10:00:01` and cron is `* * * * *`, the result should be `10:01:00`.
+    If `after` is `10:59:00` and cron is `* * * * *`, the result should be `11:00:00`.
+
+    Let's trace `after = 10:00:00` (cron `* * * * *`):
+    1. `dt` starts at `10:00:00`.
+    2. `dt.second == 0`, so `dt = 10:00:00 + 1 min = 10:01:00`.
+    3. Does `10:01:00` match? Yes. Return `10:01:00`. (Correct).
+
+    Let's trace `after = 10:00:01` (cron `* * * * *`):
+    1. `dt` starts at `10:00:01`.
+    2. `dt.second > 0`, so `dt = 10:00:00 + 1 min = 10:01:00`.
+    3. Does `10:01:00` match? Yes. Return `10:01:00`. (Correct).
+
+    Let's trace `after = 10:00:00` (cron `0 * * * *`):
+    1. `dt` starts at `10:00:00`.
+    2. `dt.second == 0`, so `dt = 10:01:00`.
+    3. Does `10:01:00` match `0 * * * *`? No.
+    4. `dt = 10:02:00`. ... `dt = 11:00:00`.
+    5. Does `11:00:00` match `0 * * * *`? Yes. Return `11:00:00`. (Correct).
+
+    This logic seems solid. Minute-by-minute increment is safe because the maximum jump is 1 year, and 525,600 minutes is a small enough number of iterations for a Python loop (well, maybe slow, but it's standard). Is there a way to jump?
+    Jumping is complex because of the "OR" logic for day-of-month/day-of-week and the range/step logic. Given the constraints, minute-by-minute is the most reliable way to implement this without getting into very complex "next cron match" math.
+
+    *   `*`: 0-59 (min), 0-23 (hour), 1-31 (dom), 1-12 (mon), 0-6 (dow)
+    *   `1-5`: `1 <= val <= 5`
+    *   `1,3,5`: `val in [1, 3, 5]`
+    *   `*/15`: `val % 15 == 0`
+    *   `1-10/2`: `1 <= val <= 10 and val % 2 == 0`
+
+    Function `matches(value, field_expr, min_val, max_val)`:
+    ```python
+    def matches(val, expr, min_val, max_val):
+        if expr == '*':
+            return True
+        
+        parts = expr.split(',')
+        for part in parts:
+            if '/' in part:
+                range_part, step_part = part.split('/')
+                step = int(step_part)
+                # range_part can be * or a-b
+                if range_part == '*':
+                    if val % step == 0:
+                        return True
+                else:
+                    if '-' in range_part:
+                        start, end = map(int, range_part.split('-'))
+                        if start <= val <= end and val % step == 0:
+                            return True
+                    else:
+                        # This handles things like 5/2 (though weird)
+                        if val == int(range_part) and val % step == 0:
+                            return True
+            elif '-' in part:
+                start, end = map(int, part.split('-'))
+                if start <= val <= end:
+                    return True
+            else:
+                if val == int(part):
+                    return True
+        return False
+    ```
+
+    Wait, for the day-of-month/day-of-week rule:
+    "If day-of-month and day-of-week are both restricted, matching either one is enough."
+    This means:
+    `match = matches(dom, dom_expr, 1, 31) or matches(dow, dow_expr, 0, 6)`
+    Wait, only if they are *restricted*. If one is `*`, is it restricted?
+    Usually, "restricted" means not `*`.
+    Standard cron logic:
+    - If both are `*`, it matches any day.
+    - If one is `*` and the other is `1-5`, it matches any day (because the `*` part matches every day).
+    - If both are specific (e.g., `1-5` and `1-5`), it matches if *either* is true.
+
+    Wait, the standard cron logic is actually simpler:
+    A cron expression matches if:
+    (Day-of-Month matches OR Day-of-Week is `*`) AND (Day-of-Week matches OR Day-of-Month is `*`)
+    Let's re-read: "If day-of-month and day-of-week are both restricted, matching either one is enough (as in cron)."
+
+    Actually, the standard cron logic (Vixie cron) is:
+    - If both DOM and DOW are restricted, a day matches if either DOM or DOW matches.
+    - If only one is restricted, it matches if that one matches.
+    - If neither is restricted, it matches every day.
+
+    So, we can say:
+    `dom_matches = matches(dom, dom_expr, 1, 31)`
+    `dow_matches = matches(dow, dow_expr, 0, 6)`
+    
+    How to check if a field is "restricted"?
+    A field is "restricted" if it's not `*`.
+    
+    Let's refine:
+    1. `dom_matches = matches(dom, dom_expr, 1, 31)`
+    2. `dow_matches = matches(dow, dow_expr, 0, 6)`
+    3. `dom_restricted = dom_expr != '*'`
+    4. `dow_restricted = dow_expr != '*'`
+    5. If `dom_restricted` and `dow_restricted`:
+       `final_match = dom_matches or dow_matches`
+    6. Else if `dom_restricted`:
+       `final_match = dom_matches`
+    7. Else if `dow_restricted`:
+       `final_match = dow_matches`
+    8. Else:
+       `final_match = True`
+
+    Actually, if `dom_expr` is `*`, `dom_matches` will be `True` anyway.
+    If `dom_expr` is `*` and `dow_expr` is `1-5`:
+    `dom_matches` = True
+    `dow_matches` = (is day 1-5?)
+    `dom_restricted` = False
+    `dow_restricted` = True
+    Result: `dow_matches`. (Correct).
+
+    If `dom_expr` is `1-5` and `dow_expr` is `*`:
+    `dom_matches` = (is day 1-5?)
+    `dow_matches` = True
+    `dom_restricted` = True
+    `dow_restricted` = False
+    Result: `dom_matches`. (Correct).
+
+    If `dom_expr` is `1-5` and `dow_expr` is `1-5`:
+    `dom_matches` = (is day 1-5?)
+    `dow_matches` = (is day 1-5?)
+    `dom_restricted` = True
+    `dow_restricted` = True
+    Result: `dom_matches or dow_matches`. (Correct).
+
+    If `dom_expr` is `*` and `dow_expr` is `*`:
+    `dom_matches` = True
+    `dow_matches` = True
+    `dom_restricted` = False
+    `dow_restricted` = False
+    Result: `True`. (Correct).
+
+    This logic is perfect.
+
+    - Minute: 0-59
+    - Hour: 0-23
+    - Day of month: 1-31
+    - Month: 1-12
+    - Day of week: 0-6
+
+    Wait, one edge case: What if the cron expression specifies a day of month that doesn't exist for a specific month (e.g., Feb 30)?
+    Cron expressions are usually checked against the *current* day. If we are iterating minute-by-minute, we just need to check if the `datetime` object's attributes match the expression. The `datetime` object already handles leap years and valid days for months.
+
+    - Parse the 5 fields into a list.
+    - Iterate `dt = after`.
+    - Normalize `dt` to zero seconds/micros and ensure it's strictly after `after`.
+    - Loop:
+        - Check if `dt` matches cron.
+        - If yes, return `dt`.
+        - If no, `dt += timedelta(minutes=1)`.
+
+    Example trace: `expr = "0 0 1 1 *", after = 2023-12-31 23:59:00`
+    1. `after` is `2023-12-31 23:59:00`.
+    2. `dt` becomes `after + 1 min` = `2024-01-01 00:00:00`.
+    3. `matches(0, "0", 0, 59)`? Yes.
+    4. `matches(0, "0", 0, 23)`? Yes.
+    5. `matches(1, "1", 1, 31)`? Yes.
+    6. `matches(1, "1", 1, 12)`? Yes.
+    7. `matches(0, "*", 0, 6)`? Yes.
+    8. Return `2024-01-01 00:00:00`.
+
+    Wait, what if `after = 2024-01-01 00:00:00`?
+    1. `dt` becomes `2024-01-01 00:01:00`.
+    2. Loop continues...
+    3. Next match is `2024-01-02 00:00:00` (because the `1` in `0 0 1 1 *` is Day-of-Month).
+
+    One detail: "Return the first instant strictly later than `after` (with seconds at zero)".
+    The prompt says "with seconds at zero". This could mean the *output* must have seconds at zero, or the *input* `after` should be treated as if its seconds were zero.
+    "returns the first instant strictly later than `after` (with seconds at zero) that matches"
+    This is slightly ambiguous. Does it mean:
+    A) `next_run(..., 10:00:30)` -> first match after `10:00:30`. If `10:01:00` matches, return it.
+    B) `next_run(..., 10:00:30)` -> treat `after` as `10:00:00`, find first match strictly after `10:00:00`.
+
+    Re-reading: "...returns the first instant strictly later than `after` (with seconds at zero) that matches..."
+    This most likely means "The result must have 0 seconds, and it must be strictly later than `after`".
+    My `dt` logic (incrementing by 1 minute and starting from a point > `after`) handles this perfectly. Even if `after` has seconds, `dt` will only ever be at `00` seconds.
+
+    Wait, if `after` is `10:00:00` and `10:00:00` is a match, we must return the *next* match.
+    My logic:
+    If `after` is `10:00:00`:
+    `dt` starts at `10:00:00`.
+    `dt.second` is `0`.
+    `dt` becomes `10:00:00 + 1 min = 10:01:00`.
+    Then it checks `10:01:00`. This is correct.
+
+    If `after` is `10:00:01`:
+    `dt` starts at `10:00:01`.
+    `dt.second` is `1` (> 0).
+    `dt` becomes `10:00:01.replace(second=0, microsecond=0) + 1 min = 10:01:00`.
+    Then it checks `10:01:00`. This is also correct.
+
+    One edge case: `after` is `10:00:00.000001`.
+    My logic:
+    `dt.microsecond` is `1` (> 0).
+    `dt` becomes `10:00:00.000001.replace(second=0, microsecond=0) + 1 min = 10:01:00`.
+    Correct.
+
+    Is there a case where `dt` should be `10:00:00`?
+    Only if `after` is strictly less than `10:00:00`.
+    Example: `after` is `09:59:59`.
+    1. `dt` starts at `09:59:59`.
+    2. `dt.second` is `59` (> 0).
+    3. `dt` becomes `09:59:59.replace(second=0, microsecond=0) + 1 min = 10:00:00`.
+    4. Does `10:00:00` match? If yes, return `10:00:00`.
+    Correct.
+
+    Wait, I see a potential issue. If `after` is `10:00:00` and the match is `10:00:00`, the result must be strictly later.
+    My code: `dt` becomes `10:01:00`. Correct.
+    If `after` is `09:59:30`:
+    `dt` becomes `10:00:00`.
+    If `10:00:00` is a match, return `10:00:00`. Correct.
+
+    Actually, one tiny fix. If `after` is `09:59:00`, the `dt.second == 0` branch will make it `09:59:00 + 1 min = 10:00:00`.
+    If `after` is `09:59:01`, the `dt.second > 0` branch will make it `09:59:00 + 1 min = 10:00:00`.
+    In both cases, the first candidate is `10:00:00`. This is correct.
+
+    What if `after` is `10:00:00` and we want to find a match?
+    The code must return something `> 10:00:00`.
+    My code: `after` is `10:00:00` -> `dt` becomes `10:01:00`. Correct.
+
+    Wait, what if `after` is `09:59:59` and the cron is `* * * * *`?
+    `after` is `09:59:59`.
+    `dt` becomes `10:00:00`.
+    `10:00:00` matches `* * * * *`.
+    Return `10:00:00`. Correct.
+
+    Wait, let's double check the "strictly later" with `after = 10:00:00` and `cron = * * * * *`.
+    `dt` becomes `10:01:00`. Correct.
+
+    One more: `after = 10:00:00` and `cron = 0 * * * *`.
+    `dt` becomes `10:01:00`.
+    `10:01:00` does not match `0 * * * *`.
+    `dt` becomes `10:02:00` ... `11:00:00`.
+    Returns `11:00:00`. Correct.
+
+    What if `after = 09:59:00` and `cron = 0 * * * *`?
+    `dt` becomes `10:00:00`.
+    `10:00:00` matches `0 * * * *`.
+    Returns `10:00:00`. Correct.
+
+    Wait, the `dt.second == 0` branch:
+    ```python
+    if dt.second == 0 and dt.microsecond == 0:
+        dt = dt + timedelta(minutes=1)
+    else:
+        dt = dt.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    ```
+    Wait, this logic means if `after` is `09:59:00`, `dt` becomes `10:00:00`.
+    If `after` is `09:59:01`, `dt` becomes `10:00:00`.
+    Is there a case where `dt` should be `09:59:00`?
+    Only if `after` is strictly less than `09:59:00`.
+    If `after` is `09:58:59`, the code will set `dt` to `09:59:00`. Correct.
+    Wait, if `after` is `09:58:00`, the code will set `dt` to `09:59:00`.
+    But if the cron matches `09:58:00`, we should have returned `09:58:00` (if it was strictly later).
+    But the `dt = dt + 1 min` logic only works if we *already know* that `after` is at a minute mark.
+
+    Let's rethink. The simplest way to get "strictly later than `after`":
+    1. `dt = after`
+    2. If `dt.second > 0` or `dt.microsecond > 0`:
+       `dt = dt.replace(second=0, microsecond=0)`
+       (Now `dt` is `10:00:00` and `after` is `10:00:01`. This `dt` is *not* strictly later than `after`.)
+       Wait, this is the problem. If `after` is `10:00:01`, then `10:00:00` is *earlier*.
+
+    Let's use a more robust "strictly later" start point:
+    ```python
+    dt = after
+    # The result must have 0 seconds and 0 microseconds.
+    # The smallest possible candidate is either the current minute (if 
+    # we are currently before that minute's mark) or the next minute.
+    
+    # Let's just do this:
+    # 1. Move to the next minute if we are currently in the middle of a minute
+    if dt.second > 0 or dt.microsecond > 0:
+        dt = dt + timedelta(seconds=(60 - dt.second) % 60) # Move to the end of this minute
+        dt = dt + timedelta(seconds=1) # Move to the start of the next minute
+        dt = dt.replace(second=0, microsecond=0)
+    else:
+        # We are exactly at a minute mark (e.g., 10:00:00)
+        # The first possible candidate is 10:01:00
+        dt = dt + timedelta(minutes=1)
+    ```
+    Wait, let's try `after = 09:59:00` and `cron = * * * * *`.
+    `dt.second` is 0.
+    `dt` becomes `09:59:00 + 1 min = 10:00:00`.
+    Candidate `10:00:00` matches. Return `10:00:00`. Correct.
+
+    Let's try `after = 09:59:30` and `cron = * * * * *`.
+    `dt.second` is 30.
+    `dt` becomes `09:59:30 + (60-30) = 10:00:00`.
+    `dt` becomes `10:00:00 + 1 = 10:00:01`.
+    `dt` becomes `10:00:01.replace(0) = 10:00:00`.
+    Wait, `10:00:00` is *not* strictly later than `09:59:30`? No, it is.
+    Wait, `10:00:00` is strictly later than `09:59:30`.
+    But my `dt` logic `dt = dt + 1` would make it `10:01:00`.
+    Let's trace carefully:
+    `after = 09:59:30`.
+    `dt = 09:59:30`.
+    `dt.second = 30` (> 0).
+    `dt = 09:59:30 + (60-30) = 10:00:00`.
+    `dt = 10:00:00 + 1 = 10:00:01`.
+    `dt = 10:00:01.replace(0) = 10:00:00`.
+    Is `10:00:00` strictly later than `09:59:30`? Yes.
+    Does `10:00:00` match `* * * * *`? Yes.
+    Return `10:00:00`.
+
+    Wait, let's try `after = 09:59:59` and `cron = * * * * *`.
+    `dt = 09:59:59`.
+    `dt.second = 59`.
+    `dt = 09:59:59 + (60-59) = 10:00:00`.
+    `dt = 10:00:00 + 1 = 10:00:01`.
+    `dt = 10:00:01.replace(0) = 10:00:00`.
+    Is `10:00:00` strictly later than `09:59:59`? Yes.
+    Returns `10:00:00`.
+
+    What if `after = 10:00:00`?
+    `dt = 10:00:00`.
+    `dt.second = 0`.
+    `dt = 10:00:00 + 1 min = 10:01:00`.
+    Returns `10:01:00`.
+
+    Wait, there's a tiny flaw. If `after = 10:00:00.000001`.
+    `dt = 10:00:00.000001`.
+    `dt.microsecond = 1`.
+    `dt = 10:00:00.000001 + (60-0) = 10:01:00.000001`.
+    `dt = 10:01:00.000001 + 1 = 10:01:01.000001`.
+    `dt = 10:01:01.000001.replace(0) = 10:01:00`.
+    Returns `10:01:00`.
+    Wait, is `10:01:00` the first match?
+    If `after` is `10:00:00.000001`, the first match after it is `10:00:00`? No, `10:00:00` is before.
+    So the next match is `10:01:00`. Correct.
+
+    Wait, one more: `after = 10:00:00.000001` and `cron = * * * * *`.
+    The match `10:00:00` is *not* strictly later than `10:00:00.000001`.
+    The next match is `10:01:00`.
+    My code returns `10:01:00`. Correct.
+
+    Let's try `after = 09:59:59.999999`.
+    `dt = 09:59:59.999999`.
+    `dt.second = 59`.
+    `dt = 09:59:59.999999 + (60-59) = 10:00:00.999999` (approx).
+    `dt = 10:00:00.999999 + 1 = 10:00:01.999999`.
+    `dt = 10:00:01.999999.replace(0) = 10:00:00`.
+    Wait, `10:00:00` is *not* strictly later than `09:59:59.999999`?
+    Yes, it is! `10:00:00 > 09:59:59.999999`.
+    So it should return `10:00:00`. Correct.
+
+    One more: `after = 10:00:00.000000`.
+    `dt = 10:00:00.000000`.
+    `dt.second = 0`.
+    `dt = 10:01:00`.
+    Correct.
+
+    Wait, one tiny bug in my `dt` logic:
+    `dt = dt + timedelta(seconds=(60 - dt.second) % 60)`
+    If `dt.second` is `0`, `(60-0)%60` is `0`.
+    So if `after = 10:00:00`, `dt` stays `10:00:00`.
+    Then `dt = dt + timedelta(seconds=1)` makes it `10:00:01`.
+    Then `dt.replace(0)` makes it `10:00:00`.
+    Wait, that would return `10:00:00`, but we need strictly later!
+
+    Let's simplify the "strictly later" start point:
+    ```python
+    # Start by rounding up to the next minute (or current minute if seconds are 0)
+    # But we need it to be STRICTLY later than 'after'.
+    
+    # If after is 10:00:00, the next candidate is 10:01:00.
+    # If after is 10:00:01, the next candidate is 10:01:00.
+    # If after is 09:59:59, the next candidate is 10:00:00.
+    
+    # A robust way to find the first minute >= after:
+    if after.second > 0 or after.microsecond > 0:
+        # We are in the middle of a minute, e.g., 10:00:01
+        # The next candidate is 10:01:00
+        dt = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    else:
+        # We are exactly at a minute, e.g., 10:00:00
+        # The next candidate is 10:01:00
+        dt = after + timedelta(minutes=1)
+    ```
+    Wait, let's re-check `after = 09:59:30`.
+    `after.second` is 30.
+    `dt = 09:59:00 + 1 min = 10:00:00`.
+    Wait, `10:00:00` is strictly later than `09:59:30`. Correct!
+    What if `after = 09:59:00`?
+    `after.second` is 0.
+    `dt = 09:59:00 + 1 min = 10:00:00`.
+    Correct!
+    What if `after = 10:00:00`?
+    `after.second` is 0.
+    `dt = 10:00:00 + 1 min = 10:01:00`.
+    Correct!
+    What if `after = 09:59:59.999999`?
+    `after.second` is 59.
+    `dt = 09:59:00 + 1 min = 10:00:00`.
+    Correct!
+
+    Wait, there is one last case: `after = 09:59:00.000001`.
+    `after.second` is 0.
+    `dt = 09:59:00 + 1 min = 10:00:00`.
+    Wait, is `10:00:00` strictly later than `09:59:00.000001`? Yes!
+    Wait, but what if `after = 10:00:00.000001`?
+    `after.second` is 0.
+    `dt = 10:00:00 + 1 min = 10:01:00`.
+    Wait, this logic says if `second == 0`, always add 1 minute.
+    Is that correct?
+    If `after` is `10:00:00.000001`, `after.second` is 0.
+    So it adds 1 minute and gives `10:01:00`. Correct.
+    If `after` is `09:59:00.000001`, `after.second` is 0.
+    So it adds 1 minute and gives `10:00:00`. Correct.
+    
+    Wait! There is a flaw. What if `after` is `10:00:00.000001`?
+    `after.second` is 0.
+    `after.microsecond` is 1.
+    My code only checks `after.second > 0`. It should also check `after.microsecond > 0`.
+
+    Revised Logic:
+    ```python
+    if after.second > 0 or after.microsecond > 0:
+        dt = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    else:
+        dt = after + timedelta(minutes=1)
+    ```
+    Wait, let's test `after = 09:59:00.000001` again.
+    `after.second = 0`, `after.microsecond = 1`.
+    `after.second > 0` is False, but `after.microsecond > 0` is True.
+    So the `if` condition `after.second > 0 or after.microsecond > 0` is True.
+    `dt = 09:59:00 + 1 min = 10:00:00`.
+    Is `10:00:00` strictly later than `09:59:00.000001`? Yes!
+    
+    Wait, let's test `after = 10:00:00.000001` again.
+    `after.second = 0`, `after.microsecond = 1`.
+    `dt = 10:00:00 + 1 min = 10:01:00`.
+    Is `10:01:00` strictly later than `10:00:00.000001`? Yes!
+
+    Wait, let's test `after = 10:00:00`.
+    `after.second = 0`, `after.microsecond = 0`.
+    `dt = 10:00:00 + 1 min = 10:01:00`.
+    Is `10:01:00` strictly later than `10:00:00`? Yes!
+
+    Wait, let's test `after = 09:59:59.999999`.
+    `after.second = 59`.
+    `dt = 09:59:00 + 1 min = 10:00:00`.
+    Is `10:00:00` strictly later than `09:59:59.999999`? Yes!
+
+    Conclusion: This logic is very solid.
+
+    - Fields are: minute (0-59), hour (0-23), dom (1-31), month (1-12), dow (0-6).
+    - `matches(val, expr, min_val, max_val)` function.
+    - `dom_matches` and `dow_matches` with OR logic.
+
+    - Need to handle `expr` parsing correctly.
+    - Cron format: `min hour dom month dow`
+
+    Wait, one more check on `matches` function.
+    `1-10/2`: `1 <= val <= 10` and `val % 2 == 0`.
+    If `val` is 1: `1 <= 1 <= 10` (True), `1 % 2 == 0` (False). Result: False.
+    If `val` is 2: `1 <= 2 <= 10` (True), `2 % 2 == 0` (True). Result: True.
+    If `val` is 11: `1 <= 11 <= 10` (False). Result: False.
+    This seems correct.
+
+    Wait, what about `*/15`?
+    `range_part = *`, `step_part = 15`.
+    `val % 15 == 0`.
+    If `val` is 0: `0 % 15 == 0` (True).
+    If `val` is 15: `15 % 15 == 0` (True).
+    This is also correct.
+
+    Wait, one more: `1,3,5`.
+    `parts = ["1", "3", "5"]`.
+    `val` is 3.
+    `part` is "1": `3 == 1` (False).
+    `part` is "3": `3 == 3` (True).
+    Return True. Correct.
+
+    Wait, `expr` might have spaces?
+    Cron expressions usually don't have spaces within fields, but the 5 fields are space-separated.
+    `expr = "0 0 * * *"`.
+    `expr.split()` will give `["0", "0", "*", "*", "*"]`.
+    This is much better than `expr.split(' ')`.
+
+    One more detail: `dow` is 0=Sunday ... 6=Saturday.
+    Does my logic handle this?
+    Yes, the `dow` field will be checked against `0-6`.
+
+    - Python 3.x
+    - Standard library only (datetime, timedelta).
+    - Function signature: `next_run(expr: str, after: datetime) -> datetime`.
+
+    Wait, "with seconds at zero" - does it mean `after` is modified?
+    "returns the first instant strictly later than `after` (with seconds at zero) that matches"
+    This might mean `after` should be rounded to the nearest minute *before* comparison?
+    No, that wouldn't make sense. If `after` is `10:00:30`, the next match is `10:01:00`.
+    If I round `10:00:30` to `10:00:00` first, then the next match is `10:01:00` (because we need *strictly* later).
+    If I round `10:00:00` to `10:00:00` and then we need *strictly* later, the next match is `10:01:00`.
+    Actually, the logic I developed (`if after.second > 0 or after.microsecond > 0 ...`) already handles this.
+
+    Wait, I should check the cron field values again.
+    Minute: 0-59
+    Hour: 0-23
+    Day of Month: 1-31
+    Month: 1-12
+    Day of Week: 0-6
+
+    Wait, the input `after` is a `datetime` object.
+    The output should be a `datetime` object.
+
+    One detail: `match` function for `dow` and `dom`.
+    The prompt says: "If day-of-month and day-of-week are both restricted, matching either one is enough (as in cron)."
+    My logic:
+    `dom_matches = matches(dt.day, dom_expr, 1, 31)`
+    `dow_matches = matches(dt.weekday(), dow_expr, 0, 6)`
+    *Wait*, `dt.weekday()` returns 0=Monday, 6=Sunday.
+    But the prompt says 0=Sunday, 6=Saturday.
+    I need to use `dt.strftime("%w")` or `(dt.weekday() + 1) % 7`.
+    `dt.weekday()`: Monday=0, ..., Sunday=6.
+    `dt.strftime("%w")`: Sunday=0, ..., Saturday=6.
+    Let's use `dt.strftime("%w")` or calculate it manually:
+    `dow = (dt.weekday() + 1) % 7`.
+    Wait, `(dt.weekday() + 1) % 7`:
+    Monday: `(0+1)%7 = 1`
+    Sunday: `(6+1)%7 = 0`
+    Correct. So `dow = (dt.weekday() + 1) % 7`.
+
+    Let's double check:
+    Sunday: `dt.weekday()` is 6. `(6+1)%7 = 0`. (Correct)
+    Monday: `dt.weekday()` is 0. `(0+1)%7 = 1`. (Correct)
+    Saturday: `dt.weekday()` is 5. `(5+1)%7 = 6`. (Correct)
+
+    - Parse expression into 5 parts.
+    - Define `matches` function.
+    - Loop minute by minute.
+    - Use `datetime.replace(second=0, microsecond=0)`.
+    - Handle `dom_matches` and `dow_matches`.
+
+    *Self-correction on `matches` function*:
+    The current `matches` function handles `*`, `1-5`, `1,3,5`, `*/15`, and `1-10/2`.
+    Wait, `1-10/2` logic:
+    `range_part = 1-10`, `step_part = 2`.
+    If `val = 2`: `1 <= 2 <= 10` and `2 % 2 == 0`. (True)
+    If `val = 1`: `1 <= 1 <= 10` and `1 % 2 == 0`. (False)
+    This is correct.
+
+    One small thing: `dom_expr` and `dow_expr` might be `*`.
+    `dom_restricted = dom_expr != '*'`
+    `dow_restricted = dow_expr != '*'`
+    If `dom_expr` is `*`, `dom_restricted` is False.
+    If `dow_expr` is `*`, `dow_restricted` is False.
+
+    What if `dom_expr` is `*` and `dow_expr` is `1-5`?
+    `dom_restricted` = False
+    `dow_restricted` = True
+    Logic: `else if dow_restricted: return dow_matches`
+    `dow_matches` will be true if the day is 1-5.
+    Correct.
+
+    What if `dom_expr` is `1-5` and `dow_expr` is `*`?
+    `dom_restricted` = True
+    `dow_restricted` = False
+    Logic: `else if dom_restricted: return dom_matches`
+    `dom_matches` will be true if the day is 1-5.
+    Correct.
+
+    Wait, what if `dom_expr` is `1,2` and `dow_expr` is `1,2`?
+    `dom_restricted` = True
+    `dow_restricted` = True
+    Logic: `if dom_restricted and dow_restricted: return dom_matches or dow_matches`
+    Correct.
+
+    One more thing: Cron expressions can have `*` in the `dom` or `dow` fields, but they could also be numbers or ranges. The prompt says "Each field accepts *, a number, comma lists, ranges a-b and steps */n or a-b/n." This means `1,3,5` is a valid field. My `matches` function already handles this.
+
+    ```python
+    def next_run(expr: str, after: datetime) -> datetime:
+        import datetime as dt_lib
+        from datetime import datetime, timedelta
+        
+        parts = expr.split()
+        min_expr, hour_expr, dom_expr, mon_expr, dow_expr = parts
+        
+        def matches(val, expr, min_val, max_val):
+            if expr == '*':
+                return True
+            components = expr.split(',')
+            for comp in components:
+                if '/' in comp:
+                    range_part, step_part = comp.split('/')
+                    step = int(step_part)
+                    if range_part == '*':
+                        if val % step == 0:
+                            return True
+                    elif '-' in range_part:
+                        start, end = map(int, range_part.split('-'))
+                        if start <= val <= end and val % step == 0:
+                            return True
+                    else:
+                        if val == int(range_part) and val % step == 0:
+                            return True
+                elif '-' in comp:
+                    start, end = map(int, comp.split('-'))
+                    if start <= val <= end:
+                        return True
+                else:
+                    if val == int(comp):
+                        return True
+            return False
+
+        current = after
+        if current.second > 0 or current.microsecond > 0:
+            current = current.replace(second=0, microsecond=0) + timedelta(minutes=1)
+        else:
+            current = current + timedelta(minutes=1)
+            
+        while True:
+            m = current.minute
+            h = current.hour
+            dom = current.day
+            mon = current.month
+            dow = (current.weekday() + 1) % 7
+            
+            dom_matches = matches(dom, dom_expr, 1, 3
+=== ANSWER ===

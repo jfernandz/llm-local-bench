@@ -1,0 +1,16 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Directory to check
+TARGET_DIR="backups/"
+
+# Find files matching the pattern, sort them in descending order (newest first),
+# skip the first 3, and delete the rest.
+ls "$TARGET_DIR"backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar | \
+sort -r | \
+tail -n +4 | \
+xargs -I {} rm "$TARGET_DIR"{}{}
+```

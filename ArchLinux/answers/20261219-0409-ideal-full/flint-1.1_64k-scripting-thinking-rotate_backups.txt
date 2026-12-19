@@ -1,0 +1,223 @@
+=== REASONING ===
+We need to write a bash script that processes files in backups/ directory. It should delete all files named backup-YYYY-MM-DD.tar (i.e., pattern backup-*.tar? Actually exactly backup-YYYY-MM-DD.tar format). We need to keep only the three most recent backups according to the date in their name. Other files (not matching that pattern) should not be touched.
+
+We need to write a script. Probably we should:
+
+- List files matching the pattern backup-*.tar (or more precisely backup-????-???.tar? But date is YYYY-MM-DD, so pattern backup-[0-9]{4}-[0-9]{2}-[0-9]{2}.tar)
+- Extract the date part, sort by date descending, take the top three, keep those, delete the rest.
+
+But careful: if there are less than three, keep all? The instruction: "deletes all those backups except the three most recent ones". So if there are fewer than three, then none should be deleted? Actually "except the three most recent ones" implies if there are three or more, keep three. If fewer, keep all? Usually "except the three most recent ones" means delete all except the three most recent; if there are fewer than three, then there are none to delete because you can't have three most recent if less than three? But logically, if there are two, you might want to keep both because they are the only ones? The phrase could be interpreted as: keep the three most recent, delete the rest. If fewer than three, then there are no rest, so keep all. That seems reasonable.
+
+So we'll find all files matching the pattern, sort them by date (which is part of the filename), and keep the top three. Then delete the others.
+
+We need to be careful: filenames are exactly backup-YYYY-MM-DD.tar. We can use find or glob. We'll use a bash script with set -e? Not required.
+
+We should also consider that the directory might contain other files. We'll only operate on those matching the pattern. We'll use a for loop with a regex match.
+
+We can do:
+
+shopt -s nullglob  # to avoid literal pattern if no match
+files=(backups/backup-*.tar) # but that might match other patterns? Actually glob will match any .tar with backup- prefix? But we need exact date pattern. Better to use find with regex.
+
+We can use find with -regex or -regextype.
+
+Simpler: use a for loop over files, check if it matches pattern backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar. If yes, add to array.
+
+Then sort those by the date. Since the date is in YYYY-MM-DD format, lexicographic sort works.
+
+Then delete all except first three.
+
+We need to ensure we don't delete the kept ones. We'll collect the list of files to delete.
+
+Implementation steps:
+
+1. Define directory 'backups'
+2. Create array all_backups=()
+3. For each file in directory (maybe using find or glob), if it matches pattern, add to array.
+4. Sort array by the date part. Since filename is backup-YYYY-MM-DD.tar, we can extract the date: cut or parameter expansion. Or we can sort by the whole filename because it starts with backup- and date is fixed length, so lexicographic order corresponds to date order.
+5. Keep the first three (or all if less).
+6. For the rest, delete.
+
+We need to be careful: if there are exactly three or fewer, do nothing. If more than three, delete all except the first three.
+
+We should also consider hidden files? Probably not.
+
+We'll write a bash script. Use set -u maybe.
+
+Let's craft the script:
+
+#!/bin/bash
+
+# Set directory
+dir="backups"
+
+# Find all files matching pattern backup-YYYY-MM-DD.tar
+# Using find with -regex is robust.
+# We'll use a bash loop with regex matching.
+
+# Option 1: Use compgen or glob with regex? Bash doesn't support regex in glob.
+# We'll use find.
+
+# Get list of matching files, sorted by name (which is date order)
+mapfile -t files < <(find "$dir" -maxdepth 1 -type f -regextype posix-extended -regex '.*/backup-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar' | sort)
+
+# But we need to ensure we only consider files in the directory (maxdepth 1). Also we need to get full path? Better to use basename.
+
+Alternatively, we can use a for loop:
+
+shopt -s nullglob
+for f in "$dir"/backup-*.tar; do
+    if [[ "$f" =~ ^$dir/backup-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar$ ]]; then
+        all_backups+=("$f")
+    fi
+done
+
+But we need to be careful: the pattern backup-*.tar would also match backup-foo.tar etc. So we need to filter.
+
+Simpler: use find as above.
+
+Let's do:
+
+shopt -s nullglob
+files=()
+for f in "$dir"/backup-*.tar; do
+    if [[ "$f" =~ ^.*/backup-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar$ ]]; then
+        files+=("$f")
+    fi
+done
+
+But the regex may need to be more precise: ^.*/backup-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar$ - but .* may match too much? Actually we want the path? Since we are in current dir? The script could be run from anywhere, but we assume the directory is relative. It's easier to use find.
+
+Let's use find with -regex and sort. We'll output the full path? We can use -printf '%f\n' to get basename, but we need full path to delete. We'll store the full path.
+
+We'll do:
+
+mapfile -t all_files < <(find "$dir" -maxdepth 1 -type f -regextype posix-extended -regex '.*/backup-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar' | sort)
+
+But note: find's -regex matches the whole path? Actually -regex matches the whole path relative to the starting point? Let's check: find with -regex uses the pattern to match the whole path? I think it matches against the path relative to the starting point? Actually, -regex matches the entire path? The man says: "File names matching the extended regular expression pattern are printed." The pattern is matched against the file name, not the path? Actually it's matched against the file name, but if you use -regex, it applies to the file name (the basename) or the full path? I need to test. Safer: use -regextype and -regex with pattern on basename. There's -regextype and -regex, but the regex is matched against the file name (basename) if you use -l? Hmm.
+
+Simpler: use a for loop with [[ =~ ]] to check each file. We'll use glob to get all files starting with backup- and ending .tar, then filter.
+
+Let's do:
+
+shopt -s nullglob
+files=()
+for f in "$dir"/backup-*.tar; do
+    if [[ "$f" =~ ^.*/backup-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar$ ]]; then
+        files+=("$f")
+    fi
+done
+
+This will match any path that ends with backup-YYYY-MM-DD.tar. The regex ensures the basename is exactly that.
+
+Now we have an array of full paths.
+
+Now sort them by the date. Since the filename includes date in the middle, we can sort by the basename. But since we have full path, we can sort by the basename. We can do:
+
+sorted_files=$(printf '%s\n' "${files[@]}" | sort)
+
+But we need to preserve the array. We can use mapfile with process substitution:
+
+mapfile -t sorted_files < <(printf '%s\n' "${files[@]}" | sort)
+
+Because sort on full path will also sort by date since the path prefix is same.
+
+Now, if the number of files > 3, we delete all except the first three. So:
+
+n=${#sorted_files[@]}
+if (( n > 3 )); then
+    for ((i=3; i<n; i++)); do
+        rm -f -- "${sorted_files[i]}"
+    done
+fi
+
+That's it.
+
+We need to ensure we don't delete if n <=3.
+
+Also note: we might have files that match the pattern but not exactly? The regex we used ensures it matches backup-YYYY-MM-DD.tar. So it's safe.
+
+We should also consider that the directory might have spaces? We quote properly.
+
+Now, we need to return only the bash script in a single code block. So we output:
+
+```bash
+#!/bin/bash
+# ...
+```
+
+We'll write the script with comments.
+
+Let's craft the final script.
+
+We'll include a shebang.
+
+We'll set nullglob to avoid literal patterns.
+
+We'll define dir="backups" (or maybe accept as argument? Not required.)
+
+We'll write:
+
+#!/bin/bash
+shopt -s nullglob
+
+dir="backups"
+files=()
+
+# Collect files matching the pattern
+for f in "$dir"/backup-*.tar; do
+    if [[ "$f" =~ ^.*/backup-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar$ ]]; then
+        files+=("$f")
+    fi
+done
+
+# Sort files (by name, which includes date)
+mapfile -t sorted_files < <(printf '%s\n' "${files[@]}" | sort)
+
+n=${#sorted_files[@]}
+if (( n > 3 )); then
+    for ((i=3; i<n; i++)); do
+        rm -f -- "${sorted_files[i]}"
+    done
+fi
+
+We should also consider that files array might be empty; then sorted_files will be empty, n=0, no deletion.
+
+We can also use a more robust regex: ^.*/backup-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar$ - but note that .*/ matches any prefix. That's fine.
+
+We might want to ensure we only consider regular files? The glob only returns files and directories? Actually glob backup-*.tar will match directories too if named like that. But we can check with -f? But it's okay; we could add -f check if we want. But the problem says "files named backup-YYYY-MM-DD.tar", so they are files. We can add -f to the loop: for f in "$dir"/backup-*.tar; do if [[ -f "$f" && ... ]]; then. We'll include that for safety.
+
+Also note: the regex uses unquoted? We should quote the regex parts? In [[ =~ ]], we can use a variable to hold the regex to avoid quoting issues. But we can just write it directly, it's fine.
+
+Alternatively, we can use a simpler regex: ^.*/backup-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar$ - that's fine.
+
+Let's finalize.
+
+We'll output the script in a code block.
+
+Make sure to include only the script, no extra text.
+=== ANSWER ===
+```bash
+#!/bin/bash
+shopt -s nullglob
+
+dir="backups"
+files=()
+
+# Collect files matching the exact pattern backup-YYYY-MM-DD.tar
+for f in "$dir"/backup-*.tar; do
+    if [[ -f "$f" && "$f" =~ ^.*/backup-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar$ ]]; then
+        files+=("$f")
+    fi
+done
+
+# Sort the files (by full path, which preserves date order)
+mapfile -t sorted_files < <(printf '%s\n' "${files[@]}" | sort)
+
+n=${#sorted_files[@]}
+if (( n > 3 )); then
+    for ((i=3; i<n; i++)); do
+        rm -f -- "${sorted_files[i]}"
+    done
+fi
+```

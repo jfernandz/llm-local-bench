@@ -1,0 +1,23 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+from collections import Counter
+
+def top_k_words(text, k):
+    # Remove punctuation and convert to lowercase
+    clean_text = re.sub(r'[^\w\s]', '', text.lower())
+    words = clean_text.split()
+    
+    # Count frequencies
+    counts = Counter(words)
+    
+    # Sort by frequency (descending) and then alphabetically (ascending)
+    # The negative sign on x[1] handles descending frequency, 
+    # while x[0] handles ascending alphabetical order.
+    sorted_words = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+    
+    # Return only the words for the top k
+    return [word for word, count in sorted_words[:k]]
+```

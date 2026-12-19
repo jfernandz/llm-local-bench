@@ -1,0 +1,9 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/usr/bin/env bash
+tail -n +2 data.csv | cut -d, -f2 | sort | uniq -c | awk '{s+=$1} END{}' 
+# The above approach is incorrect; here's a proper one:
+awk -F, 'NR>1 {sum[$2]+=$3} END {for (d in sum) print d, sum[d]}' data.csv | sort
+```

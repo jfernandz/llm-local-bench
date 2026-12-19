@@ -1,0 +1,74 @@
+=== REASONING ===
+We need to write a Python function `merge_intervals(intervals)` that takes a list of [start, end] pairs, merges overlapping intervals, sorts by start, and returns the merged list. The problem says "Return only the code." So we should output just the code block or code? Usually they expect the code itself. We'll output a Python code snippet.
+
+We need to implement interval merging. Steps: 
+1. If intervals empty, return empty list.
+2. Sort intervals by start (or by start then end).
+3. Initialize merged with first interval.
+4. Iterate through sorted intervals, compare current with last in merged: if current.start <= last.end, then merge (update last.end to max(last.end, current.end)), else append current.
+5. Return merged.
+
+Edge cases: intervals might be unsorted, overlapping, nested, etc.
+
+We'll write a clean function. Since they said "Return only the code", we'll output the function definition with proper indentation. We'll not include any extra text.
+
+Make sure to handle the input as list of lists.
+
+I'll write:
+
+def merge_intervals(intervals):
+    if not intervals:
+        return []
+    intervals.sort(key=lambda x: x[0])
+    merged = [intervals[0]]
+    for current in intervals[1:]:
+        last = merged[-1]
+        if current[0] <= last[1]:
+            # overlap or touch? Usually overlapping means intervals share at least one point? Typically overlapping means current.start <= last.end. If they touch (end == start) they are not overlapping? Usually merging is done if they overlap or are adjacent? The problem says "overlapping intervals merged", likely means if they overlap, not if they are just adjacent. But common interval merging merges if current.start <= last.end (since they overlap if current.start <= last.end, and if they touch exactly they are not overlapping because end is exclusive? Usually intervals are inclusive, so if current.start <= last.end they overlap. Actually if current.start == last.end, then they share a point (if inclusive) but often it's considered overlapping. We'll use <=.
+            last[1] = max(last[1], current[1])
+        else:
+            merged.append(current)
+    return merged
+
+But we need to be careful: we are modifying the input intervals? The function should probably not modify the input? The problem says "returns the list with overlapping intervals merged, sorted by start." It doesn't specify if we can modify input. Usually it's safe to not modify input, but we can sort a copy. We'll sort a copy: sorted_intervals = sorted(intervals, key=lambda x: x[0]).
+
+Better to not mutate input. We'll do:
+
+def merge_intervals(intervals):
+    if not intervals:
+        return []
+    sorted_intervals = sorted(intervals, key=lambda x: x[0])
+    merged = [sorted_intervals[0]]
+    for current in sorted_intervals[1:]:
+        last = merged[-1]
+        if current[0] <= last[1]:
+            # overlap
+            if current[1] > last[1]:
+                last[1] = current[1]
+        else:
+            merged.append(current)
+    return merged
+
+We need to return the merged list. The merged list contains lists (or we could return tuples? but input is list of lists, so we keep as lists). We'll use list of lists.
+
+We'll output the code.
+
+Since they said "Return only the code", I'll output just the function definition, maybe with a comment? No comments needed.
+
+I'll write it as a single code block.
+=== ANSWER ===
+```python
+def merge_intervals(intervals):
+    if not intervals:
+        return []
+    sorted_intervals = sorted(intervals, key=lambda x: x[0])
+    merged = [sorted_intervals[0]]
+    for current in sorted_intervals[1:]:
+        last = merged[-1]
+        if current[0] <= last[1]:
+            if current[1] > last[1]:
+                last[1] = current[1]
+        else:
+            merged.append(current)
+    return merged
+```

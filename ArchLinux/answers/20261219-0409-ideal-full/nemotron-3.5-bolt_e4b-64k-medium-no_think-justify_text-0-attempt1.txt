@@ -1,0 +1,69 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import math
+
+def justify(words: list[str], width: int) -> list[str]:
+    """
+    Lays the words out in lines of exactly width characters.
+    Spaces are distributed between words as evenly as possible; 
+    when it is not exact, the leftmost gaps get the extra spaces. 
+    Lines with a single word and the last line are left-aligned.
+    """
+    lines = []
+    i = 0
+    n = len(words)
+
+    while i < n:
+        # Determine words for the current line
+        j = i
+        current_length = 0
+        while j < n:
+            # Length of words + minimum spaces (j - i)
+            potential_length = sum(len(words[k]) for k in range(i, j + 1)) + (j - i)
+            if potential_length <= width:
+                current_length = potential_length
+                j += 1
+            else:
+                break
+        
+        line_words = words[i:j]
+        num_words = len(line_words)
+        
+        # Calculate total length of words
+        words_len = sum(len(w) for w in line_words)
+        
+        # Total spaces needed
+        total_spaces = width - words_len
+        
+        # Handle special cases: single word or last line
+        is_last_line = (j == n)
+        if num_words == 1 or is_last_line:
+            line = line_words[0]
+            # Left-align: single space padding on the right
+            line = line_words[0] + ' ' * (width - len(line_words[0]))
+        else:
+            # Fully justified line (num_words > 1 and not the last line)
+            num_gaps = num_words - 1
+            
+            # Base spaces per gap
+            base_spaces = total_spaces // num_gaps
+            # Extra spaces to distribute from left
+            extra_spaces = total_spaces % num_gaps
+            
+            line_parts = []
+            for k in range(num_words):
+                line_parts.append(line_words[k])
+                if k < num_gaps:
+                    # Distribute extra spaces to the leftmost gaps
+                    spaces = base_spaces + (1 if k < extra_spaces else 0)
+                    line_parts.append(' ' * spaces)
+            
+            line = "".join(line_parts)
+            
+        lines.append(line)
+        i = j
+
+    return lines
+```

@@ -1,0 +1,186 @@
+=== REASONING ===
+
+=== ANSWER ===
+import re
+
+def evaluate(expr: str) -> float:
+    """
+    Evaluates an arithmetic expression with +, -, *, /, parentheses, 
+    decimal numbers, spaces and unary minus.
+    """
+    
+    def tokenize(expression):
+        # Regex to match numbers (including decimals), operators, parentheses, and signs
+        # Numbers: \d+\.\d+|\d+
+        # Operators/Parentheses: [\+\-\*\/\(\)]
+        # Sign handling is tricky; we'll tokenize all symbols and handle unary minus during parsing
+        token_specification = [
+            ('NUMBER', r'\d+(\.\d*)?'),
+            ('OP', r'[\+\-\*\/\(\)]'),
+            ('SKIP', r'\s+'),
+            ('MISMATCH', r'.'),
+        ]
+        tok_regex = '|'.join('(?P<%s>%s)' % pair for pair in token_specification)
+        
+        tokens = []
+        for mo in re.finditer(tok_regex, expression):
+            kind = mo.lastgroup
+            value = mo.group(kind)
+            if kind == 'NUMBER':
+                tokens.append({'type': 'NUMBER', 'value': float(value)})
+            elif kind in ('OP', 'SKIP'):
+                if kind == 'SKIP':
+                    continue
+                # Operators/Parentheses: need to distinguish binary vs unary minus/plus
+                tokens.append({'type': 'OP', 'value': value})
+            elif kind == 'MISMATCH':
+                raise ValueError(f"Invalid character in expression: {value}")
+        return tokens
+
+    tokens = tokenize(expr)
+    
+    # --- Pre-processing for Unary Minus ---
+    processed_tokens = []
+    # A '-' is unary if it's at the start, or follows '(', or follows another operator (+, -, *, /)
+    for i, token in enumerate(tokens):
+        if token['type'] == 'OP' and token['value'] == '-':
+            is_unary = (i == 0 or 
+                         tokens[i-1]['type'] == 'OP' and tokens[i-1]['value'] in ('+', '-', '*', '/')) or \
+                        (tokens[i-1]['type'] == 'OP' and tokens[i-1]['value'] == '(')
+            
+            if is_unary:
+                # Replace unary '-' with a special marker or convert to a negative number placeholder
+                # For simplicity in standard shunting-yard, we'll treat unary '-' as multiplication by -1 
+                # applied to the *next* term, or by inserting 0 before it: 0 - X
+                # Example: -4 becomes 0 - 4
+                if i + 1 < len(tokens) and tokens[i+1]['type'] == 'NUMBER':
+                    processed_tokens.append({'type': 'OP', 'value': '0'}) # Insert 0
+                    processed_tokens.append({'type': 'OP', 'value': '-'})
+                elif i + 1 < len(tokens) and tokens[i+1]['type'] == 'OP' and tokens[i+1]['value'] == '(':
+                    # Unary minus before parenthesis: -(X) -> 0 - (X)
+                    processed_tokens.append({'type': 'OP', 'value': '0'})
+                    processed_tokens.append({'type': 'OP', 'value': '-'})
+                else:
+                    # If unary minus is followed by nothing or invalid, it might be an error later,
+                    # but we handle the substitution here to simplify the parser.
+                    # We keep it as '-' and let precedence handle it, but this is risky.
+                    # Sticking to the 0 - X replacement for clean processing.
+                    raise ValueError("Invalid use of unary minus.")
+            else:
+                processed_tokens.append(token)
+        else:
+            processed_tokens.append(token)
+
+    # Re-tokenize after substitution (if we added 0s) to ensure consistency, 
+    # but since we only added standard tokens ('0', '-'), we can proceed.
+    
+    # --- Shunting-Yard Algorithm ---
+    
+    # Operator precedence
+    precedence = {'+': 1, '-': 1, '*': 2, '/': 2, '0': 0}
+    
+    output = []
+    operator_stack = []
+    
+    for token in processed_tokens:
+        if token['type'] == 'NUMBER':
+            output.append(token)
+        elif token['type'] == 'OP':
+            op1 = token['value']
+            
+            # Handle parentheses
+            if op1 == '(':
+                operator_stack.append(token)
+            elif op1 == ')':
+                while operator_stack and operator_stack[-1]['value'] != '(':
+                    output.append(operator_stack.pop())
+                if not operator_stack or operator_stack[-1]['value'] != '(':
+                    raise ValueError("Mismatched parentheses")
+                operator_stack.pop() # Pop '('
+            else: # Standard binary operator (+, -, *, /)
+                while (operator_stack and operator_stack[-1]['value'] not in ('(', '0')) and \
+                      precedence[operator_stack[-1]['value']] >= precedence[op1]:
+                    output.append(operator_stack.pop())
+                operator_stack.append(token)
+
+    while operator_stack:
+        op = operator_stack.pop()
+        if op['value'] == '(':
+            raise ValueError("Mismatched parentheses")
+        output.append(op)
+        
+    # --- RPN Evaluation ---
+    stack = []
+    
+    for token in output:
+        if token['type'] == 'NUMBER':
+            stack.append(token['value'])
+        elif token['type'] == 'OP':
+            op_val = token['value']
+            
+            if op_val in ('+', '-', '*', '/'):
+                if len(stack) < 2:
+                    raise ValueError("Invalid expression: not enough operands")
+                
+                b = stack.pop()
+                a = stack.pop()
+                
+                if op_val == '+':
+                    result = a + b
+                elif op_val == '-':
+                    result = a - b
+                elif op_val == '*':
+                    result = a * b
+                elif op_val == '/':
+                    if b == 0:
+                        raise ValueError("Division by zero")
+                    result = a / b
+                
+                stack.append(result)
+            elif op_val == '0': # Placeholder for unary operations (e.g., 0 - X)
+                # '0' is just an operand in this context
+                stack.append(0.0)
+            else:
+                # Should not happen if tokenization/preprocessing is correct
+                raise ValueError("Unknown operator in RPN evaluation")
+
+    if len(stack) != 1:
+        raise ValueError("Invalid expression: too many operands left")
+        
+    return stack[0]
+
+if __name__ == '__main__':
+    # Test cases
+    try:
+        print(f"-(2+3)*-4: {evaluate('-(2+3)*-4')}") # Expected: -20.0
+        print(f"(2+3)*-4: {evaluate('(2+3)*-4')}") # Expected: -20.0
+        print(f"2*3+4/2: {evaluate('2*3+4/2')}") # Expected: 8.0
+        print(f"10.5/2.5: {evaluate('10.5/2.5')}") # Expected: 4.2
+        print(f"-(10+2): {evaluate('-(10+2)')}") # Expected: -12.0
+        print(f"-5: {evaluate('-5')}") # Expected: -5.0
+        print(f"2+-3: {evaluate('2+-3')}") # Expected: -1.0
+        print(f"-(2+3)*-4+1: {evaluate('-(2+3)*-4+1')}") # Expected: -19.0
+    except ValueError as e:
+        print(f"Error: {e}")
+
+    # Error cases
+    try:
+        evaluate("2+*3")
+    except ValueError as e:
+        print(f"Caught expected error: {e}")
+
+    try:
+        evaluate("2/(3-3)")
+    except ValueError as e:
+        print(f"Caught expected error: {e}")
+        
+    try:
+        evaluate("(2+3")
+    except ValueError as e:
+        print(f"Caught expected error: {e}")
+        
+    try:
+        evaluate("2 $ 3")
+    except ValueError as e:
+        print(f"Caught expected error: {e}")
+```

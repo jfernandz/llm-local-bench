@@ -1,5 +1,5 @@
 = llm-local-bench: results
-Generated 2026-12-18 22:22 by bench.py 5.4
+Generated 2026-12-19 09:47 by bench.py 5.4
 :toc:
 
 Every section below is one run of the benchmark: the same questions and tasks given to each model, one model loaded at a time. The newest run comes first.
@@ -9,6 +9,42 @@ Every section below is one run of the benchmark: the same questions and tasks gi
 * *Speed score*: 0 to 100 on a logarithmic scale of tokens per second.
 * "Thinking" columns appear only in runs of the `full` level, which measures each model with and without thinking.
 * Runs are only comparable when the first number of their benchmark version is the same.
+
+<<<
+== 20261219-0409-ideal-full
+
+ArchLinux, 2026-12-19 04:09. Scenario `ideal`, level `full`, benchmark version 5.4, charger 130 W, Ollama 0.40.23. 2 warnings: see the `.log` of the run.
+
+[%header,cols="5,3,3,3,3,3,3"]
+|===
+| |nemotron-3.5-bolt:e4b-64k |nemotron-3.5-bolt:e4b-64k (thinking) |gemma4:12b-64k |gemma4:12b-64k (thinking) |flint-1.1:64k |flint-1.1:64k (thinking)
+|Grade (0-10) |*7.8* |*7.9* |*7.9* |*8.5* |*8.5* |*8.6*
+|Quality (0-100) |78 |82 |85 |95 |87 |93
+|Speed score (0-100) |100 |70 |34 |0 |74 |28
+|Technical questions |32 of 39 |33 of 39 |36 of 39 |38 of 39 |29 of 39 |35 of 39
+|Scripts |4 of 6 |4 of 6 |4 of 6 |5 of 6 |5 of 6 |5 of 6
+|Simple functions |5 of 5 |5 of 5 |5 of 5 |5 of 5 |4 of 5 |5 of 5
+|Medium tasks, with one retry |10 of 18 (8 first try) |11 of 18 (8 first try) |11 of 18 (10 first try) |17 of 18 (16 first try) |17 of 18 |18 of 18 (17 first try)
+|Tool calls |3 of 3 |3 of 3 |3 of 3 |3 of 3 |3 of 3 |3 of 3
+|Agent jobs |5 of 6 |6 of 6 |6 of 6 |6 of 6 |6 of 6 |6 of 6
+|Time spent on the tasks |0:05:33 |0:12:44 |0:24:19 |2:37:19 |0:24:05 |1:26:52
+|Speed, tokens per second |79.4 |79.4 |13.0 |13.0 |38.8 |38.8
+|Reading a long prompt, tokens per second |2106.0 |2106.0 |546.4 |546.4 |307.0 |307.0
+|Total time of the model |0:20:56 |0:20:56 |3:12:24 |3:12:24 |1:58:51 |1:58:51
+|RAM held by Ollama |13.1 GB |13.1 GB |14.2 GB |14.2 GB |28.5 GB |28.5 GB
+|Lowest free RAM |14.7 GB |14.7 GB |14.4 GB |14.4 GB |0.2 GB |0.2 GB
+|GPU power while working |34.8 W |34.8 W |23.6 W |23.6 W |28.3 W |28.3 W
+|Highest CPU temperature |103.0 °C |103.0 °C |103.0 °C |103.0 °C |102.0 °C |102.0 °C
+|===
+
+=== What each model got wrong
+
+* *nemotron-3.5-bolt:e4b-64k*: technical: `cidr_network`, `cron_count`, `exit_127`, `systemd_enable_now`, `umask`, `win_csv_filter`, `win_icacls_modify`; scripting: `find_duplicates`, `rename_ext`; medium: `cron_next`, `expression_eval`, `justify_text`, `lru_cache`, `semver`; agent: `fix_bug`.
+* *nemotron-3.5-bolt:e4b-64k (thinking)*: technical: `cidr_network`, `kill_default`, `ps_listening`, `systemd_enable_now`, `win_event_log`, `win_icacls_modify`; scripting: `find_duplicates`, `rename_ext`; medium: `cron_next`, `expression_eval`, `justify_text`, `semver`.
+* *gemma4:12b-64k*: technical: `cron_count`, `umask`, `win_winrm_port`; scripting: `find_duplicates`, `rotate_backups`; medium: `cron_next`, `expression_eval`, `semver`.
+* *gemma4:12b-64k (thinking)*: technical: `win_icacls_modify`; scripting: `find_duplicates`; medium: `cron_next`, `semver`.
+* *flint-1.1:64k*: technical: `cidr_network`, `cron_count`, `kill_default`, `systemd_enable_now`, `tar_xz`, `umask`, `win_ad_unlock`, `win_csv_filter`, `win_icacls_modify`, `win_robocopy_mirror`; scripting: `rotate_backups`; simple: `top_k_words`; medium: `cron_next`.
+* *flint-1.1:64k (thinking)*: technical: `journal_unit`, `ssh_forward`, `svn_verify`, `win_icacls_modify`; scripting: `rotate_backups`; medium: `justify_text`.
 
 <<<
 == 20261218-2149-ideal-quick

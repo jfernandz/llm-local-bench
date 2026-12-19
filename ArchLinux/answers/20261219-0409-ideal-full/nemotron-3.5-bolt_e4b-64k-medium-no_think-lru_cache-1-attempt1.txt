@@ -1,0 +1,70 @@
+=== REASONING ===
+
+=== ANSWER ===
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache = {}  # key -> (value, node)
+        self.head = self._Node(0)  # Dummy head
+        self.tail = self._Node(1)  # Dummy tail
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    class _Node:
+        def __init__(self, key_or_val):
+            self.key = key_or_val  # Stores the key if it's a data node
+            self.val = None       # Stores the value if it's a data node
+            self.prev = None
+            self.next = None
+
+    def _remove_node(self, node):
+        prev_node = node.prev
+        next_node = node.next
+        prev_node.next = next_node
+        next_node.prev = prev_node
+
+    def _add_to_head(self, node):
+        node.prev = self.head
+        node.next = self.head.next
+        self.head.next.prev = node
+        self.head.next = node
+
+    def get(self, key: int) -> int:
+        if key not in self.cache:
+            return -1
+
+        # Retrieve node and value
+        _, node = self.cache[key]
+        value = node.val
+
+        # Mark as most recently used (move to head)
+        self._remove_node(node)
+        self._add_to_head(node)
+
+        return value
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            # Update value and move to head
+            _, node = self.cache[key]
+            node.val = value
+            self._remove_node(node)
+            self._add_to_head(node)
+        else:
+            # Create new node
+            new_node = self._Node(key)
+            new_node.val = value
+
+            # Add to cache and list
+            self.cache[key] = (value, new_node)
+            self._add_to_head(new_node)
+
+            # Check capacity
+            if len(self.cache) > self.capacity:
+                # Evict LRU item (node before tail)
+                lru_node = self.tail.prev
+                if lru_node != self.head:
+                    self._remove_node(lru_node)
+                    # Remove from dictionary
+                    del self.cache[lru_node.key]
+```

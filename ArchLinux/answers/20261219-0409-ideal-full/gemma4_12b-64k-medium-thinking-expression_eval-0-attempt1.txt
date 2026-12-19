@@ -1,0 +1,462 @@
+=== REASONING ===
+*   Input: A string `expr` (arithmetic expression).
+    *   Supported operators: `+`, `-`, `*`, `/`.
+    *   Features: Parentheses `()`, decimal numbers, spaces, and unary minus (e.g., `-(2+3)*-4`).
+    *   Rules: Respect precedence (`*`, `/` before `+`, `-`) and left associativity.
+    *   Constraints: Do not use `eval`, `exec`, or `ast`. Raise `ValueError` for invalid expressions.
+    *   Return: Only Python code in a single block.
+
+    *   Standard approach for arithmetic expression evaluation: Shunting-yard algorithm or a Recursive Descent Parser.
+    *   Recursive Descent Parser is often easier to handle unary operators and precedence clearly.
+    *   Grammar:
+        *   Expression -> Term { (+|-) Term }
+        *   Term -> Factor { (*|/) Factor }
+        *   Factor -> - Factor | + Factor | ( Expression ) | Number
+        *   Number -> [0-9]+ . [0-9]+ | [0-9]+
+
+    1.  Tokenize the input string.
+    2.  Implement the grammar using a recursive descent parser.
+    3.  Handle floating-point division.
+
+    *   Tokens: numbers (integers and floats), operators (+, -, *, /), parentheses (, ).
+    *   Need to handle unary minus separately from binary subtraction.
+
+    *   *Step 1: Tokenization*
+        ```python
+        import re
+        tokens = re.findall(r'\d+\.\d+|\d+|[+\-*/() ]', expr)
+        # Need to filter out spaces and handle negative signs
+        ```
+        Wait, regex for numbers is better: `\d*\.\d+|\d+`.
+        Actually, let's just iterate through the string to get tokens to handle signs correctly.
+
+    *   *Step 2: Grammar implementation*
+        `parse_expression`: handles `+` and `-`.
+        `parse_term`: handles `*` and `/`.
+        `parse_factor`: handles unary `-`, unary `+`, parentheses, and numbers.
+
+    *   *Wait, unary minus vs subtraction:*
+        In "10-5", `-` is binary.
+        In "-5", `-` is unary.
+        In "5 * -2", `-` is unary.
+        Rule: A minus sign is unary if it's at the start of the expression or follows an opening parenthesis `(` or another operator.
+
+    *   *Refined Parsing Approach:*
+        Let's use a standard recursive descent parser.
+
+    *   *Token list:* `+`, `-`, `*`, `/`, `(`, `)`, `number`.
+    *   *Handling unary minus:* In the `factor` step, if we see a `-` or `+`, it's unary.
+
+    ```python
+    import re
+
+    def evaluate(expr: str) -> float:
+        # Tokenize
+        tokens = []
+        i = 0
+        while i < len(expr):
+            char = expr[i]
+            if char.isspace():
+                i += 1
+                continue
+            if char.isdigit() or char == '.':
+                num_str = ""
+                while i < len(expr) and (expr[i].isdigit() or expr[i] == '.'):
+                    num_str += expr[i]
+                    i += 1
+                tokens.append(float(num_str))
+                continue
+            if char in '+-*/()':
+                tokens.append(char)
+                i += 1
+                continue
+            raise ValueError(f"Invalid character: {char}")
+
+        pos = 0
+
+        def parse_expression():
+            nonlocal pos
+            left = parse_term()
+            while pos < len(tokens) and tokens[pos] in ('+', '-'):
+                op = tokens[pos]
+                pos += 1
+                right = parse_term()
+                if op == '+':
+                    left += right
+                else:
+                    left -= right
+            return left
+
+        def parse_term():
+            nonlocal pos
+            left = parse_factor()
+            while pos < len(tokens) and tokens[pos] in ('*', '/'):
+                op = tokens[pos]
+                pos += 1
+                right = parse_factor()
+                if op == '*':
+                    left *= right
+                else:
+                    if right == 0:
+                        raise ValueError("Division by zero")
+                    left /= right
+            return left
+
+        def parse_factor():
+            nonlocal pos
+            if pos >= len(tokens):
+                raise ValueError("Unexpected end of expression")
+            
+            token = tokens[pos]
+            
+            if token == '-':
+                pos += 1
+                return -parse_factor()
+            if token == '+':
+                pos += 1
+                return parse_factor()
+            if token == '(':
+                pos += 1
+                result = parse_expression()
+                if pos >= len(tokens) or tokens[pos] != ')':
+                    raise ValueError("Missing closing parenthesis")
+                pos += 1
+                return result
+            if isinstance(token, float):
+                pos += 1
+                return token
+            
+            raise ValueError(f"Unexpected token: {token}")
+
+        result = parse_expression()
+        if pos != len(tokens):
+            raise ValueError("Unexpected extra tokens")
+        return float(result)
+    ```
+
+    *   `-(2+3)*-4`
+        *   `parse_expression` -> `parse_term` -> `parse_factor`
+        *   `parse_factor` sees `-`, calls `parse_factor` again.
+        *   Next `parse_factor` sees `(`, calls `parse_expression`.
+        *   `parse_expression` returns `5`.
+        *   Unary `-` makes it `-5`.
+        *   `parse_term` continues, sees `*`.
+        *   `parse_factor` sees `-`, calls `parse_factor` again.
+        *   Next `parse_factor` sees `4`.
+        *   Unary `-` makes it `-4`.
+        *   `-5 * -4` = `20`. Correct.
+
+    *   `10 / 2 * 3` (Left associativity)
+        *   `parse_term`
+        *   `left = 10`
+        *   `op = /`, `right = 2`, `left = 5`
+        *   `op = *`, `right = 3`, `left = 15`
+        *   Correct.
+
+    *   Invalid expressions:
+        *   `5 + * 3` -> `parse_term` called after `+`, sees `*`. `parse_factor` sees `*` but only handles `-`, `+`, `(`, `number`. Correct, raises ValueError.
+        *   `10 / 0` -> Division by zero. Correct.
+        *   `10 (2)` -> `parse_term` returns 10, `pos` is at `(`, loop ends, `pos != len(tokens)` check catches it. Correct.
+
+    The requirement says "decimal numbers". `10.` or `.5`?
+    `re.findall` or manual parsing?
+    Manual parsing is safer.
+    Current logic:
+    ```python
+    if char.isdigit() or char == '.':
+        num_str = ""
+        while i < len(expr) and (expr[i].isdigit() or expr[i] == '.'):
+            num_str += expr[i]
+            i += 1
+        # Need to handle "." case? or ".." case?
+        if num_str == ".": raise ValueError(...)
+        tokens.append(float(num_str))
+    ```
+    Actually, `float(".")` raises a ValueError, so `float(num_str)` is good.
+    What about `1.2.3`? `float("1.2.3")` raises ValueError. Good.
+
+    One edge case: `+` or `-` as unary at the start.
+    `parse_factor` handles it via recursion.
+
+    One small issue: `10+`
+    `parse_expression` calls `parse_term`, gets 10.
+    `tokens[pos]` is `+`. `pos` becomes 1.
+    `parse_term` is called again.
+    `parse_factor` is called. `pos` is at end of list.
+    `parse_factor` raises `ValueError("Unexpected end of expression")`. Correct.
+
+    What about `(1+2`
+    `parse_expression` -> `parse_term` -> `parse_factor` -> `(` -> `parse_expression` -> `3`.
+    `pos` points at end of string. `tokens[pos] != ')'` check. Correct.
+
+    What about `1+2)`
+    `parse_expression` returns 3.
+    `pos` is at `)`.
+    `pos != len(tokens)` check. Correct.
+
+    Use `try-except` inside `evaluate`? The prompt says "Raise ValueError", so let the errors bubble up.
+
+    Final check on `10 / 2 * 3`.
+    `parse_term`
+      `left = 10`
+      `while` loop starts:
+        `op = /`, `pos` moves.
+        `right = 2`
+        `left = 5.0`
+        `op = *`, `pos` moves.
+        `right = 3`
+        `left = 15.0`
+    Perfect.
+
+    Is `10.5.5` handled?
+    `num_str` would be `10.5.5`. `float("10.5.5")` raises `ValueError`. Perfect.
+
+    Is `- - 5` handled?
+    `parse_factor` sees `-`, calls `parse_factor`.
+    Inner `parse_factor` sees `-`, calls `parse_factor`.
+    Inner-inner `parse_factor` sees `5`.
+    Returns `5`.
+    Inner returns `-5`.
+    Outer returns `5`.
+    Correct.
+
+    Wait, I should ensure `float(num_str)` doesn't fail silently or catch-all. If `float()` fails, it raises `ValueError`. This matches requirements.
+
+    ```python
+    import re
+
+    def evaluate(expr: str) -> float:
+        tokens = []
+        i = 0
+        while i < len(expr):
+            char = expr[i]
+            if char.isspace():
+                i += 1
+                continue
+            if char.isdigit() or char == '.':
+                num_str = ""
+                while i < len(expr) and (expr[i].isdigit() or expr[i] == '.'):
+                    num_str += expr[i]
+                    i += 1
+                try:
+                    tokens.append(float(num_str))
+                except ValueError:
+                    raise ValueError(f"Invalid number: {num_str}")
+                continue
+            if char in '+-*/()':
+                tokens.append(char)
+                i += 1
+                continue
+            raise ValueError(f"Invalid character: {char}")
+
+        pos = 0
+
+        def parse_expression():
+            nonlocal pos
+            left = parse_term()
+            while pos < len(tokens) and tokens[pos] in ('+', '-'):
+                op = tokens[pos]
+                pos += 1
+                right = parse_term()
+                if op == '+':
+                    left += right
+                else:
+                    left -= right
+            return left
+
+        def parse_term():
+            nonlocal pos
+            left = parse_factor()
+            while pos < len(tokens) and tokens[pos] in ('*', '/'):
+                op = tokens[pos]
+                pos += 1
+                right = parse_factor()
+                if op == '*':
+                    left *= right
+                else:
+                    if right == 0:
+                        raise ValueError("Division by zero")
+                    left /= right
+            return left
+
+        def parse_factor():
+            nonlocal pos
+            if pos >= len(tokens):
+                raise ValueError("Unexpected end of expression")
+            
+            token = tokens[pos]
+            
+            if token == '-':
+                pos += 1
+                return -parse_factor()
+            if token == '+':
+                pos += 1
+                return parse_factor()
+            if token == '(':
+                pos += 1
+                result = parse_expression()
+                if pos >= len(tokens) or tokens[pos] != ')':
+                    raise ValueError("Missing closing parenthesis")
+                pos += 1
+                return result
+            if isinstance(token, float):
+                pos += 1
+                return token
+            
+            raise ValueError(f"Unexpected token: {token}")
+
+        result = parse_expression()
+        if pos != len(tokens):
+            raise ValueError("Unexpected extra tokens")
+        return float(result)
+    ```
+
+    Wait, I should make sure the `float` type check is robust. `tokens.append(float(num_str))` makes them floats.
+
+    One edge case: `5 + ( )`
+    `parse_expression` calls `parse_term` -> `parse_factor`.
+    `parse_factor` sees `(`, calls `parse_expression`.
+    `parse_expression` calls `parse_term` -> `parse_factor`.
+    `parse_factor` sees `)`, which is not `-`, `+`, `(`, or `float`.
+    Raises `ValueError("Unexpected token: )")`. Correct.
+
+    Final check on unary minus for `-(2+3)*-4`.
+    `parse_expression`
+      `parse_term`
+        `parse_factor`
+          sees `-`
+          calls `parse_factor`
+            sees `(`
+            calls `parse_expression`
+              `parse_term` -> `parse_factor` -> `2`
+              `+`
+              `parse_term` -> `parse_factor` -> `3`
+              returns `5`
+            returns `5`
+          returns `-5`
+        `parse_term` sees `*`
+          `parse_factor`
+            sees `-`
+            calls `parse_factor`
+              sees `4`
+              returns `4`
+            returns `-4`
+          `left = -5 * -4` = `20`
+    Correct.
+
+    Wait, I noticed `pos` is accessed inside nested functions. To make it a proper closure where `pos` is mutable, it needs to be declared `nonlocal`. In Python 3, `nonlocal pos` is correct.
+
+    Wait, `if isinstance(token, float):` - a number like `10` becomes `10.0` via `float(num_str)`. This is correct.
+
+    One last thing: The prompt says "Return only the Python code in a single block."
+
+    Double check `parse_term` for `10 / 2 * 3`.
+    `left` is 10.
+    `pos` is 1 (`/`).
+    `op` is `/`. `pos` is 2.
+    `right` is 2. `left` is 5.0.
+    Loop continues.
+    `pos` is 3 (`*`).
+    `op` is `*`. `pos` is 4.
+    `right` is 3. `left` is 15.0.
+    Perfect.
+
+    One edge case: `5 + -3`.
+    `parse_expression` -> `parse_term` -> `parse_factor` -> `5`.
+    `+`
+    `parse_term` -> `parse_factor` -> `-` -> `parse_factor` -> `3` -> `-3`.
+    `5 + -3` = `2`. Correct.
+=== ANSWER ===
+```python
+def evaluate(expr: str) -> float:
+    """
+    Evaluates an arithmetic expression with +, -, *, /, parentheses, 
+    decimal numbers, and unary minus.
+    """
+    tokens = []
+    i = 0
+    # Tokenize the input string
+    while i < len(expr):
+        char = expr[i]
+        if char.isspace():
+            i += 1
+            continue
+        if char.isdigit() or char == '.':
+            num_str = ""
+            while i < len(expr) and (expr[i].isdigit() or expr[i] == '.'):
+                num_str += expr[i]
+                i += 1
+            try:
+                tokens.append(float(num_str))
+            except ValueError:
+                raise ValueError(f"Invalid number: {num_str}")
+            continue
+        if char in '+-*/()':
+            tokens.append(char)
+            i += 1
+            continue
+        raise ValueError(f"Invalid character: {char}")
+
+    pos = 0
+
+    def parse_expression():
+        nonlocal pos
+        left = parse_term()
+        while pos < len(tokens) and tokens[pos] in ('+', '-'):
+            op = tokens[pos]
+            pos += 1
+            right = parse_term()
+            if op == '+':
+                left += right
+            else:
+                left -= right
+        return left
+
+    def parse_term():
+        nonlocal pos
+        left = parse_factor()
+        while pos < len(tokens) and tokens[pos] in ('*', '/'):
+            op = tokens[pos]
+            pos += 1
+            right = parse_factor()
+            if op == '*':
+                left *= right
+            else:
+                if right == 0:
+                    raise ValueError("Division by zero")
+                left /= right
+        return left
+
+    def parse_factor():
+        nonlocal pos
+        if pos >= len(tokens):
+            raise ValueError("Unexpected end of expression")
+        
+        token = tokens[pos]
+        
+        if token == '-':
+            pos += 1
+            return -parse_factor()
+        if token == '+':
+            pos += 1
+            return parse_factor()
+        if token == '(':
+            pos += 1
+            result = parse_expression()
+            if pos >= len(tokens) or tokens[pos] != ')':
+                raise ValueError("Missing closing parenthesis")
+            pos += 1
+            return result
+        if isinstance(token, float):
+            pos += 1
+            return token
+        
+        raise ValueError(f"Unexpected token: {token}")
+
+    result = parse_expression()
+    
+    if pos != len(tokens):
+        raise ValueError("Unexpected extra tokens at end of expression")
+    
+    return float(result)
+```

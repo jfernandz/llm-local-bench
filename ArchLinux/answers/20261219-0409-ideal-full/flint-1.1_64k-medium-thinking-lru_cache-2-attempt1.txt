@@ -1,0 +1,334 @@
+=== REASONING ===
+We need answer only code in single block. Need implement LRU cache without functools or OrderedDict. Need O(1). Need likely use dict + doubly linked list manually. Python code only. Need ensure class LRUCache(capacity) methods get, put. Need handle capacity maybe 0? Let's design.
+
+We need not use functools or OrderedDict. Use custom doubly linked list with nodes. Simpler: use dict mapping key -> node. Node with prev, next, key, value. Maintain head/tail dummy. LRU order: most recent at head (after head) or tail? Let's implement standard: head and tail sentinels. On access, remove node from current position and insert after head (most recent). On put existing, update value and mark recent. On new, create node, insert after head. If over capacity, remove node before tail (tail.prev). get missing -1.
+
+Need write code only in block. Need careful.
+
+Implementation details:
+
+class Node:
+    __slots__ = ('key','value','prev','next')
+    def __init__(self, key=None, value=None):
+        self.key=key; self.value=value; self.prev=None; self.next=None
+
+class LRUCache:
+    def __init__(self, capacity):
+        self.capacity = capacity
+        self.cache = {}
+        self.head = Node()
+        self.tail = Node()
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    def _remove(self, node):
+        prev = node.prev
+        nxt = node.next
+        prev.next = nxt
+        nxt.prev = prev
+
+    def _add_to_head(self, node):
+        # insert after head
+        node.next = self.head.next
+        node.prev = self.head
+        self.head.next.prev = node
+        self.head.next = node
+
+    def _move_to_head(self, node):
+        self._remove(node)
+        self._add_to_head(node)
+
+    def _pop_tail(self):
+        # remove node before tail
+        node = self.tail.prev
+        self._remove(node)
+        return node
+
+    def get(self, key):
+        if key in self.cache:
+            node = self.cache[key]
+            self._move_to_head(node)
+            return node.value
+        return -1
+
+    def put(self, key, value):
+        if key in self.cache:
+            node = self.cache[key]
+            node.value = value
+            self._move_to_head(node)
+        else:
+            if len(self.cache) >= self.capacity:
+                # evict tail
+                if self.capacity > 0? If capacity 0, then no node? Need handle. If capacity=0, should not store. But if capacity 0 and put new, len>=0 true, pop tail? tail.prev is head? Need avoid. Could check if self.capacity <=0: return? Usually capacity positive. Let's handle capacity 0 gracefully: if self.capacity <= 0: return (ignore put). For get always -1.
+                node = self._pop_tail()
+                del self.cache[node.key]
+            node = Node(key, value)
+            self.cache[key] = node
+            self._add_to_head(node)
+
+Need be careful: if capacity >0. If capacity=0, len(self.cache)>=0 true, _pop_tail would remove head? tail.prev = head? Actually with no nodes, tail.prev = head. _pop_tail returns head? Wait tail.prev points head if no node. _remove(head) would corrupt. So handle capacity<=0.
+
+Also when capacity exceeded, len(cache) >= capacity. If capacity=0, we shouldn't create. So in put, if self.capacity <= 0: return. For new node, before insert if len >= capacity evict. Good.
+
+Need ensure _pop_tail when there is at least one node. With capacity >0 and len>=capacity, there are nodes because we only insert if capacity>0. Fine.
+
+But also if capacity >0 and len(cache) < capacity, no evict. If capacity=0 handle.
+
+Alternative simpler: use list of keys? But O(1) required. Dict + DLL.
+
+Need ensure no import. Code only.
+
+Potential issue: In __init__, capacity maybe None? Not needed.
+
+Let's test mentally.
+
+capacity=2. put(1,1): not in, len0<2, node1, add after head. list: head - 1 - tail.
+put(2,2): node2 after head: head -2 -1 -tail.
+get(1): node1 move to head: remove 1 (head-2-tail? wait list: head-2-1-tail. remove 1 => head-2-tail. add after head => head-1-2-tail. get returns 1.
+put(3,3): new, len=2 >=2, pop tail => node2 removed, del cache2. node3 add after head. list head-3-1-tail. Good.
+
+Need consider get on missing: if key not in cache return -1. It doesn't touch.
+
+Need maybe define Node as inner class? Could define outside. Code block only. The instruction: "Return only the Python code in a single block." So final must be just ```python ... ```? They said "Return only the Python code in a single block." Usually means output code block. We'll provide code block with python. No extra text.
+
+Need ensure no comments? Comments okay but code only. Could omit comments.
+
+Need check if using __slots__ maybe fine.
+
+Potential bug: _remove uses node.prev and node.next. When removing tail node, node.next = tail. prev = tail.prev. tail.prev = prev. Good.
+
+Potential bug: _add_to_head: 
+node.next = self.head.next
+node.prev = self.head
+self.head.next.prev = node
+self.head.next = node
+Works.
+
+Potential bug: _pop_tail: 
+node = self.tail.prev
+self._remove(node)
+return node
+If there is node. Good.
+
+Need maybe handle capacity=0: in put:
+if key in self.cache: ... (won't)
+else:
+    if self.capacity <= 0: return
+    if len(self.cache) >= self.capacity: ...
+But if capacity=0 and key in cache? never. Fine.
+
+Let's write clean code.
+
+Potential alternative: Use dict with node and custom doubly linked list implemented via arrays? But DLL is fine.
+
+Need ensure no use of OrderedDict or functools. Good.
+
+Let's produce final code block.
+
+But let's double-check all edge cases.
+
+Case capacity=1:
+put(1,1): node1.
+get(1): move to head (already after head? Actually after put, list head-1-tail. get moves: remove 1, add after head -> same. returns 1.
+put(1,2): key exists, node.value=2, move to head. returns none.
+put(2,2): new, len=1>=1, pop tail -> node1 removed. node2 add. list head-2-tail.
+get(1): -1. Good.
+
+Case get missing: returns -1.
+
+Case put existing when capacity exceeded? If key exists, update no evict. Good.
+
+Need maybe implement __repr__? Not required.
+
+Need maybe if capacity negative? Treat as 0.
+
+Potential issue: In put, if key in cache, we update and move to head. But if capacity=0 and key in cache impossible. Fine.
+
+Need maybe if capacity >0 and key not in cache, and len(self.cache) >= self.capacity: evict. But if capacity=0 handled earlier. Good.
+
+Let's write code:
+
+class Node:
+    __slots__ = ('key', 'value', 'prev', 'next')
+    def __init__(self, key=None, value=None):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+class LRUCache:
+    def __init__(self, capacity):
+        self.capacity = capacity
+        self.cache = {}
+        self.head = Node()
+        self.tail = Node()
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    def _remove(self, node):
+        node.prev.next = node.next
+        node.next.prev = node.prev
+
+    def _add_to_head(self, node):
+        node.next = self.head.next
+        node.prev = self.head
+        self.head.next.prev = node
+        self.head.next = node
+
+    def _move_to_head(self, node):
+        self._remove(node)
+        self._add_to_head(node)
+
+    def _pop_tail(self):
+        node = self.tail.prev
+        self._remove(node)
+        return node
+
+    def get(self, key):
+        if key in self.cache:
+            node = self.cache[key]
+            self._move_to_head(node)
+            return node.value
+        return -1
+
+    def put(self, key, value):
+        if key in self.cache:
+            node = self.cache[key]
+            node.value = value
+            self._move_to_head(node)
+        else:
+            if self.capacity <= 0:
+                return
+            if len(self.cache) >= self.capacity:
+                node = self._pop_tail()
+                del self.cache[node.key]
+            node = Node(key, value)
+            self.cache[key] = node
+            self._add_to_head(node)
+
+Need check _remove: node.prev.next = node.next; node.next.prev = node.prev. Works.
+
+Potential issue: In _pop_tail, if there is only one node, node.prev = head, node.next = tail. _remove sets head.next = tail, tail.prev = head. Good.
+
+Potential issue: If capacity=0 and put called with key not in cache: we check if key in cache false, else if self.capacity <=0: return. Good. But if capacity=0 and key in cache? impossible. Good.
+
+Potential issue: If capacity negative and key in cache? impossible.
+
+Need maybe if capacity is not integer? Not needed.
+
+Need maybe if put with key existing and capacity=0? no.
+
+Need maybe if get on key that is in cache but capacity=0? no.
+
+Could there be an issue with _remove called on node not in list? In _move_to_head, node is in list. In _pop_tail, node is tail.prev, in list. Good.
+
+Need maybe if put new and len(cache) >= capacity, but capacity >0. We evict one. Then create node. So size stays capacity. Good.
+
+Need maybe if capacity is 1 and put new: len=1 >=1, pop tail, create. size=1. Good.
+
+Need maybe if capacity is large.
+
+Need maybe use list? No.
+
+Now, final answer: code block with python. Ensure only code. The user says "Return only the Python code in a single block." So final should be:
+
+```python
+class Node:
+...
+```
+
+No explanation. Good.
+
+But let's consider if they might want no code block? "in a single block" could mean code block. We'll use triple backticks. They said "Return only the Python code in a single block." Usually they want code only, not prose. I'll provide code block.
+
+Need ensure no extra whitespace? Fine.
+
+Let's also think about alternative: Some might use dict and linked list with tail pointer. Our code is correct.
+
+Potential hidden test: They might instantiate LRUCache(0) and call put. Our put returns None without storing. get returns -1. Good.
+
+Potential hidden test: They might call put with same key after eviction? If evicted, key not in cache, so new node. Good.
+
+Potential hidden test: They might call get on key after put. Works.
+
+Potential hidden test: They might check order by accessing keys and evicting least recently used. For capacity=2, put 1,2, get 1, put 3 -> evict 2. Our code: after put1,2: list head-1-2-tail? Wait after put1: head-1-tail. after put2: head-2-1-tail. get1: move 1 to head: remove 1 -> head-2-tail; add after head -> head-1-2-tail. put3: evict tail node2. list head-1-3-tail. So 2 evicted. Correct because least recently used is 2? Actually after get1, order from most recent: 1,2. So evict 2. Good.
+
+Need maybe if get missing doesn't affect order. Good.
+
+Need maybe if put existing key updates value and moves to head. Correct.
+
+Potential issue: In put, if key in cache, we update value and move to head. But if capacity=0? Not possible. Good.
+
+Need maybe if key in cache and we update value, we don't check capacity. That's correct; no eviction.
+
+Could there be a problem with using node.key after del? We delete after pop. Good.
+
+Need maybe if capacity is exceeded and key not in cache, we evict the least recently used. If capacity=0, handled. If capacity=1, evict the only node. Good.
+
+Potential improvement: Use sentinel nodes. Fine.
+
+Need maybe if capacity is None? Not needed.
+
+Now, final.
+=== ANSWER ===
+```python
+class Node:
+    __slots__ = ('key', 'value', 'prev', 'next')
+
+    def __init__(self, key=None, value=None):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+
+class LRUCache:
+    def __init__(self, capacity):
+        self.capacity = capacity
+        self.cache = {}
+        self.head = Node()
+        self.tail = Node()
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    def _remove(self, node):
+        node.prev.next = node.next
+        node.next.prev = node.prev
+
+    def _add_to_head(self, node):
+        node.next = self.head.next
+        node.prev = self.head
+        self.head.next.prev = node
+        self.head.next = node
+
+    def _move_to_head(self, node):
+        self._remove(node)
+        self._add_to_head(node)
+
+    def _pop_tail(self):
+        node = self.tail.prev
+        self._remove(node)
+        return node
+
+    def get(self, key):
+        if key in self.cache:
+            node = self.cache[key]
+            self._move_to_head(node)
+            return node.value
+        return -1
+
+    def put(self, key, value):
+        if key in self.cache:
+            node = self.cache[key]
+            node.value = value
+            self._move_to_head(node)
+        else:
+            if self.capacity <= 0:
+                return
+            if len(self.cache) >= self.capacity:
+                node = self._pop_tail()
+                del self.cache[node.key]
+            node = Node(key, value)
+            self.cache[key] = node
+            self._add_to_head(node)
+```

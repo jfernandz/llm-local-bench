@@ -1,0 +1,739 @@
+=== REASONING ===
+We need answer code only. Need implement function. Need think carefully.
+
+Problem: topo_sort(deps: dict[str, list[str]]) -> list[str]. deps maps each task to list of tasks it depends on (which may not appear as keys). Return all tasks in valid order (each task after its dependencies); among tasks available at same time always pick alphabetically smallest. Raise ValueError if cycle.
+
+We need interpret. deps: each task key maps to list of dependencies for that task. Dependencies may not appear as keys? Actually "which may not appear as keys" means dependency nodes may not have own key in deps? Need include all tasks? Need identify all tasks: keys plus all items in dependency lists? Usually graph nodes are all keys and all referenced dependencies. Since dependency may not appear as keys, but still task must appear in output and must have no dependencies? Need include them.
+
+Need topo sort with min-heap selecting alphabetically smallest among currently available tasks. Dependencies direction: task depends on prerequisites; edge prerequisite -> task? For order, task after dependencies. Need compute indegree? Let's model prerequisites. deps[t] = list of tasks that t depends on. For each t, for each dep in deps[t], edge dep -> t? Then t must come after dep. Kahn algorithm: compute indegree for each node: indegree[t] = number of dependencies? Actually if edge dep -> t, indegree[t] counts incoming edges from deps. A node is available when indegree 0, i.e., no unresolved dependencies. Initially tasks with zero deps (or no deps). When dep processed, decrement indegree of tasks that depend on it.
+
+Need include all nodes: keys plus dependency names. For any node that appears only as dependency, its deps? none, unless it also key. If dep appears in deps[k] but not key, then no dependencies, indegree 0, can be scheduled early. But if it is a dependency of some task, it must appear before that task.
+
+Need deterministic tie: "among the tasks available at the same time always pick alphabetically smallest." Use heap of available nodes. Initially all nodes with indegree 0, push. Pop smallest, append, then for each dependent? Need build reverse adjacency: for each task t, for each dep in deps[t], edge dep -> t. So dependents[dep].append(t). When dep processed, for each t in dependents[dep], decrement indegree[t], if zero push t. Need be careful if duplicate deps? The input list may contain duplicates? Could cause indegree count twice? Need handle maybe set? Not specified. We can use set to avoid duplicates? If duplicate dependency, topological order unaffected? Duplicate edge could break indegree if not dedup. Better dedupe dependencies per task for graph. But output? We can use set or list preserving? Since only order, duplicates don't matter. Use sets to avoid duplicate edges. But if duplicate list, maybe count once. We'll dedupe.
+
+Cycle detection: after processing, if len(order) < number of nodes -> ValueError. Also need detect cycles maybe self dependency? If task depends on itself, cycle.
+
+Need possible missing keys: We collect nodes set(keys) union all dep items. For node with no key, indegree 0. But if node appears as dep and also key, okay. If node appears as dep only, it might have no key and no deps. Its dependents list from edges.
+
+Need implement function signature. Return list[str]. Only code block. Need no explanation. But let's thoroughly reason edge cases.
+
+Let's parse "deps maps each task to the list of tasks it depends on (which may not appear as keys)." So for each task key, deps[t] is list. If a task t has dependency x. x may not appear as key in dict, but x is still a task? It says may not appear as keys, likely yes. Need include x. Example deps = {"a": ["b"]}. Keys: a; dependency b not key. Nodes {a,b}. Edges b->a. Available initially b (indegree 0), then a. Order ["b","a"]. Is b a task? yes dependency. But if we don't include b, order would only ["a"]? But "all tasks" implies include b. So yes.
+
+Potential issue: If dependency appears as key but has deps, indegree includes those. Example deps={"a":["b"],"b":["c"]}. Nodes {a,b,c}. Edges c->b->a? Actually a depends on b; b depends on c. Available c. order c,b,a. Good.
+
+Tie-breaking "among tasks available at same time always pick alphabetically smallest." Need use min heap.
+
+Implementation details:
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    import heapq? Could import inside. Use heapq.
+
+    nodes = set(deps.keys())
+    # maybe we need all tasks: for task, dep_list in deps.items(): nodes.add(task); for dep in dep_list: nodes.add(dep)
+    # But keys already. Let's:
+    nodes = set(deps)
+    for task, dep_list in deps.items():
+        for dep in dep_list:
+            nodes.add(dep)
+    indegree = {node: 0 for node in nodes}
+    dependents = {node: [] for node in nodes}
+    # We need for each task t, for each dep d in deps[t] (dedup), indegree[t] += 1? Wait indegree[t] counts dependencies. Let's define indegree[t] = number of dependencies of t that are not yet processed. Initially indegree[t] = number of unique deps. Then when a dependency d is processed, we decrement indegree of all tasks that depend on d. For each task t, for each dep d in deps[t], edge d -> t. indegree[t] = count of incoming edges? Yes indegree[t] increments for each dependency? Let's compute: indegree[t] should be count of unprocessed prerequisites. For edge dep -> t, indegree[t] increments. Initially indegree[t] = number of unique dependencies. Then when dep processed, decrement indegree[t]. For nodes with no deps, indegree=0. So code: for task, dep_list in deps.items(): unique_deps = set(dep_list); indegree[task] = len(unique_deps)? But if task not in nodes? task is key, in nodes. Then for dep in unique_deps: dependents[dep].append(task). Wait edge dep -> task, so dependent of dep is task. indegree[task] should count deps. So yes indegree[task] += len(unique_deps). But if task appears also as dep, its indegree may be count of its own deps. For node not key, indegree=0. Need for each task key, set indegree[task] = number of unique deps? But what if task has no deps? indegree remains 0. However if task has duplicates, use set. We need not set indegree[task] before; can do indegree[task] = len(unique_deps). But for nodes not keys, indegree=0.
+
+Let's write clean:
+
+nodes = set(deps)
+indegree = {node: 0 for node in nodes}
+dependents = {node: [] for node in nodes}
+
+for task, dep_list in deps.items():
+    # task should be in nodes already
+    unique_deps = set(dep_list)
+    indegree[task] = len(unique_deps)
+    for dep in unique_deps:
+        if dep not in nodes? We already added? Need nodes include dep. But dependents[dep] exists. So add dep to nodes before loop. Let's first collect nodes.
+
+nodes = set(deps)
+for task, dep_list in deps.items():
+    for dep in dep_list:
+        nodes.add(dep)
+# Then indegree dict with nodes.
+indegree = {node: 0 for node in nodes}
+dependents = {node: [] for node in nodes}
+for task, dep_list in deps.items():
+    unique_deps = set(dep_list)
+    indegree[task] = len(unique_deps)
+    for dep in unique_deps:
+        dependents[dep].append(task)
+
+Then heap = [node for node in nodes if indegree[node] == 0]. heapify. order = [].
+While heap:
+    node = heappop
+    order.append(node)
+    for nxt in dependents[node]:
+        indegree[nxt] -= 1
+        if indegree[nxt] == 0:
+            heappush(heap, nxt)
+After loop if len(order) != len(nodes): raise ValueError("cycle") maybe any message. Return order.
+
+Need check with duplicate deps: unique_deps ensures indegree count unique. If dep_list has duplicates, indegree count unique. dependents edge once. Good.
+
+Potential issue: If task has dependency dep that is also task? Self dependency: unique_deps includes task, indegree[task] = len(unique_deps) includes itself? Let's simulate deps={"a":["a"]}. nodes {"a"}. indegree["a"]=1. dependents["a"].append("a"). heap empty -> order len 0 !=1 raise. Good.
+
+Potential issue: A node not key but appears as dep, indegree 0. It can be output early. Is that correct? Example deps={"a":["b"]}. nodes {a,b}; indegree[a]=1 (depends on b), indegree[b]=0. heap [b]. Pop b, dependents[b]=[a], indegree[a]-- to 0 push a. Order b,a. b before a. Good.
+
+Potential issue: If dep not key but also appears as key? okay.
+
+Potential issue: "among the tasks available at the same time always pick the alphabetically smallest." If we initialize heap with all indegree 0, pop min. Then after processing a node, new nodes become available and are pushed; heap contains all available including previous. Since heap min picks smallest among all. This is standard. Good.
+
+Need maybe not import heapq? We can import inside function to keep code block. The prompt says Write in Python the function. Return only Python code in single block. So final should be a code block with code. Need no extra text. Could include import heapq at top inside block.
+
+Need consider type hints? The signature uses dict[str, list[str]] and -> list[str]. We can include from typing? In Python 3.9+ built-in generics okay. But to be safe? The prompt uses signature. We'll write:
+
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    ...
+
+Need ensure no syntax errors. Let's craft carefully.
+
+Potential nuance: "deps maps each task to the list of tasks it depends on (which may not appear as keys)." Could mean for each task key, deps[task] is list of dependencies, but tasks that do not appear as keys might not need to be returned? Hmm "Return all tasks" likely all tasks. Let's examine typical topological sort problem: Given a directed graph with edges? Usually input mapping task -> list of tasks that depend on it? But here explicitly "deps maps each task to the list of tasks it depends on". So yes dependencies are prerequisites. Need include all tasks in keys and values. Example maybe from coding challenge: "topo_sort(deps: dict[str, list[str]])" where deps maps each task to list of tasks it depends on. "which may not appear as keys" means dependencies may not have their own entry. So include them.
+
+Let's test more.
+
+Example: deps = {"a": ["b"], "b": ["c"], "c": []}
+Nodes {a,b,c}. indegree: a=1,b=1,c=0. dependents: b->[a], c->[b]. heap [c]. pop c, dec b ->0 push b. pop b, dec a ->0 push a. order c,b,a. Valid: a depends on b, b depends on c.
+
+Example with independent tasks: deps = {"b": [], "a": [], "c": []}. indegree all 0. heap [a,b,c]? nodes set maybe order arbitrary. heap pop a,b,c. Alphabetical. Good.
+
+Example with task has multiple deps: deps={"a":["b","c"]}, nodes {a,b,c}; indegree a=2, b=0,c=0. heap [b,c]. pop b, dependents[b]=[a] dec a to1 not push. pop c, dec a to0 push a. order b,c,a. Is that correct "among tasks available at same time always pick alphabetically smallest": b and c available, pick b then c then a. a not available until both b,c done. Good.
+
+Potential issue: If after popping b, c remains in heap; a not yet because c not processed. So yes.
+
+Need maybe use list as queue? No, heap.
+
+Cycle detection: If cycle, some nodes indegree >0 after loop. len order < len nodes. Raise ValueError. Need maybe if there is cycle but also other nodes, order may include some, then raise. Good.
+
+Need perhaps check if all nodes are reachable? Not needed.
+
+Need maybe handle empty dict: nodes empty, heap empty, order empty, return []. Good.
+
+Potential issue: If deps has key with dep_list containing a node that is also a key but that key's deps not processed. We include.
+
+Potential issue: Duplicate nodes in dep_list: we use set. But indegree[task] = len(unique_deps). If task appears as dependency of itself? unique_deps includes task, indegree[task] = len(unique_deps). Then dependents[task].append(task). This creates self-loop. When task popped? It won't because indegree >0. Cycle. Good.
+
+Potential issue: If dep_list has duplicate and we use set, but we still need dependents[dep] maybe duplicates? Set prevents.
+
+Potential issue: Type of deps values maybe tuple? Signature says list. But could be any iterable. We can iterate.
+
+Let's think if "among the tasks available at the same time always pick the alphabetically smallest" could require lexicographic topological sort with a priority queue of available nodes. Yes.
+
+Need maybe produce code with comments? Not necessary but okay. "Return only Python code in a single block." So final code block only. We can include import. Need no markdown outside? The prompt says "Return only the Python code in a single block." So final should be a block. I'll output:
+
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    nodes = set(deps)
+    for task, dep_list in deps.items():
+        for dep in dep_list:
+            nodes.add(dep)
+
+    indegree = {node: 0 for node in nodes}
+    dependents = {node: [] for node in nodes}
+
+    for task, dep_list in deps.items():
+        unique_deps = set(dep_list)
+        indegree[task] = len(unique_deps)
+        for dep in unique_deps:
+            dependents[dep].append(task)
+
+    heap = [node for node in nodes if indegree[node] == 0]
+    heapq.heapify(heap)
+    order = []
+
+    while heap:
+        node = heapq.heappop(heap)
+        order.append(node)
+        for nxt in dependents[node]:
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                heapq.heappush(heap, nxt)
+
+    if len(order) != len(nodes):
+        raise ValueError("cycle detected in dependency graph")
+
+    return order
+```
+
+Need check if nodes includes dep that is not key. dependents has key for all nodes because initialized. Good.
+
+But wait: In loop for task, dep_list, we set indegree[task] = len(unique_deps). But what if task not in nodes? task is key, nodes has it. Good. But if task appears as dep only not key, indegree remains 0. Good.
+
+Potential subtle bug: Suppose deps = {"a": ["b"], "b": []}. nodes {a,b}. indegree: a=1,b=0. dependents: b->[a]. heap [b]. pop b, nxt a, indegree a=0 push a. order b,a. Good.
+
+Suppose deps = {"a": ["b"], "b": ["c"], "c": []}. nodes {a,b,c}. indegree: a=1,b=1,c=0. dependents: b->[a], c->[b]. heap [c]. pop c, b indegree 0 push b. heap [b]. pop b, a indegree 0 push a. order c,b,a. Good.
+
+Potential issue: If there are multiple tasks with same name? impossible.
+
+Need maybe consider if deps has key with dep_list containing None? Type says str.
+
+Need maybe consider if there are tasks that are not keys but have dependencies? impossible because only keys have dep lists. So nodes that are not keys have no dependencies. Fine.
+
+Need maybe consider if a task appears only as dependency and also has no key, but there is another task that depends on it. It will be in nodes, indegree 0, can be output. Good.
+
+Potential alternative interpretation: "deps maps each task to the list of tasks it depends on" Could mean deps[t] is list of tasks that depend on t? But the phrase "it depends on" is clear: task depends on those. So our direction is correct.
+
+Let's think about cycle detection with nodes not in any deps? Example deps={"a":["b"],"b":["a"]}. nodes {a,b}. indegree: a=1 (depends on b), b=1 (depends on a). heap empty. order len 0 !=2 raise. Good.
+
+Example deps={"a":["b"],"b":["c"],"c":["b"]}. nodes {a,b,c}. indegree: a=1,b=1,c=1? Wait c depends on b so indegree c=1. b depends on c so indegree b=1. a depends on b so indegree a=1. Cycle b-c. heap empty? Actually b? indegree b=1, c=1, a=1, no zero. raise. Good.
+
+Need maybe include `from heapq import heappush, heappop, heapify`? Could use import heapq and functions. The code uses heapq.heappop etc. That's fine.
+
+Need maybe not include type hints? It's okay.
+
+Potential issue: The function signature in prompt: `def topo_sort(deps: dict[str, list[str]]) -> list[str]:` We'll match.
+
+Need maybe final only code block. I'll output code block. But before final, consider if there is any hidden requirement: "Return only the Python code in a single block." So final should be just a block. I'll do that.
+
+Double-check code with example where dep not key and also independent: deps={"a":["b"],"c":[]}. nodes {a,b,c}. indegree: a=1,b=0,c=0. heap [b,c]? Actually nodes set maybe {a,b,c}; indegree b=0,c=0. heap [b,c]. pop b, a indegree 0 push a. heap now [a,c]? Wait after pop b, we append b, process dependents[b]=[a], indegree[a]=0 push a. heap contains c and a? Let's trace: initial heap [b,c] (min b). pop b -> order [b]; push a. heap [a,c] (since a,c). Next pop a because a < c? Alphabetically a < c. Is that valid? Available tasks after b: c (indegree 0) and a (indegree 0 after b processed). So among available, a and c; pick a. Then c. Order b,a,c. Is that correct? Let's see dependencies: a depends on b, c independent. Initially available b,c. Pick b (smallest among b,c? b<c yes). After b, a becomes available. Now available a,c; pick a. Then c. This satisfies "among tasks available at same time always pick alphabetically smallest" at each step: at step after b, available {a,c}, pick a. Yes. Some might think c should be before a because c was available earlier? But "among tasks available at the same time" means current available set. So our heap does that. Good.
+
+Need maybe consider if "available" means tasks whose dependencies are satisfied and not yet output. Yes.
+
+Potential issue: We initialize heap with all indegree 0. If multiple, min. Then when process a node, we add newly available to heap. The heap contains all currently available. So correct.
+
+Need maybe maybe there is an edge case where a task has no dependencies but is not a key? It will be in nodes if appears as dep? Actually if it doesn't appear anywhere, not in nodes. Should it be returned? "all tasks" maybe only tasks mentioned. If a task not mentioned at all, not a task. So okay.
+
+Need maybe maybe deps keys can be empty? no.
+
+Need maybe maybe dependency list contains a task that is also a key but has dependencies. We handle.
+
+Need maybe maybe duplicate dependencies in dep_list and also task is dep of itself? We dedupe.
+
+Let's consider if indegree[task] should be number of dependencies or number of incoming edges? We set to len(unique_deps). That is count of prerequisites. When a prerequisite is processed, we decrement indegree of task. But we only decrement when the prerequisite is popped. For each task, indegree starts at number of prerequisites. When each prerequisite popped, we decrement. So task becomes available when all prerequisites processed. This works because dependents[dep] contains task for each prerequisite dep. If a task has multiple prerequisites, each time one popped, decrement. If duplicate dedup, one decrement. Good.
+
+Potential bug: If a task has no prerequisites, indegree 0, it is initially available. If it also is a dependency of another task, when it is popped, it decrements the dependent. Good.
+
+Need maybe maybe we need to include tasks that are dependencies but not keys in nodes, but we also need to process their dependents? dependents dict has key for them, so okay. Example deps={"a":["b"]}. nodes {a,b}. indegree a=1,b=0. dependents: b->[a]. When b popped, a dec. b has no key, no deps. Good.
+
+Potential issue: If a node not key but appears as dep, and also appears as dep in multiple tasks, dependents list multiple. indegree for those tasks includes it. When node popped, decrements all. Good.
+
+Need maybe maybe we should use `set(dep_list)` but if dep_list contains unhashable? It's strings. Fine.
+
+Need maybe maybe use `nodes = set(deps) | {dep for lst in deps.values() for dep in lst}`? We already.
+
+Could simplify code. But final okay.
+
+Need maybe consider if there is a cycle but some nodes have indegree >0 and some zero; after loop, len(order) < len(nodes) -> raise. But what if there is a cycle and also a node not reachable? Still len mismatch. Good.
+
+Need maybe maybe there is a cycle but all nodes processed? impossible. If self-loop, indegree>0, not processed. Good.
+
+Need maybe maybe there is a cycle but because of dedup, indegree count correct.
+
+Potential issue: If deps has a task with dependency list containing same dep twice, we dedupe. But if we didn't, indegree count 2, dependents[dep] has task twice? Actually if we didn't dedupe, indegree[task] = len(dep_list)=2; dependents[dep].append(task) twice; when dep popped, first decrement to 1, second to 0 and push task. That would still work? Let's test: deps={"a":["b","b"]}. indegree a=2, dependents b->[a,a]. heap b. pop b, process a twice: dec to1 then to0 push a. So order b,a. Works. But if dep_list has duplicate and task also has other dep? Example a depends on b,b,c. indegree a=3; dependents b->[a,a], c->[a]. pop b: dec twice -> from3 to1? Actually after first dec 2, second 1. c pop dec to0 push a. Works. So duplicates might not break if we append duplicates. But if duplicate dep appears and we also have other dep, still okay. However if we use set, simpler. Both fine. But dedupe changes indegree count to unique, but dependents only once. Also works. No issue.
+
+Need maybe maybe "alphabetically smallest" could mean compare full task strings. Python string comparison is lexicographic by Unicode code points. That's typical.
+
+Need maybe maybe need to preserve insertion order for tasks not comparable? no.
+
+Need maybe maybe there is a hidden requirement to not import modules? It's okay.
+
+Need maybe maybe final code should not include comments? It can.
+
+Let's think if there is a more efficient or concise implementation. Not needed.
+
+Potential issue: If deps is empty, nodes = set(), indegree empty, heap empty, order empty, len(order)==0, return []. Good.
+
+Potential issue: If deps has a key with dep_list empty, indegree[task]=0. It will be in initial heap. Good.
+
+Potential issue: If a task has dep_list with a dep that is also a key, but that dep has no deps. The dep may be in initial heap if indegree 0. If there are other nodes with indegree 0, min chosen. Good.
+
+Need maybe maybe we need to include all tasks that are keys even if they have no dependencies and are not dependencies of anything. Yes nodes includes keys. Initial heap includes them.
+
+Let's consider example: deps={"b":["c"],"a":[]}. nodes {a,b,c}. indegree: b=1,a=0,c=0. heap [a,c] (a,c). pop a, then c? Wait after a, no new. heap [c]. pop c, b indegree 0 push b. order a,c,b. Is that valid? b depends on c; a independent. Initially available a,c. Pick a (a<c). Then c. After c, b available. Order a,c,b. Could there be an argument that b should be after c, yes. a can be before c because independent. Among available at start a,c, pick a. Good.
+
+Need maybe maybe there is a task that is a dependency of another but also has its own dependencies. Example deps={"a":["b"],"b":["c"],"d":[]}. nodes {a,b,c,d}. indegree: a=1,b=1,c=0,d=0. heap [c,d]. pop c, b indegree 0 push b. heap [b,d]? Actually after c, b becomes available; d remains. Available b,d; pick b (b<d). pop b, a indegree 0 push a. heap [a,d]; pick a. Then d. Order c,b,a,d. Is that correct? Let's check: b depends on c, a depends on b. Initially c,d available. pick c. b available. Available b,d. pick b (b<d). a available. Available a,d. pick a. Then d. This follows tie-breaking at each step. Could there be alternative order c,d,b,a? At step after c, available b and d; b<d so b before d. Yes.
+
+Need maybe maybe if "among the tasks available at the same time always pick the alphabetically smallest" could be interpreted as sort by (time when available, name)? But no.
+
+Need maybe maybe there is a known algorithm: Kahn's with min-heap. Yes.
+
+Need maybe maybe we should use `heapq.heapify` but if we use list comprehension with set, order arbitrary but heapify makes min. Good.
+
+Need maybe maybe we need to handle tasks that are not keys but appear as dependencies; they may have indegree 0, but if they are dependencies of a task, they must be before that task. Our algorithm processes them possibly early. That's fine.
+
+Potential issue: If a node not key but appears as dep, and also appears as key? no.
+
+Potential issue: If a task has dependency on a node that is not in nodes? We added all deps to nodes. Good.
+
+Need maybe maybe there is a task that is a key but its dep_list is empty, but it appears as a dependency of another task. It will be in nodes. indegree 0. It may be output early. Good.
+
+Let's consider if we need to include tasks that are keys but also dependencies of themselves? no.
+
+Need maybe maybe we should not use `set(dep_list)` because if dep_list contains duplicates, we dedupe, but if dep_list contains unhashable? no.
+
+Need maybe maybe we need to preserve the original dependency list for indegree? No.
+
+Potential issue: If a task has dependency on a node that appears multiple times in dep_list, and we dedupe, indegree count unique. But when the dependency is processed, we decrement once. That means task becomes available after that dependency processed, which is correct even if duplicate. Good.
+
+Need maybe maybe if a task has no dependencies but appears as a dependency of itself? That would be self-loop; indegree >0, not available. Good.
+
+Need maybe maybe if a task has dependency on a node that is not a key, but that node also has dependencies? impossible because no key. So node indegree 0. It can be processed early.
+
+Need maybe maybe if a task has dependency on a node that is not a key, and another task also depends on that node. The node indegree 0, can be processed. When processed, it decrements both dependents. Good.
+
+Need maybe maybe if there is a cycle not involving all nodes; order length < nodes length. Raise.
+
+Need maybe maybe the function should raise ValueError with no message? The prompt says "Raise ValueError if there is a cycle." We can raise ValueError("cycle") or any. I'll include "cycle detected" maybe okay. But maybe tests expect just ValueError? They might check type only. Any message okay. Could raise `raise ValueError` without message? But better with message. The prompt doesn't specify message. I'll use `raise ValueError("cycle detected")`.
+
+Need maybe maybe final code block should contain only function, no imports? The prompt says write in Python the function. Could include import. I'll include import heapq at top. That's acceptable.
+
+Let's think about if there is any issue with type hints using `dict[str, list[str]]` in Python versions <3.9. The prompt uses that syntax, so assume Python 3.9+.
+
+Need maybe maybe we should not use `from typing import ...`; not needed.
+
+Potential edge case: deps = {"a": ["b"], "b": ["a"], "c": []}. nodes {a,b,c}. indegree: a=1,b=1,c=0. heap [c]. pop c, order [c]. heap empty? After c, no dependents? dependents[c]? None. order len1 !=3 raise. Good. Even though c processed, cycle remains. raise.
+
+Potential edge case: deps = {"a": ["b"], "b": [], "c": ["a"]}. nodes {a,b,c}. indegree: a=1,b=0,c=1. heap [b]. pop b, a indegree 0 push a. heap [a]. pop a, c indegree 0 push c. order b,a,c. Check c depends on a, yes c after a. a depends on b, yes. b independent. Among initial available b only? Actually b and maybe? b indegree0; c indegree1; a indegree1. So b. After b, a available. a. After a, c. Good.
+
+Need maybe maybe there is a task that has dependency on a node that is not in nodes? impossible because we add all.
+
+Could there be a task that appears only as a key and not as any dependency, with no deps. It will be in initial heap. Good.
+
+Need maybe maybe we need to consider if deps has a key with dep_list containing a task that is also a key, but that key has not been processed. The edge is dep -> task. So task indegree counts dep. When dep processed, task may become available if all deps processed. Good.
+
+Potential issue: If a task has dependency on a node that is not a key, but that node also has indegree >0? impossible because no key, indegree 0. So it will be processed.
+
+Need maybe maybe if a node appears only as a dependency and also as a key? Then it has indegree from its own deps. It won't be processed until its deps done. That's correct: even if it is a dependency for another task, it must first satisfy its own dependencies. Example deps={"a":["b"],"b":["c"],"c":[]}. b is a dependency for a and also has dependency c. Order c,b,a. b cannot be before c. Good.
+
+Need maybe maybe if a node not key but appears as dep and also has no key, it can be processed early. That's fine.
+
+Now, let's consider if there is a simpler way: Build graph with edges from dependency to dependent. Use indegree as number of dependencies. We did.
+
+Potential bug: We set indegree[task] = len(unique_deps) inside loop over deps.items(). But if a task appears as a key and also appears as a dependency of another task, its indegree is based on its own deps only. That's correct: indegree for node in Kahn algorithm is number of incoming edges, where edges are from prerequisites to dependents. For a node, incoming edges are from its dependencies. So indegree should count its dependencies. Yes.
+
+Need maybe maybe if a task has no key but appears as dependency, indegree should be 0 because no dependencies. We set indegree default 0. Good.
+
+Need maybe maybe if a task is a key and has no dependencies, indegree remains 0. We set indegree[task] = len(unique_deps) = 0. Good.
+
+Need maybe maybe if a task is a key and has dependency list with duplicates, we set indegree to len(set) which may be less than number of entries. Good.
+
+Need maybe maybe if a task has dependency list with duplicate and also that task is in its own dependents? no.
+
+Potential issue: In the loop for task, we do `for dep in unique_deps: dependents[dep].append(task)`. But what if dep is not in nodes? We added all deps to nodes before. So okay. But we add nodes after? Let's check code order: nodes = set(deps); for task, dep_list in deps.items(): for dep in dep_list: nodes.add(dep). Then indegree and dependents initialized with nodes. Then loop over deps.items(): unique_deps = set(dep_list); indegree[task] = len(unique_deps); for dep in unique_deps: dependents[dep].append(task). Since dep is in nodes, dependents[dep] exists. Good.
+
+Need maybe maybe if dep_list is not a list but a set? It's list per type. We can iterate.
+
+Potential issue: If there are duplicate tasks in deps? dict keys unique.
+
+Need maybe maybe we should include `heapq` import inside function to avoid global? It's okay.
+
+Need maybe maybe final answer should not include explanations. I'll output code block.
+
+But let's think if there is any hidden test that checks the exact order with tie-breaking. We need ensure our algorithm's "available" definition: A task is available if all its dependencies have been output. Initially tasks with zero dependencies. When we output a task, we check its dependents; if their indegree becomes 0, they become available. This is standard. The heap contains all tasks that have become available but not output. We pick min each time. This yields lexicographically smallest topological order among available at each step. Yes.
+
+Could there be a scenario where a task becomes available after outputting a node, but there is already a task in heap with smaller name; we pick the smaller. That's correct because "among tasks available at the same time" means current available set includes both. So min.
+
+Need maybe maybe if a task has no dependencies and is not a key? It would not be in nodes unless appears as dep. If it appears as dep, it is in nodes and indegree 0, so available. Good.
+
+Potential issue: If a task appears only as a dependency and also as a key? no.
+
+Need maybe maybe we need to handle if deps contains a key with dep_list containing a task that is also a key but that key has no deps. The dep may be output before the key? The dep is a prerequisite, so yes.
+
+Let's consider example: deps={"a":["b"],"b":[]}. nodes {a,b}. indegree: a=1,b=0. heap [b]. pop b, a indegree 0 push a. order b,a. b before a. Good.
+
+Potential issue: If deps={"a":[],"b":["a"]}. nodes {a,b}. indegree: a=0,b=1. heap [a]. pop a, b indegree 0 push b. order a,b. b depends on a. Good.
+
+Need maybe maybe if there is a task that is not a key but appears as dep, and also has dependents. Example deps={"a":["b"],"c":["b"]}. nodes {a,c,b}. indegree: a=1,b=0,c=1. heap [b]. pop b, a indegree0 push a, c indegree0 push c. heap [a,c]. pick a then c. order b,a,c. Check b before a and c; a and c independent. Among available after b: a,c; pick a. Good.
+
+Need maybe maybe if there is a task that is a key with dependency on a node not key, and also another task depends on that node. We handled.
+
+Potential issue: We used `nodes = set(deps)` then for task, dep_list in deps.items(): for dep in dep_list: nodes.add(dep). If deps has a key with dep_list containing a node that is also a key, nodes already has it. Fine.
+
+Need maybe maybe we need to preserve the order of nodes for initial heap? Heap sorts.
+
+Potential issue: If there is a cycle and also some nodes with indegree 0, we will output some nodes then raise. That's okay? The function is supposed to raise ValueError if there is a cycle. It might partially compute then raise. That's acceptable. Could detect cycle before output? Not necessary.
+
+Potential issue: If there is a cycle, the order length may be less than nodes. But if there are nodes with indegree >0 due to cycle, they won't be processed. Good.
+
+Need maybe maybe if there is a cycle but all nodes have indegree 0? Impossible.
+
+Need maybe maybe if there is a cycle involving nodes that are not reachable? no.
+
+Potential issue: If deps is very large, recursion not used. Good.
+
+Need maybe maybe we should use `heapq.heapify` on list of nodes with indegree 0. The list may contain duplicates? nodes is set, so no duplicates.
+
+Need maybe maybe we need to import heapq inside function to keep code self-contained? It's fine.
+
+Now, let's consider if there is a possibility that a task has a dependency on a task that is not in deps keys but also not in dep lists? No.
+
+Potential issue: The type hint `dict[str, list[str]]` may require `from __future__ import annotations`? Not needed in Python 3.9+. The prompt likely expects Python 3.10.
+
+Need maybe maybe we should not include `import heapq` outside function if the environment already imports? It's okay.
+
+Need maybe maybe final code block should be exactly:
+
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    nodes = set(deps)
+    for task, dep_list in deps.items():
+        for dep in dep_list:
+            nodes.add(dep)
+
+    indegree = {node: 0 for node in nodes}
+    dependents = {node: [] for node in nodes}
+
+    for task, dep_list in deps.items():
+        unique_deps = set(dep_list)
+        indegree[task] = len(unique_deps)
+        for dep in unique_deps:
+            dependents[dep].append(task)
+
+    heap = [node for node in nodes if indegree[node] == 0]
+    heapq.heapify(heap)
+    order = []
+
+    while heap:
+        node = heapq.heappop(heap)
+        order.append(node)
+        for nxt in dependents[node]:
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                heapq.heappush(heap, nxt)
+
+    if len(order) != len(nodes):
+        raise ValueError("cycle detected")
+
+    return order
+```
+
+Need maybe maybe if a task has a dependency on a node that is not in nodes? We added. Good.
+
+Let's think if there is any bug with indegree for tasks that are not keys but appear as deps: indegree remains 0. When they are popped, they may have dependents. Good.
+
+Potential issue: If a task has dependency list that includes a node that is also a key, but that node has indegree >0 because it has dependencies. The task's indegree includes that dep. When that dep is eventually processed, task indegree decrements. But if the dep itself has dependencies, it won't be processed until its deps done. That's correct.
+
+Need maybe maybe if there is a cycle, some nodes might have indegree never reach 0. We raise.
+
+Potential issue: If deps has a key with dep_list containing a task that is not a key, but that task also has a key? no.
+
+Could there be a node that appears as a dep but not as a key, and also appears as a key? If it appears as key, then it's in nodes. Good.
+
+Need maybe maybe if deps has a key with dep_list containing a task that is not a key, and that task also appears as a key? Contradiction: if it appears as key, then it is a key. So no.
+
+Need maybe maybe if deps has a key with dep_list containing a task that is not a key, and that task has no key, so it has no dependencies. It will be in initial heap. Good.
+
+Potential issue: If deps has a key with dep_list containing a task that is not a key, and that task is also a dependency of another task. It will be in nodes and indegree 0. It can be output before other tasks. That's okay because it has no dependencies.
+
+Need maybe maybe if there is a task that is not a key but appears as dep, and also appears as a dep of itself? impossible because not key.
+
+Need maybe maybe if there is a task that is a key and has dep_list containing itself, unique_deps includes task, indegree[task] = 1, dependents[task].append(task). When task popped? It won't because indegree 1. Cycle. Good.
+
+Need maybe maybe if there is a task that has dependency on a task that is not in nodes due to bug? no.
+
+Potential issue: If deps has a key with dep_list empty, unique_deps = set(), indegree[task] = 0. Good.
+
+Potential issue: If deps has a key with dep_list containing duplicates and one duplicate is also another dependency? no.
+
+Need maybe maybe we should consider using `dict.fromkeys` to dedupe while preserving order? Not needed.
+
+Need maybe maybe if there are many nodes, heap operations O(log n). Fine.
+
+Need maybe maybe if there is a cycle but order length equals nodes length? Could happen if cycle nodes have indegree 0? No, cycle nodes have indegree at least 1 because each has at least one dependency in cycle? Actually in a cycle a->b->c->a (edges? Let's define deps: a depends on b? Need). A cycle means no node in cycle can have all dependencies satisfied because each has a dependency within cycle. So indegree never reaches 0 for at least one? In a directed cycle, every node has indegree at least 1 from previous in cycle? Yes, so none will be processed. So len order < nodes. Good.
+
+Need maybe maybe if there is a cycle with an exit? Example a->b->c->a? All nodes in cycle indegree >=1. Some nodes outside with indegree 0 may be processed. Still len mismatch. Good.
+
+Need maybe maybe if there is a cycle but also a node in cycle has indegree 0? impossible because cycle edges.
+
+Need maybe maybe if there is a self-loop, indegree 1, not processed.
+
+Need maybe maybe if there is a cycle but we dedupe dependencies, could indegree become 0 erroneously? Example a depends on b, b depends on a. indegree a=1, b=1. no.
+
+Need maybe maybe if there is a cycle with duplicate dependencies, dedupe doesn't reduce below 1.
+
+Need maybe maybe if there is a cycle with two nodes and one has duplicate dep? still.
+
+Need maybe maybe if there is a cycle but a node in cycle also has a dependency outside, indegree counts both. It won't be processed until outside dep processed, but still has cycle dep unresolved. So no.
+
+All good.
+
+Need maybe maybe final answer should not include "Here is the code". I'll output code block only.
+
+Let's also consider if there is a more concise implementation that doesn't precollect nodes? Could be:
+
+def topo_sort(deps):
+    nodes = set(deps)
+    for v in deps.values():
+        nodes.update(v)
+    indeg = {x:0 for x in nodes}
+    adj = {x:[] for x in nodes}
+    for task, ds in deps.items():
+        for d in set(ds):
+            indeg[task] += 1
+            adj[d].append(task)
+    ...
+
+Wait in that version, indeg[task] increments for each dependency. But if we do indeg[task] += 1 for each dep, and adj[d].append(task), then when d processed, we decrement indeg[task]. That's equivalent. But we need indeg[task] initialized 0. We can do:
+
+indeg = {node: 0 for node in nodes}
+for task, ds in deps.items():
+    for d in set(ds):
+        indeg[task] += 1
+        adj[d].append(task)
+
+This might be simpler. But careful: If task has multiple dependencies, indeg[task] counts them. Yes. That avoids setting indeg[task] = len(unique_deps). It's okay. Let's check: For each task, for each unique dep, indeg[task] += 1. So indeg[task] = number of unique deps. Then when dep processed, decrement. This is correct. Our current code sets indeg[task] = len(unique_deps) and appends dependents. Equivalent. Could simplify:
+
+for task, dep_list in deps.items():
+    for dep in set(dep_list):
+        indeg[task] += 1
+        dependents[dep].append(task)
+
+But we need dependents initialized for all nodes. We have. This is maybe cleaner. Let's decide which code to output. The current code sets indeg[task] = len(unique_deps) and then appends dependents. That's fine.
+
+Need maybe maybe if a task has no dependencies, indeg[task] remains 0. Good.
+
+Potential issue: In current code, we set indeg[task] = len(unique_deps) for each task. But if a task appears as a key and also is a dependency of another task, its indeg is based on its own deps. That's correct. In the alternative, we increment indeg[task] for each dep in task's deps. Same.
+
+Need maybe maybe if a task has duplicate deps and we use set, indeg[task] = len(unique_deps). Good.
+
+Potential issue: If a task has dependency list with duplicate and we use set, but we also need to add task to dependents[dep] once. We do.
+
+I think current code is clear enough.
+
+Need maybe maybe if there is a task that is not a key but appears as dep, and also has indeg? We set indeg default 0. Good.
+
+Need maybe maybe if there is a task that is a key but its dep_list contains a node that is not in nodes? We added.
+
+Need maybe maybe if there is a task that is a key and its dep_list contains a node that is also a key, but that node has indeg >0. We don't care.
+
+Potential issue: If there is a task that is a key and has a dependency on a node that is not a key, but that node also appears as a key? no.
+
+Let's consider if we should include `from heapq import heappush, heappop, heapify` to reduce code. Not necessary.
+
+Need maybe maybe if there is a cycle, we should raise ValueError before returning. We do.
+
+Need maybe maybe if there is a cycle but we have already mutated indegree, no issue.
+
+Potential issue: If deps is empty, nodes = set(), indegree empty, heap empty, order empty, len(order)==0==len(nodes), return []. Good.
+
+Need maybe maybe if deps has a key with dep_list containing a dep that is also a key, but that dep has indegree 0. It will be in heap. Good.
+
+Need maybe maybe if there is a task that is a key and has no dependencies, but is not in any dependency lists. It will be in initial heap. Good.
+
+Potential issue: If there is a task that is a key and has dependencies, but all its dependencies are also keys and have no dependencies. They will be in initial heap maybe. The task will become available after all its deps processed. Good.
+
+Need maybe maybe if there is a task that has dependencies on tasks that are not keys. Those tasks indegree 0, so available. Good.
+
+Now, maybe there is an alternative interpretation: The dependency list in deps might be tasks that depend on the key, not tasks that the key depends on. The phrase "maps each task to the list of tasks it depends on" is unambiguous: task depends on listed tasks. So our edge direction is correct. If it were reversed, the tie-breaking might differ. Let's test with example from common topological sort: "deps" might mean "dependencies" as in task -> list of tasks that depend on it? Actually sometimes "dependencies" can be ambiguous. But the prompt says "the list of tasks it depends on" so it's clear. We'll trust.
+
+Need maybe maybe if we misinterpret and should treat deps[t] as tasks that depend on t? Let's see: If deps = {"a": ["b"]}, under our interpretation, a depends on b, so b before a. Under reversed, b depends on a? Actually if deps[t] are tasks that depend on t, then a has dependent b, so a before b. Which is more common? Usually a dict mapping task to list of tasks it depends on means task depends on those. So our interpretation is right. The prompt explicitly: "deps maps each task to the list of tasks it depends on". So yes.
+
+Need maybe maybe we should include a note? No.
+
+Let's think about potential issue with alphabetically smallest: If two tasks have same name? impossible.
+
+Need maybe maybe if there are tasks with names like "a", "aa", "b". Python string comparison: "a" < "aa" < "b". That's alphabetical? Usually lexicographic. Good.
+
+Need maybe maybe if we need to use `min` instead of heap? Heap is fine.
+
+Need maybe maybe if there is a task that becomes available while heap has smaller tasks, we push it and later pop min among all. That's correct.
+
+Need maybe maybe if there is a task that becomes available after popping a node, and there is already a task in heap with smaller name, we will pop the smaller first. That's correct because at that moment both are available; the smaller should be picked. So the newly available task might wait. Good.
+
+Need maybe maybe if there is a task that becomes available and has name smaller than some in heap, it will be picked next. Good.
+
+Potential issue: We initialize heap with all indegree 0 nodes. If there are no nodes, heapify empty. Fine.
+
+Need maybe maybe if there is a cycle, some nodes might have indegree 0 and be processed, then later raise. The function will not return. That's okay.
+
+Need maybe maybe if there is a cycle and we want to detect before processing? Not required.
+
+Need maybe maybe if there is a cycle, but there are nodes with indegree 0 that are not part of cycle. We will output them, then raise. That might be considered side effect? No, function raises, no external side effect.
+
+Need maybe maybe if there is a cycle, but the graph has no nodes? impossible.
+
+Need maybe maybe if deps has a key with dep_list containing a dep that is not a key, but that dep also appears as a key? no.
+
+I think final code is ready.
+
+But let's consider if we can make code more robust by using `for dep in set(dep_list):` and `indeg[task] += 1` as earlier. Which code is less likely to have bug? Let's compare:
+
+Version A (current):
+nodes = set(deps)
+for task, dep_list in deps.items():
+    for dep in dep_list:
+        nodes.add(dep)
+
+indegree = {node: 0 for node in nodes}
+dependents = {node: [] for node in nodes}
+
+for task, dep_list in deps.items():
+    unique_deps = set(dep_list)
+    indegree[task] = len(unique_deps)
+    for dep in unique_deps:
+        dependents[dep].append(task)
+
+Version B:
+for task, dep_list in deps.items():
+    for dep in set(dep_list):
+        indegree[task] += 1
+        dependents[dep].append(task)
+
+Version B might be simpler and avoids setting indegree[task] = len. But need to initialize indegree for all nodes to 0. Then increment. Let's test with task that has no deps: indegree remains 0. With task that has deps: increments. This is correct. It also avoids a potential issue if task not in nodes? But task is key, in nodes. So fine. Version B is concise. Let's use Version B? Need ensure dependents[dep] exists. Since dep in nodes. Yes. Code:
+
+nodes = set(deps)
+for task, dep_list in deps.items():
+    for dep in dep_list:
+        nodes.add(dep)
+
+indegree = {node: 0 for node in nodes}
+dependents = {node: [] for node in nodes}
+
+for task, dep_list in deps.items():
+    for dep in set(dep_list):
+        indegree[task] += 1
+        dependents[dep].append(task)
+
+This is elegant. Let's verify: For task a with deps [b,c], indegree[a] becomes 2. dependents[b].append(a), dependents[c].append(a). When b processed, indegree[a]-- to1; when c processed, indegree[a]-- to0 push a. Good. For task b with no deps, indegree[b]=0. Good. For task that is not key but dep, indegree remains 0. Good.
+
+This version is less code. I'll use this in final maybe.
+
+Need be careful: If dep_list contains duplicates, set(dep_list) dedupes, so indegree[task] increments once per unique dep. Correct. If we didn't dedupe, indegree would increment multiple times and dependents[dep] would have task multiple times; when dep processed, we would decrement multiple times and eventually reach 0. That also works, but dedupe is fine.
+
+Potential issue: In Version B, we add indegree[task] increments for each unique dep. But what if a task has a dependency on itself? unique_deps includes task, indegree[task] +=1, dependents[task].append(task). indegree[task]=1. When task popped? It won't because indegree 1. Cycle. Good.
+
+Need maybe maybe if a task has no dependencies, indegree[task] remains 0. Good.
+
+Need maybe maybe if a task has dependency on a node that is not in nodes? We added. Good.
+
+Need maybe maybe if a task has dependency on a node that is also a key, and that node has indegree >0. The task's indegree counts that dep. When that dep eventually processed, task indegree decrements. Good.
+
+I think Version B is cleaner. I'll output Version B.
+
+Let's write final code with Version B:
+
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    nodes = set(deps)
+    for task, dep_list in deps.items():
+        for dep in dep_list:
+            nodes.add(dep)
+
+    indegree = {node: 0 for node in nodes}
+    dependents = {node: [] for node in nodes}
+
+    for task, dep_list in deps.items():
+        for dep in set(dep_list):
+            indegree[task] += 1
+            dependents[dep].append(task)
+
+    heap = [node for node in nodes if indegree[node] == 0]
+    heapq.heapify(heap)
+    order = []
+
+    while heap:
+        node = heapq.heappop(heap)
+        order.append(node)
+        for nxt in dependents[node]:
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                heapq.heappush(heap, nxt)
+
+    if len(order) != len(nodes):
+        raise ValueError("cycle detected")
+
+    return order
+```
+
+Need check if nodes includes all tasks. We added dep_list items. But what about tasks that are keys? nodes initialized set(deps), so yes. What about tasks that are only dependencies? added. Good.
+
+Potential issue: In the first loop for nodes, we iterate `for task, dep_list in deps.items(): for dep in dep_list: nodes.add(dep)`. If dep_list contains duplicates, nodes.add same. Fine.
+
+Potential issue: In the second loop, we do `for dep in set(dep_list): indegree[task] += 1; dependents[dep].append(task)`. But if dep_list is empty, set empty. Good.
+
+Potential issue: If dep_list contains a dep that is not in nodes? We added all. Good.
+
+Potential issue: If a task has a dependency on a node that is also a key, and that node is not in nodes? impossible.
+
+Potential issue: If there is a cycle, some nodes may not be processed. len(order) < len(nodes). Good.
+
+Need maybe maybe if there is a node that is not reachable from any dependency? It will have indegree 0 and be in heap. Good.
+
+Need maybe maybe if there is a task that is not a key but appears as dep, and also has no dependents? It will be in nodes and indegree 0, so it will be processed. Is that correct? Suppose deps = {"a": ["b"]}. b is a dep but not key. b has no dependents? Actually a depends on b, so b has dependent a. So b will be processed. If a dep is not used? It is used by a. So yes.
+
+Need maybe maybe if there is a node that is in nodes because it was added as a dep, but no task depends on it? Actually if it's in dep_list, some task depends on it. So it has at least one dependent. But if deps has a key with dep_list containing a dep, that dep has dependent. So it will be processed. If a node is in nodes because it is a key but no one depends on it, it may have indegree 0 and processed. Good.
+
+Need maybe maybe if there is a node that is in nodes because it is a key, and also appears as a dep? Fine.
+
+Potential issue: If there is a task that is not a key but appears as dep, and also has no dependents? Could happen if dep_list contains a dep but that dep is not actually a dependency? Wait dep_list is list of dependencies, so each dep has at least one dependent (the task). So it has dependent. So it will be processed.
+
+Need maybe maybe if deps has a key with dep_list containing a dep, but that dep is also a key? Then dep has indegree from its own deps. It will be processed after its deps. Good.
+
+I think final is good.
+
+Need maybe maybe if there is a cycle and we use Version B, indegree counts unique deps. If a task has self-loop, indegree[task]=1, dependents[task].append(task). It won't be in heap. cycle. Good.
+
+Need maybe maybe if there is a cycle with two nodes: deps={"a":["b"],"b":["a"]}. nodes {a,b}. indegree: a? For task a, dep b -> indegree[a]=1, dependents[b].append(a). For task b, dep a -> indegree[b]=1, dependents[a].append(b). heap empty. order len0 !=2 raise. Good.
+
+Need maybe maybe if there is a cycle but also a node c with no deps: deps={"a":["b"],"b":["a"],"c":[]}. nodes {a,b,c}. indegree: a=1,b=1,c=0. heap [c]. pop c, order [c]. heap empty. len1 !=3 raise. Good.
+
+Need maybe maybe if there is a cycle but we might pop c and then raise. That's fine.
+
+Need maybe maybe if there is a cycle and we want to raise ValueError, but if we pop some nodes, order length maybe less. We check.
+
+Potential issue: If there is a cycle, but the cycle nodes have indegree >0, they won't be processed. So len order < nodes. Good.
+
+Need maybe maybe if there is a cycle but due to duplicate dedupe, indegree might be 0 for a cycle node? No, because each cycle node has at least one dependency in cycle, so indegree >=1. Unless cycle is self-loop? indegree>=1. So no.
+
+Need maybe maybe if there is a cycle with nodes a->b->c->a, each node has one dependency in cycle, indegree=1. So none processed. Good.
+
+Need maybe maybe if there is a cycle with an extra dependency outside, indegree >1. Still none.
+
+All good.
+
+Need maybe maybe if there is a task that has a dependency on a node that is not a key, and that node also has a dependency? impossible because not key.
+
+Need maybe maybe if deps has a key with dep_list containing a node that is not a key, but that node is also in deps as a key? no.
+
+I think final answer.
+
+Let's ensure code block is single block. I'll output.
+=== ANSWER ===
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    nodes = set(deps)
+    for task, dep_list in deps.items():
+        for dep in dep_list:
+            nodes.add(dep)
+
+    indegree = {node: 0 for node in nodes}
+    dependents = {node: [] for node in nodes}
+
+    for task, dep_list in deps.items():
+        for dep in set(dep_list):
+            indegree[task] += 1
+            dependents[dep].append(task)
+
+    heap = [node for node in nodes if indegree[node] == 0]
+    heapq.heapify(heap)
+    order = []
+
+    while heap:
+        node = heapq.heappop(heap)
+        order.append(node)
+        for nxt in dependents[node]:
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                heapq.heappush(heap, nxt)
+
+    if len(order) != len(nodes):
+        raise ValueError("cycle detected")
+
+    return order
+```

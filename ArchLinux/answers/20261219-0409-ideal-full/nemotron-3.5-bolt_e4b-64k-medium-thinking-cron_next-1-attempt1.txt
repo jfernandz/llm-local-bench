@@ -1,0 +1,183 @@
+=== REASONING ===
+Here's a plan to implement `next_run`:
+
+1.  **Understand the Constraints:** Use only the standard library.
+2.  **Input:** `expr` (5-field cron string), `after` (`datetime`).
+3.  **Output:** `datetime` (strictly later than `after`, with seconds/microseconds set to 0).
+4.  **Cron Format:** Minute (0-59), Hour (0-23), Day-of-Month (1-31), Month (1-12), Day-of-Week (0-6).
+5.  **Matching Logic:** Complex cron syntax (`*`, numbers, lists, ranges, steps).
+6.  **Priority:** If DoM and DoW are both restricted, either matching is enough.
+
+**Implementation Strategy:**
+
+1.  **Parsing:** Need a robust way to parse the cron expression fields into sets of allowed values for each field.
+2.  **Time Iteration:** Start from `after` (rounded to the minute). Iterate forward minute by minute, checking the match condition at each step.
+3.  **Checking:** For a given `datetime` object, check if its components fall within the allowed sets defined by the parsed cron expression.
+
+*Self-Correction/Refinement:* Parsing cron syntax (ranges, steps, comma lists) is non-trivial. I need a helper function or structure to handle this parsing efficiently.
+
+**Step 1: Cron Field Parsing (Helper)**
+
+A function that takes a cron segment (e.g., "1-5/2,10") and returns a set of integers it represents.
+
+**Step 2: Main Logic**
+
+1. Parse `expr` into 5 sets: `minute_set`, `hour_set`, `dom_set`, `month_set`, `dow_set`.
+2. Initialize `current_time`: Round `after` to the minute.
+3. Loop:
+    a. Increment `current_time` by one minute.
+    b. Check match:
+        i. Minute matches?
+        ii. Hour matches?
+        iii. Month matches?
+        iv. DoM matches OR DoW matches? (If both are restricted, they must meet the rule).
+    c. If match, return `current_time`.
+
+Let's structure the code using `datetime` and `timedelta`.
+
+*(Implementing the parser is the hardest part, especially handling ranges and steps within a single standard library environment. I will use a helper function based on tokenization.)*
+
+Since standard library usage is mandatory, I cannot rely on external cron libraries (like `croniter`).
+
+Let's start coding the parser and the loop.
+=== ANSWER ===
+import datetime
+from typing import List, Set, Union
+
+def _parse_cron_segment(segment: str, min_val: int, max_val: int) -> Set[int]:
+    """
+    Parses a cron segment (e.g., '1-5/2,10') into a set of integers
+    within the valid range [min_val, max_val].
+    """
+    values = set()
+    parts = segment.split(',')
+
+    for part in parts:
+        if '/' in part:
+            # Step syntax (e.g., '1-5/2')
+            range_str, step_str = part.split('/')
+            step = int(step_str)
+            
+            # Handle single value step (e.g., '5/1')
+            if '-' not in range_str:
+                start, end = int(range_str), int(range_str)
+            else:
+                start_str, end_str = range_str.split('-')
+                start, end = int(start_str), int(end_str)
+            
+            # Generate sequence
+            for i in range(start, end + 1, step):
+                if min_val <= i <= max_val:
+                    values.add(i)
+        elif '-' in part:
+            # Range syntax (e.g., '1-5')
+            start_str, end_str = part.split('-')
+            start, end = int(start_str), int(end_str)
+            for i in range(start, end + 1):
+                if min_val <= i <= max_val:
+                    values.add(i)
+        else:
+            # Single value (e.g., '10')
+            try:
+                value = int(part)
+                if min_val <= value <= max_val:
+                    values.add(value)
+            except ValueError:
+                # Should not happen if input is valid cron
+                pass
+    return values
+
+def next_run(expr: str, after: datetime.datetime) -> datetime.datetime:
+    """
+    Returns the first instant strictly later than `after` (with seconds at zero) 
+    that matches a 5-field cron expression.
+    Minute hour day-of-month month day-of-week (0=Sunday ... 6=Saturday).
+    """
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("Cron expression must have 5 fields.")
+
+    # Define valid ranges
+    M_MIN, M_MAX = 0, 59
+    H_MIN, H_MAX = 0, 23
+    DOM_MIN, DOM_MAX = 1, 31
+    MON_MIN, MON_MAX = 1, 12
+    DOW_MIN, DOW_MAX = 0, 6
+
+    # Parse fields into sets
+    minute_set = _parse_cron_segment(fields[0], M_MIN, M_MAX)
+    hour_set = _parse_cron_segment(fields[1], H_MIN, H_MAX)
+    dom_set = _parse_cron_segment(fields[2], DOM_MIN, DOM_MAX)
+    month_set = _parse_cron_segment(fields[3], MON_MIN, MON_MAX)
+    dow_set = _parse_cron_segment(fields[4], DOW_MIN, DOW_MAX)
+
+    # Start iteration: round 'after' to the minute and move forward one minute
+    # We need the time STRICTLY later than 'after', so we start searching from the next minute.
+    current_time = after.replace(second=0, microsecond=0) + datetime.timedelta(minutes=1)
+
+    while True:
+        # Extract time components
+        m = current_time.minute
+        h = current_time.hour
+        dom = current_time.day
+        mon = current_time.month
+        dow = current_time.weekday() # Monday=0 ... Sunday=6. Cron standard is Sunday=0.
+        
+        # Convert Python weekday (0-6, Mon=0) to Cron DOW (0-6, Sun=0)
+        # (Python DOW + 1) % 7 maps Mon(0)->1, ..., Sun(6)->0
+        # Wait, Python weekday: Mon=0, ..., Sun=6. 
+        # Cron DOW: Sun=0, ..., Sat=6.
+        # Python DOW == Cron DOW if day is Sunday (6) or Saturday (5)
+        # If Python DOW=0 (Mon), Cron DOW=1
+        # If Python DOW=6 (Sun), Cron DOW=0
+        cron_dow = (current_time.weekday() + 1) % 7
+
+        # Check match conditions
+        minute_match = m in minute_set
+        hour_match = h in hour_set
+        dom_match = dom in dom_set
+        month_match = mon in month_set
+        dow_match = cron_dow in dow_set
+        
+        # Cron logic: If both DoM and DoW are restricted, either is enough.
+        # If one is restricted and the other is '*', the restricted one must match.
+        # If both are '*', they always match.
+        
+        # Check DoM/DoW requirement:
+        # Case 1: Both restricted (i.e., not the default '*' range): dom_set and dow_set are non-empty.
+        # Case 2: Only DoM restricted: dom_set is non-empty, dow_set is implicitly all (or '*')
+        # Case 3: Only DoW restricted: dow_set is non-empty, dom_set is implicitly all (or '*')
+
+        # Since our parser converts '*' into a set covering the full range (1-31 for DOM, 0-6 for DOW), 
+        # a match means the value is in the set.
+
+        # The general requirement is that all mandatory fields must match.
+        # For DoM/DoW: if both are restricted, either must match.
+        
+        # If dom_set represents all days (1-31), dom_match is True.
+        # If dow_set represents all days (0-6), dow_match is True.
+        
+        # The standard cron interpretation is: If both fields are restricted (i.e., not *), 
+        # a match occurs if EITHER the DOM matches OR the DOW matches.
+        
+        # We must determine if a field is truly restricted (i.e., the parsed set is smaller than the full range).
+        
+        dom_restricted = len(dom_set) < (DOM_MAX - DOM_MIN + 1)
+        dow_restricted = len(dow_set) < (DOW_MAX - DOW_MIN + 1)
+        
+        dom_dow_match = True
+        if dom_restricted and dow_restricted:
+            dom_dow_match = dom_match or dow_match
+        elif dom_restricted:
+            dom_dow_match = dom_match
+        elif dow_restricted:
+            dom_dow_match = dow_match
+        # If neither is restricted, dom_dow_match is True (always matches)
+
+        if minute_match and hour_match and month_match and dom_dow_match:
+            # Return the time, ensuring seconds and microseconds are zero
+            return current_time.replace(second=0, microsecond=0)
+        
+        # Move to the next minute
+        current_time += datetime.timedelta(minutes=1)
+```

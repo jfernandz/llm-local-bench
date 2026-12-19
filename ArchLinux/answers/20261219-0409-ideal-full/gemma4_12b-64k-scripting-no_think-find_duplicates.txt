@@ -1,0 +1,36 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Get the name of the script file to ignore it
+SCRIPT_NAME=$(basename "$0")
+
+# Use a temporary directory to store file hashes
+TMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+# Find all regular files, excluding the script itself
+# We use a hash to identify identical content
+declare -A file_hashes
+
+# Find files recursively
+while IFS= read -r -d '' file; do
+    # Skip the script itself
+    if [[ "$(basename "$file")" == "$SCRIPT_NAME" ]]; then
+        continue
+    fi
+
+    # Calculate hash of file content
+    hash=$(md5sum "$file" | awk '{print $1}')
+    
+    # Store the hash and the first file path encountered with that hash
+    if [[ -z "${file_hashes[$hash]}" ]]; then
+        file_hashes[$hash]="$file"
+    else
+        # If hash exists, this file is a duplicate
+        echo "$file"
+    fi
+done < <(find . -type f -not -path '*/.*' -print0)
+```

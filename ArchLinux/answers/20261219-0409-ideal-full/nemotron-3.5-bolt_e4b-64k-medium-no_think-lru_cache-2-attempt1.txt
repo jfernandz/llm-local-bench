@@ -1,0 +1,218 @@
+=== REASONING ===
+
+=== ANSWER ===
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache = {}  # Maps key to (value, node)
+        self.head = {}   # Dummy head node
+        self.tail = {}   # Dummy tail node
+        self._setup_doubly_linked_list()
+
+    def _setup_doubly_linked_list(self):
+        # Initialize dummy nodes for the doubly linked list
+        self.head = {'prev': self.tail, 'next': self.tail}
+        self.tail = {'prev': self.head, 'next': self.head}
+
+    def _remove_node(self, node):
+        # Removes a given node from the list
+        node['prev']['next'] = node['next']
+        node['next']['prev'] = node['prev']
+
+    def _add_to_head(self, node):
+        # Adds a node right after the dummy head (making it MRU)
+        node['next'] = self.head['next']
+        node['prev'] = self.head
+        self.head['next']['prev'] = node
+        self.head['next'] = node
+
+    def _move_to_head(self, node):
+        # Move an existing node to the MRU position
+        self._remove_node(node)
+        self._add_to_head(node)
+
+    def get(self, key: int) -> int:
+        if key not in self.cache:
+            return -1
+
+        # Retrieve the node object associated with the key
+        value, node = self.cache[key]
+        
+        # Update usage: move the node to the front (MRU)
+        self._move_to_head(node)
+        
+        return value
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            # Key exists: update value and move to head
+            _, node = self.cache[key]
+            # Update value in the node object (if necessary, though key mapping holds value)
+            # We primarily update the cache entry to reflect the new value if needed,
+            # but since the node holds the structure, we update the node's data if we store it there.
+            # For simplicity, we just update the cache entry and move the node.
+            self.cache[key] = (value, node)
+            self._move_to_head(node)
+            return
+
+        # Key is new
+        if len(self.cache) >= self.capacity:
+            # Eviction required: Evict LRU (node right before dummy tail)
+            lru_node = self.tail['prev']
+            
+            # Get the key associated with the LRU node (This requires the node structure to hold the key)
+            # Let's adjust the node structure to hold the key for easy eviction identification
+            # Node structure: {'key': ..., 'prev': ..., 'next': ...}
+            evicted_key = lru_node['key']
+            self._remove_node(lru_node)
+            del self.cache[evicted_key]
+
+        # Create a new node
+        new_node = {'key': key, 'prev': None, 'next': None}
+        
+        # Add to the list (MRU)
+        self._add_to_head(new_node)
+        
+        # Store in cache: (value, node_reference)
+        self.cache[key] = (value, new_node)
+
+# Re-implementing the structure slightly to ensure the node holds the key for eviction lookup
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        # cache maps key -> node_reference
+        self.cache = {}  
+        # Dummy nodes
+        self.head = {'prev': None, 'next': None}
+        self.tail = {'prev': None, 'next': None}
+        
+        self.head['next'] = self.tail
+        self.tail['prev'] = self.head
+
+    def _remove_node(self, node):
+        p = node['prev']
+        n = node['next']
+        p['next'] = n
+        n['prev'] = p
+
+    def _add_to_head(self, node):
+        # Add right after head (MRU position)
+        n = self.head['next']
+        
+        node['next'] = n
+        node['prev'] = self.head
+        
+        self.head['next'] = node
+        n['prev'] = node
+
+    def get(self, key: int) -> int:
+        if key not in self.cache:
+            return -1
+        
+        node = self.cache[key]
+        
+        # Update usage: move to head
+        self._remove_node(node)
+        self._add_to_head(node)
+        
+        return node['value']
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            node = self.cache[key]
+            # Update value
+            node['value'] = value
+            # Update usage
+            self._remove_node(node)
+            self._add_to_head(node)
+            return
+
+        # Check capacity
+        if len(self.cache) == self.capacity:
+            # Evict LRU: node before tail
+            lru_node = self.tail['prev']
+            
+            # Ensure the node is not the head (shouldn't happen if capacity > 0)
+            if lru_node != self.head:
+                self._remove_node(lru_node)
+                del self.cache[lru_node['key']]
+
+        # Insert new node
+        new_node = {'key': key, 'value': value}
+        
+        # Add to list (MRU)
+        self._add_to_head(new_node)
+        
+        # Store reference in cache
+        self.cache[key] = new_node
+
+# Final review: The second implementation is clean and meets O(1) requirement by using dict/doubly-linked list.
+# Removing the intermediate class definitions and keeping the final, correct version.
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache = {}  # Maps key -> node_reference
+        
+        # Dummy nodes for head (MRU side) and tail (LRU side)
+        self.head = {'prev': None, 'next': None}
+        self.tail = {'prev': None, 'next': None}
+        
+        self.head['next'] = self.tail
+        self.tail['prev'] = self.head
+
+    def _remove_node(self, node):
+        p = node['prev']
+        n = node['next']
+        p['next'] = n
+        n['prev'] = p
+
+    def _add_to_head(self, node):
+        # Add right after head (MRU position)
+        n = self.head['next']
+        
+        node['next'] = n
+        node['prev'] = self.head
+        
+        self.head['next'] = node
+        n['prev'] = node
+
+    def get(self, key: int) -> int:
+        if key not in self.cache:
+            return -1
+        
+        node = self.cache[key]
+        
+        # Update usage: move to head
+        self._remove_node(node)
+        self._add_to_head(node)
+        
+        return node['value']
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            node = self.cache[key]
+            # Update value
+            node['value'] = value
+            # Update usage
+            self._remove_node(node)
+            self._add_to_head(node)
+            return
+
+        # Check capacity
+        if len(self.cache) == self.capacity:
+            # Evict LRU: node immediately before tail
+            lru_node = self.tail['prev']
+            
+            if lru_node != self.head:
+                self._remove_node(lru_node)
+                # Remove from cache mapping
+                del self.cache[lru_node['key']]
+
+        # Insert new node
+        new_node = {'key': key, 'value': value}
+        
+        # Add to list (MRU)
+        self._add_to_head(new_node)
+        
+        # Store reference in cache
+        self.cache[key] = new_node

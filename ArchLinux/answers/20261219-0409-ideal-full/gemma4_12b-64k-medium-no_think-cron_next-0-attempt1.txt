@@ -1,0 +1,140 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import datetime
+import re
+
+def next_run(expr: str, after: datetime.datetime) -> datetime.datetime:
+    parts = expr.split()
+    if len(parts) != 5:
+        raise ValueError("Expression must have 5 fields")
+
+    def parse_field(field_str, min_val, max_val):
+        # Pre-process steps like a-b/n to a-b,n
+        if '/' in field_str:
+            parts_step = field_str.split('/')
+            base = parts_step[0]
+            step = int(parts_step[1])
+            # Re-parse the base part as a list of values
+            values = parse_range_list(base, min_val, max_val)
+            # Filter and step
+            # For a-b/n, we keep values that are multiples of n relative to the start
+            # But standard cron handles a-b/n by taking the range and applying step
+            # More accurately: if it's 1-10/2, it's 1,3,5,7,9.
+            # We find the first value in the range that matches the start.
+            # Simple approach: take all integers in range, keep those where (x - start) % step == 0
+            # However, cron usually interprets '1-10/2' as 'every 2 units starting from 1'
+            # Let's use a simpler robust interpretation:
+            results = []
+            # If it was 1-10/2, we find the first valid start point in the range
+            # For simplicity and standard behavior:
+            if '-' in base:
+                start, end = base.split('-')
+                s = int(start)
+                e = int(end)
+                for i in range(s, e + 1):
+                    if (i - s) % step == 0:
+                        results.append(i)
+            else:
+                # It was a single number / n, e.g., "0/5"
+                s = int(base)
+                for i in range(s, max_val + 1, step):
+                    results.append(i)
+            return results
+        else:
+            return parse_range_list(field_str, min_val, max_val)
+
+    def parse_range_list(field_str, min_val, max_val):
+        if field_str == '*':
+            return list(range(min_val, max_val + 1))
+        results = []
+        for part in field_str.split(','):
+            if '-' in part:
+                start, end = map(int, part.split('-'))
+                results.extend(range(start, end + 1))
+            else:
+                results.append(int(part))
+        return list(set(results))
+
+    # Parse valid values for each field
+    # Fields: min, max, values
+    fields = [
+        (0, 59, parse_field(parts[0], 0, 59)),      # Minute
+        (0, 23, parse_field(parts[1], 0, 23)),       # Hour
+        (1, 31, parse_field(parts[2], 1, 31)),       # Day of Month
+        (1, 12, parse_field(parts[3], 1, 12)),       # Month
+        (0, 6, parse_field(parts[4], 0, 6))           # Day of Week
+    ]
+
+    # Note: Day of Week 0 is Sunday, 6 is Saturday.
+    # Cron logic: If both DOM and DOW are specified, it matches if either matches.
+    # Exception: if only * is in both, it matches any.
+    
+    # To find the next run, we iterate through time.
+    # Since cron ranges can be large, we increment by minute.
+    # For performance, we can jump to the next valid hour/day/month if needed,
+    # but a minute-by-minute check starting from the next minute is reliable.
+    
+    current = after.replace(second=0, microsecond=0)
+    # If 'after' is exactly on a minute, we must start checking from the next minute
+    if current.minute == 0 and current.hour == 0 and current.day == 1 and \
+       current.month == 1 and current.year == current.year: # just a check
+        pass # logic below handles strictly later
+    
+    # Start checking from the very next minute
+    curr = current + datetime.timedelta(minutes=1)
+    
+    # We limit the search to a reasonable range (e.g., 2 years) to prevent infinite loops
+    # on impossible cron expressions.
+    limit = curr + datetime.timedelta(days=365*2)
+    
+    while curr < limit:
+        m = curr.minute
+        h = curr.hour
+        dom = curr.day
+        mon = curr.month
+        dow = curr.weekday() # Monday is 0 in datetime, Sunday is 6. 
+        # Convert datetime weekday (Mon=0) to cron weekday (Sun=0)
+        dow_cron = (curr.weekday() + 1) % 7
+        
+        # Match logic
+        m_match = m in fields[0][2]
+        h_match = h in fields[1][2]
+        mon_match = mon in fields[3][2]
+        
+        # Day of month and Day of week logic
+        dom_match = dom in fields[2][2]
+        dow_match = dow_cron in fields[4][2]
+        
+        # Standard Cron: If both fields are restricted, either must match.
+        # If one is *, it's like it's not restricted.
+        day_match = False
+        # Check if DOM is "restricted" (not a *)
+        # Because parse_field handles * by returning the full range, 
+        # we check if the specific value is in the parsed set.
+        # But we need to know if the expression was * or a specific value.
+        
+        # Re-evaluating standard cron logic: 
+        # "If both fields are specified, the day matches if either is".
+        # To implement this exactly, we check if the original strings were '*'
+        dom_is_star = parts[2] == '*'
+        dow_is_star = parts[4] == '*'
+        
+        if dom_is_star and dow_is_star:
+            day_match = True
+        elif dom_is_star:
+            day_match = dow_match
+        elif dow_is_star:
+            day_match = dom_match
+        else:
+            day_match = dom_match or dow_match
+
+        if m_match and h_match and mon_match and day_match:
+            return curr
+        
+        # Optimization: skip to the next minute
+        curr += datetime.timedelta(minutes=1)
+        
+    raise ValueError("No matching time found in the next 2 years.")
+```

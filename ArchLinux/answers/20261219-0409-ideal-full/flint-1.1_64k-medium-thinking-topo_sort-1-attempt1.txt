@@ -1,0 +1,383 @@
+=== REASONING ===
+We need answer only Python code in single block. Need implement topo_sort(deps: dict[str, list[str]]) -> list[str]. Need parse. deps maps each task to list of tasks it depends on. Tasks may not appear as keys: dependencies may be tasks too. Need return all tasks. Order: each task after its dependencies. Among tasks available at same time always pick alphabetically smallest. This is lexicographically smallest topological order? Need careful.
+
+We need produce code only in block. Need decide algorithm.
+
+We have mapping task -> list of prerequisite tasks. Dependencies may not appear as keys, but must be included as tasks. Need find all nodes: keys plus all values. Edges: task depends on each dep, so dep must come before task. Available tasks are those whose all dependencies have been processed? Let's define indegree = number of unprocessed dependencies? For each task, dependencies list are prerequisites. We need output tasks such that for each task t, all d in deps[t] appear before t. Also tasks with no dependencies? If task has empty list or not key? A task that appears only as a dep and not key: no dependencies, so available initially. A task key with empty list: available. Also if task not key? yes.
+
+Algorithm: collect nodes = set(deps.keys()) union all elements in values. Build indegree for each node: count of dependencies? Actually if deps[t] = [a,b], t requires a,b before. We can model edges a -> t, b -> t. indegree[t] = number of dependencies (prerequisites) not yet satisfied. When a node is output, for each dependent (tasks that depend on it), decrement indegree. Need reverse adjacency: for each task t, for each d in deps[t], add edge d -> t. Then indegree[t] = len(deps[t])? But duplicates? deps lists may contain duplicates? Usually not, but could. Need handle duplicates? Not specified. We can assume list of prerequisites maybe unique? Safer: dedupe? If duplicates, indegree should count unique prerequisites? Topological order with duplicate edges still cycle? If duplicates, indegree count duplicates; when dep processed, decrement for each duplicate? If we build reverse adjacency with duplicates, could decrement multiple times for same dep if duplicates? Let's design robustly.
+
+We need "deps maps each task to the list of tasks it depends on". A task depends on each listed. Duplicates likely not. But can dedupe to avoid issues. However if duplicate, "each task after its dependencies" only needs once. Dedupe dependencies per task is fine.
+
+Need tie-break: among tasks with indegree 0 (all prerequisites output), pick alphabetically smallest. Use min-heap or sorted set. Since Python no built-in heap? heapq. Use heap.
+
+Cycle detection: after processing, if len(order) < len(nodes), raise ValueError.
+
+Need ensure tasks that are not keys: included as nodes. For a dep d that is not key, it has no deps. It will have indegree 0. It can be output. Also if some task t has dependency d that is not a key, d must be output before t.
+
+Implementation details:
+
+def topo_sort(deps):
+    nodes = set(deps.keys())
+    for lst in deps.values():
+        nodes.update(lst)
+    indegree = {node: 0 for node in nodes}
+    dependents = {node: [] for node in nodes}  # nodes that depend on this node
+    for task, prereqs in deps.items():
+        # task should be in nodes (key)
+        # dedupe prereqs preserving? Need indegree count unique.
+        # If duplicate, set.
+        for p in set(prereqs):  # but if p not in nodes? nodes includes values, so yes.
+            indegree[task] += 1? Wait if task has multiple prereqs, indegree should count each unique prereq. Better:
+        for p in set(prereqs):
+            indegree[task] += 1
+            dependents[p].append(task)
+    But if prereqs contains task itself? cycle. indegree task >0; task won't available until itself? No.
+Need initialize indegree for each node = number of unique prereqs. We can loop tasks:
+    for task, prereqs in deps.items():
+        for p in set(prereqs):
+            indegree[task] += 1
+            dependents[p].append(task)
+But indegree[task] starts 0. Good. Need if task not in indegree? task is key, in nodes.
+
+Then heap of nodes with indegree 0. But note a task may have no key? all nodes. For node not key, indegree 0.
+
+When pop smallest:
+    order.append(node)
+    for dependent in dependents[node]:
+        indegree[dependent] -= 1
+        if indegree[dependent] == 0: heappush(heap, dependent)
+Need avoid duplicates in dependents? If duplicate prereqs deduped. But if task has prereq p and p appears multiple times? dedupe. If same task appears twice in prereqs, set. Good. If two tasks share? no.
+
+Potential issue: dependents dict for node maybe not initialized? nodes includes all values and keys. dependents has all nodes.
+
+Cycle detection: if len(order) < len(nodes): raise ValueError.
+
+Need choose "among the tasks available at the same time always pick the alphabetically smallest." Using min-heap gives lexicographically smallest topological order? At each step choose smallest available. Yes.
+
+Need consider tasks that are not keys but appear as dep: They have no dependencies. Are they "available" initially? Yes. Suppose deps = {"a": ["b"]}. Nodes {a,b}. indegree: a needs b (indegree a=1), b indegree 0. Heap [b]. Pop b, decrement a ->0 push a. order [b,a]. Is that valid? a depends on b, b before a. b has no deps. Among available initially only b. Good. But if deps = {"a": ["c"], "b": []} nodes a,b,c. indegree a=1, b=0,c=0. heap [b,c]. pick b, then c? Let's simulate: heap [b,c]. pop b, order [b]. dependents b? none. heap [c]. pop c, order [b,c]. decrement a ->0 push a. pop a. order [b,c,a]. Is there any issue? a depends on c, c before a. b independent. Tie at start b,c choose b. That's lexicographically smallest available at same time? Available initially b,c; choose b. Then c available? c was available all along but after b chosen, available c; choose c. Then a. Good.
+
+Need maybe use list as heap? heapq.
+
+Need return only code in single block. No explanation. Ensure code syntax.
+
+Let's think about edge cases.
+
+Case deps empty: nodes empty, indegree empty, heap empty, order empty, return [].
+
+Case deps = {"a": ["a"]}: nodes {a}. indegree a=1 (prereq a). dependents[a].append(a)? Wait loop task a, prereq a. indegree[a] += 1; dependents[a].append(a). Heap initially empty because indegree[a]=1. order empty, len order 0 < len nodes 1 -> raise ValueError. Good.
+
+Case deps = {"a": ["b"], "b": ["a"]}: nodes a,b. indegree a=1 (b), b=1 (a). no heap. raise.
+
+Case deps = {"a": ["b", "c"], "b": [], "c": []}: indegree a=2, b=0,c=0. heap [b,c]. pop b, no dependent. heap [c]. pop c, decrement a ->1? Wait a has two prereqs b,c. dependents[b] contains a, dependents[c] contains a. When pop b, indegree a from 2 to1. When pop c, from1 to0 push a. order b,c,a. Good.
+
+Case duplicates: deps={"a":["b","b"]}. nodes {a,b}. set prereqs {b}. indegree a=1, dependents[b]=[a]. b indegree0. heap [b]. pop b, indegree a 0 push a. order b,a. Valid. If we didn't dedupe, indegree a=2, dependents[b] has [a,a]? Actually loop each p in prereqs: for p in prereqs: indegree[a]+=1; dependents[p].append(task). For duplicate b, indegree a=2, dependents[b] has [a,a]. After pop b, decrement twice: first 2->1 not push; second 1->0 push. Still works if order of dependents [a,a]? Wait indegree a=2, pop b, loop over dependents[b] = [a,a], first decrement to1, second to0 push. Works. But if duplicate with same p, after first decrement not zero, after second zero. If there are two duplicates, okay. But if duplicate and another? It could still work because decrement count equals indegree count. However if we append duplicate for same p, and indegree count duplicates, it works. But if p appears multiple times, after first not zero, after second zero. That's fine. But if there are multiple prereqs, duplicates could cause indegree count > unique. Still decrement exactly number of occurrences. But if p appears twice and q once, indegree=3. dependents[p]=[a,a], dependents[q]=[a]. Pop p decrement twice, q decrement once ->0. Works. So dedupe not strictly needed. But if p appears duplicate and q not processed yet? okay. However cycle? no.
+
+But consider p appears duplicate and task a also depends on q; indegree=3. dependents[p]=[a,a], dependents[q]=[a]. If p processed, after first a indegree 2, after second 1. q processed, a 0. Good. So no need dedupe. But if duplicate p and p not processed? eventually. So can just iterate prereqs as given. But if prereqs list contains duplicate, indegree counts duplicates. This is fine as long as dependents has same count. The order still valid because a waits for all occurrences? Actually after p is output, all duplicate occurrences satisfied. But a's indegree only reaches zero after all duplicate decrements from p and q. Since p's dependents list has a twice, decrement twice. Good.
+
+Potential issue: If a task has dependency list containing a task that is not a key, and also same task appears as key? no.
+
+Need maybe use set for nodes. But when building indegree, if task not in nodes? task is key, so in nodes. If prereq not in nodes? nodes includes all values. Good.
+
+Let's consider alternative: Could define indegree for each node as number of incoming edges? We need "task depends on list", so edge from dependency to task. Indegree of task = number of dependencies. Yes.
+
+Tie-breaking: "among the tasks available at the same time always pick the alphabetically smallest." Using min-heap. Need ensure heap initialized with all indegree 0 nodes sorted. heapq.heapify.
+
+Implementation code:
+
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    nodes = set(deps.keys())
+    for lst in deps.values():
+        nodes.update(lst)
+    indegree = {node: 0 for node in nodes}
+    dependents = {node: [] for node in nodes}
+    for task, prereqs in deps.items():
+        for p in prereqs:
+            indegree[task] += 1
+            dependents[p].append(task)
+    heap = [node for node in nodes if indegree[node] == 0]
+    heapq.heapify(heap)
+    order = []
+    while heap:
+        node = heapq.heappop(heap)
+        order.append(node)
+        for dependent in dependents[node]:
+            indegree[dependent] -= 1
+            if indegree[dependent] == 0:
+                heapq.heappush(heap, dependent)
+    if len(order) != len(nodes):
+        raise ValueError("cycle")
+    return order
+
+Need check: If prereqs contains duplicate, indegree[task] increments each. dependents[p].append(task) each. Good.
+
+But wait: For a task with no dependencies, indegree remains 0. For a task that is only a dependency but not key, indegree 0. Good.
+
+Potential bug: If deps has task with dependency list containing task itself, indegree[task] increments, dependents[task].append(task). Heap doesn't contain task. order length < nodes -> raise. Good.
+
+Potential bug: If a task has dependency on a task that is not in nodes? nodes includes all values. okay.
+
+Potential bug: If deps has task that is not a key? impossible, keys.
+
+Need think about "deps maps each task to the list of tasks it depends on (which may not appear as keys)." Means values may contain tasks not keys. We handle.
+
+Need consider if a task appears as dependency but also has its own dependencies? If it appears as value but not key, no dependencies. If it appears as key, it has deps. If a task is not key but appears as value, indegree 0. Good.
+
+Need maybe use type hints. The signature given: def topo_sort(deps: dict[str, list[str]]) -> list[str]:. We can include.
+
+Need return only code in single block. We can include import heapq inside block.
+
+Need ensure no extra text. Use code block.
+
+But let's double-check lexicographic tie-breaking with min-heap. Suppose nodes a,b,c. deps = {"a": ["c"], "b": ["c"]}. indegree a=1,b=1,c=0. heap [c]. pop c, decrement a,b ->0, push a,b. heap [a,b]. pop a, then b. order c,a,b. Is that valid? c before a,b. a,b no dependencies between. Among available after c: a,b choose a. Yes. But is there any scenario where choosing alphabetically smallest available at each step yields different from standard lexicographically smallest topological order? Yes. Heap works.
+
+Need maybe use sorted set? Heap is fine.
+
+Potential issue: If there are nodes with indegree 0 but not yet discovered? All nodes known.
+
+Potential issue: If deps contains a task with empty list, and another task depends on it. It is indegree 0. It can be output. Good.
+
+Potential issue: If deps is None? Not specified.
+
+Need maybe handle duplicate dependencies by using set? We decided not necessary. But let's test with duplicates in code mentally:
+
+deps = {"a": ["b", "b"]}
+nodes = {a,b}
+indegree = {a:0,b:0}
+loop task a, p b: indegree[a]=1; dependents[b]=[a]; p b: indegree[a]=2; dependents[b]=[a,a].
+heap = [b] (a indegree2, b0)
+pop b: order [b]; for dependent in [a,a]: first indegree[a]=1; not 0; second indegree[a]=0; push a.
+pop a: order [b,a]; len 2. valid. If there was also c depends on b? dependents[b] = [a,a,c]? Wait if c depends on b, dependents[b] includes c. Pop b: for a: decrement twice; for c: decrement once -> push c. But order: b, then after b, available c? and a? Let's simulate: indegree a=2, c=1. Pop b: a decremented to1, then to0 push a; c decremented to0 push c. heap has [a,c]? Actually push a then c, heap order a,c. pop a, then c. order b,a,c. Is c available at same time as a? After b processed, both a and c have all deps satisfied? a deps b (duplicated) satisfied; c deps b satisfied. So available a,c. Alphabetically a before c. Good.
+
+Potential issue: If a task has duplicate dependency on b and also c depends on b. dependents[b] = [a,a,c]. When processing b, we decrement a twice and c once. The order of decrements within loop could affect heap pushes. Suppose after first a decrement from 2 to1; second a to0 push a; c from1 to0 push c. Heap has a,c. Good. If order c then a, after c decrement push c; then a push a. heap [a,c]? Actually if push c then a, heap will pop a then c because a<c. So fine. If a > c? Let's test: a=z, c=b. dependents[b] = [z,z,b]. Pop b: z decremented twice: first from2 to1; second from1 to0 push z. b from1 to0 push b. heap has [b,z]? Actually push z then b, heap pop b then z because b<z. That means after b processed, available b and z? Wait z depends on b (duplicate) and b is independent? c=b is task b? Let's rename: task x depends on b twice; task b? Actually b is the dependency node, also a task? We have node b with indegree0. Task x depends on b. Task c depends on b. After b processed, x and c become available. Among them choose alphabetically smallest. If x=z, c=b, choose b then z. Our heap after processing b: push x (z) when its indegree reaches 0; push c (b) when its indegree reaches 0. Heap contains b,z; pop b then z. Good.
+
+Need maybe if a task has duplicate dependency on same node, and another task depends on that node, the order of decrementing could affect which becomes available earlier? But all decrements happen when node processed. After processing node, all dependents' indegree decremented. Some may become zero. The heap order independent.
+
+Need check if using `for dependent in dependents[node]:` and decrementing; if a dependent's indegree becomes 0, push. If there are duplicates for same dependent, it might become zero on second duplicate. The first duplicate decrement not zero, second zero. So push once. Good. If there are duplicates and also other dependencies, it won't become zero until all. Good.
+
+Potential issue: If a task has duplicate dependency on node p, and p is processed, after first duplicate decrement indegree from 2 to1; after second to0 push. But if there is another node q also dependency of same task not processed, indegree initially maybe 3 (p,p,q). After p processed: first ->2, second ->1. Not zero. q later ->0 push. Good.
+
+Need maybe if deps contains task with empty list and also appears as dependency? no.
+
+Need maybe cycle detection if len(order) != len(nodes). We raise ValueError. Should we include message? Not required. Could raise ValueError("cycle") or ValueError. The prompt says Raise ValueError if there is a cycle. Any ValueError okay. We can `raise ValueError`.
+
+Need maybe use `heapq` imported. Could avoid import by using sorted list? But heapq is fine.
+
+Need ensure code block only. The final answer should be a single block with Python code. No explanation.
+
+Let's consider if there is any subtlety: "deps maps each task to the list of tasks it depends on (which may not appear as keys)." Could mean the dict values are lists of tasks that the key depends on. So the key depends on each item. Yes.
+
+"Return all tasks in a valid order (each task after its dependencies); among the tasks available at the same time always pick the alphabetically smallest." This is exactly Kahn's algorithm with min-heap.
+
+Potential alternative: We could compute nodes as all keys and all values. But what about a task that is a dependency but not a key and also not in any value? impossible.
+
+Need maybe handle if deps has key with list containing a task that is not in nodes? nodes includes all values. Good.
+
+Need maybe use `dict[str, list[str]]` type hint requires Python 3.9+. The prompt uses that. We'll include.
+
+Potential issue: If there are no tasks, `nodes = set()`, `indegree = {}`, `dependents = {}`, heap empty, order empty, len order 0 == len nodes 0, return [].
+
+Potential issue: If deps has a task with dependency list containing duplicate of a task that is also a key and has its own dependencies. Example deps = {"a": ["b", "b"], "b": []}. nodes {a,b}. indegree a=2, b=0. heap [b]. pop b, dependents[b]=[a,a]. decrement a twice ->0 push a. order b,a. Good.
+
+Potential issue: If deps = {"a": ["b"], "b": ["a"]} cycle. indegree a=1,b=1. heap empty. order length 0 < 2 raise. Good.
+
+Potential issue: If deps = {"a": ["b"], "b": ["c"], "c": []}. nodes a,b,c. indegree a=1,b=1,c=0. heap [c]. pop c, dependents[c]=[b] (since b depends on c). decrement b to0 push b. pop b, dependents[b]=[a] (a depends on b). decrement a to0 push a. order c,b,a. Is that valid? a depends on b, b depends on c. c before b before a. Good. Among available initially c only. After c, b available. After b, a. Good.
+
+Potential issue: If deps = {"b": ["c"], "a": ["c"], "c": []}. nodes a,b,c. indegree a=1,b=1,c=0. heap [c]. pop c, dependents[c]=[b,a]? Actually loop task b p c -> dependents[c].append(b); task a p c -> dependents[c].append(a). indegree b from1 to0 push b; a from1 to0 push a. heap [a,b]? Actually push b then a, heap order a,b. pop a, then b. order c,a,b. Is that valid? a,b both depend on c. Among available after c: a,b choose a. Yes.
+
+Need maybe if task has dependency on task that appears only as key? all.
+
+Potential issue: If deps contains key with list containing task that is not in nodes? impossible.
+
+Need maybe if there is a task that appears as a dependency and also as a key, but the key has dependencies. It will be node. It may have indegree >0 if it has dependencies. It can only be output after its dependencies. That's correct: if task x appears as dependency of y, x may itself have dependencies; x must be after its dependencies. So x not initially available if indegree >0. That's correct. Example deps = {"x": ["z"], "y": ["x"]}. nodes x,y,z. indegree x=1 (z), y=1 (x), z=0. heap [z]. pop z, x indegree 0 push x. pop x, y indegree 0 push y. order z,x,y. y depends on x, x depends on z. Good. So tasks that are dependencies but have their own deps are not available until their deps satisfied. Correct.
+
+Need maybe if a task appears as dependency but not key, indegree 0. Good.
+
+Could there be a task that is not a key and not a value? no.
+
+Now, maybe the expected solution might use `graph = {node: set(deps.get(node, [])) ...}` and compute indegree. But our code fine.
+
+Need ensure no syntax errors.
+
+Let's write final code:
+
+```python
+import heapq
+from typing import List
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    nodes = set(deps.keys())
+    for lst in deps.values():
+        nodes.update(lst)
+    indegree = {node: 0 for node in nodes}
+    dependents = {node: [] for node in nodes}
+    for task, prereqs in deps.items():
+        for p in prereqs:
+            indegree[task] += 1
+            dependents[p].append(task)
+    heap = [node for node in nodes if indegree[node] == 0]
+    heapq.heapify(heap)
+    order = []
+    while heap:
+        node = heapq.heappop(heap)
+        order.append(node)
+        for dependent in dependents[node]:
+            indegree[dependent] -= 1
+            if indegree[dependent] == 0:
+                heapq.heappush(heap, dependent)
+    if len(order) != len(nodes):
+        raise ValueError("cycle")
+    return order
+```
+
+Need check: In loop `for p in prereqs: indegree[task] += 1; dependents[p].append(task)`. If prereqs contains duplicate, indegree task increments duplicate, dependents[p] gets task duplicate. Good. But if prereqs contains same p multiple times, indegree task counts duplicate. However if prereqs contains p and q, indegree task = 2. dependents[p] includes task, dependents[q] includes task. When p processed, decrement for each duplicate. If p appears twice, dependents[p] has task twice. So indegree reaches 0 after both p duplicates and q. Good.
+
+Potential issue: If prereqs contains p but p not in nodes? nodes includes all values, so p in nodes. Good.
+
+Potential issue: If deps has task with prereqs = []: indegree task 0. It is in heap. Good.
+
+Potential issue: If a task has prereq that is itself? indegree task increments, dependents[task].append(task). When task popped? It won't be popped because indegree >0. So cycle. Good.
+
+Potential issue: If a task has duplicate prereq and also another task depends on same task? no.
+
+Potential issue: If there are multiple nodes with indegree 0, heap picks smallest. Good.
+
+Need maybe not import typing. The signature uses built-in generic. Python 3.9+. If environment 3.8? The prompt uses dict[str, list[str]], so likely 3.9+. We can omit import typing. But if we include `from typing import List` unnecessary. We can omit.
+
+Need final answer only code block. Should we include code block with no extra? Yes.
+
+Let's consider if there is a possibility that `nodes.update(lst)` where lst is a list of strings. Good.
+
+Could there be a task that is a dependency but not a key, and also appears in deps as key? no issue.
+
+Potential improvement: Use `prereqs = list(dict.fromkeys(prereqs))`? Not needed.
+
+Let's test more complex:
+
+deps = {
+    "d": ["b", "c"],
+    "b": ["a"],
+    "c": ["a", "b"],
+    "a": []
+}
+Nodes a,b,c,d.
+Edges: b->? Actually b depends on a: a->b. c depends on a,b: a->c, b->c. d depends on b,c: b->d, c->d.
+Indegree: a0, b1, c2, d2.
+Heap [a]. pop a: dependents[a] = [b,c]? Let's build:
+task b prereqs [a]: indegree b=1; dependents[a].append(b)
+task c prereqs [a,b]: indegree c=2; dependents[a].append(c); dependents[b].append(c)
+task d prereqs [b,c]: indegree d=2; dependents[b].append(d); dependents[c].append(d)
+Heap [a]. pop a: b indegree 0 push b; c indegree 1 (still needs b). heap [b]. pop b: c indegree 0 push c; d indegree 1 (needs c). heap [c]. pop c: d indegree 0 push d. order a,b,c,d. Is valid? d depends b,c, both before. Among available after a: b only? c needs b, so b. After b: c and? d needs c too, so c. Good.
+
+Tie: deps = {"a": [], "b": []} nodes a,b. indegree both 0. heap [a,b]. pop a, then b. order a,b. "among tasks available at same time pick alphabetically smallest" yes.
+
+Need maybe if a task has no dependencies but is not a key? nodes includes. heap includes.
+
+Potential issue: If deps is not a dict? not.
+
+Need maybe if there is a cycle but also some nodes processed. The code processes some nodes, then heap empty, order length < nodes, raise. Good. But if cycle includes some nodes, could there be nodes left with indegree >0. raise. Good.
+
+Need maybe if there is a cycle but also a node with indegree 0 that is not in cycle, processed. Then raise. Fine.
+
+Potential issue: If there is a cycle and we use heap, we might push a node multiple times? We only push when indegree becomes 0. Since indegree decremented monotonically. A node's indegree can become 0 exactly once. So no duplicate. If duplicates in dependents cause indegree decremented multiple times from same node, it may reach 0 on last duplicate. It won't be pushed earlier. So no duplicate. Good.
+
+Potential issue: If a node has indegree 0 initially and also appears as dependent of some node? That would mean indegree >0? Actually if a node has indegree 0, no incoming edges, so it cannot be dependent of any node? Wait indegree counts prerequisites of task. If task has no prerequisites, indegree 0. It could still be a dependent of some node? That would mean some node p has task as dependent? That would imply task depends on p, so task has prerequisite p, indegree >0. Contradiction. So no.
+
+Need maybe if deps has task with prereq list containing a task that is also a key but has indegree 0. okay.
+
+Now, final answer should be code only in single block. I'll output code block. Ensure no extra text.
+
+Let's consider if we need to include `from typing import ...`? No.
+
+Potential issue: The prompt says "Write in Python the function topo_sort(deps: dict[str, list[str]]) -> list[str]." Could require exactly that signature. We'll include.
+
+Potential issue: The code block might be parsed; they want "Return only the Python code in a single block." So I'll provide:
+
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    ...
+```
+
+Need not include `from typing`.
+
+Let's double-check with a tricky duplicate cycle:
+
+deps = {"a": ["b", "b"], "b": ["a"]}
+nodes {a,b}
+indegree a=2? Wait task a prereqs b,b => indegree a=2; task b prereq a => indegree b=1.
+heap empty. raise. Good.
+
+deps = {"a": ["b", "b"], "b": []}
+indegree a=2, b=0.
+heap [b]. pop b. dependents[b]=[a,a]. indegree a: first 2->1, second 1->0 push a. order b,a. Good.
+
+Potential issue: If a task has duplicate prereq and also another task depends on same task, and after processing the prereq, the duplicate task becomes zero and is pushed; the other task maybe also becomes zero. The heap order will choose smallest among all available. Good.
+
+Need maybe if there is a task with no dependencies but not a key and also appears as a value, nodes includes. indegree 0. It may be pushed. Good.
+
+I think ready.
+
+But let's think if there is an alternative interpretation: "deps maps each task to the list of tasks it depends on" Could mean the list contains tasks that depend on the key? Usually "A depends on B" means A has prerequisite B. So key depends on items. We used that. If they meant "list of tasks it is a dependency for"? The phrase "each task to the list of tasks it depends on" clearly key depends on those. So correct.
+
+Need maybe if "which may not appear as keys" means the list may contain tasks that are not keys. We included.
+
+Potential issue: If a task appears in deps values but not keys, and also has dependencies? Not possible because no entry. So no.
+
+Need maybe if there is a task that is a key but has empty list, and also appears in values? It has no deps.
+
+All good.
+
+Let's consider if we need to handle recursion? no.
+
+Potential issue: The function name `topo_sort` maybe expected to raise ValueError with no message? We can `raise ValueError`. The prompt says raise ValueError if cycle. We can `raise ValueError("cycle")` acceptable. But maybe tests check `pytest.raises(ValueError)` only. fine.
+
+Need maybe if there is a cycle, but order length < nodes. We raise. Good.
+
+Potential issue: If there is a cycle and also a node with indegree 0, heap processes some nodes, order length maybe < nodes. raise.
+
+Potential issue: If deps has self-loop and also other nodes: deps = {"a": ["a"], "b": []}. nodes {a,b}. indegree a=1, b=0. heap [b]. pop b, order [b], heap empty, len order 1 < 2 raise. Good.
+
+Potential issue: If deps = {"a": ["b"], "b": ["a"], "c": []}. nodes a,b,c. indegree a=1,b=1,c=0. heap [c]. pop c, order [c], heap empty, len 1 <3 raise. Good.
+
+Need maybe if there is a cycle but also a node that depends on cycle, not processed. raise.
+
+Now, final. Ensure no extra.
+=== ANSWER ===
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    nodes = set(deps.keys())
+    for lst in deps.values():
+        nodes.update(lst)
+
+    indegree = {node: 0 for node in nodes}
+    dependents = {node: [] for node in nodes}
+
+    for task, prereqs in deps.items():
+        for p in prereqs:
+            indegree[task] += 1
+            dependents[p].append(task)
+
+    heap = [node for node in nodes if indegree[node] == 0]
+    heapq.heapify(heap)
+
+    order = []
+    while heap:
+        node = heapq.heappop(heap)
+        order.append(node)
+
+        for dependent in dependents[node]:
+            indegree[dependent] -= 1
+            if indegree[dependent] == 0:
+                heapq.heappush(heap, dependent)
+
+    if len(order) != len(nodes):
+        raise ValueError("cycle")
+
+    return order
+```

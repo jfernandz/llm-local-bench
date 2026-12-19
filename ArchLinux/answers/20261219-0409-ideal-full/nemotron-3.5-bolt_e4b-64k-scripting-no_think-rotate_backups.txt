@@ -1,0 +1,41 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Find all backup files matching the pattern and sort them by date (oldest first)
+# Then skip the first N-3 files (where N is the total count) and delete the rest.
+
+# Get all matching files and sort them by date (oldest first)
+# The format YYYY-MM-DD ensures lexicographical sorting is chronological.
+BACKUPS=$(ls -1 backups/backup-*-*.tar | sort)
+
+# Count the total number of backups
+COUNT=$(echo "$BACKUPS" | wc -l)
+
+# Determine how many to keep (the 3 most recent)
+KEEP=3
+
+# If there are 3 or fewer backups, do nothing
+if [ "$COUNT" -le "$KEEP" ]; then
+    echo "Fewer than $KEEP backups found. No files deleted."
+    exit 0
+fi
+
+# Calculate how many to delete
+TO_DELETE=$((COUNT - KEEP))
+
+# Get the first $TO_DELETE lines (the oldest ones)
+FILES_TO_DELETE=$(echo "$BACKUPS" | head -n "$TO_DELETE")
+
+echo "Found $COUNT backups. Keeping the 3 most recent. Deleting $TO_DELETE oldest backups."
+
+# Loop through the files identified for deletion and remove them
+while IFS= read -r file; do
+    if [ -f "$file" ]; then
+        rm "$file"
+        echo "Deleted: $file"
+    fi
+done <<< "$FILES_TO_DELETE"
+```

@@ -1,0 +1,173 @@
+=== REASONING ===
+Thinking Process:
+
+1.  **Understanding the Goal:** Implement a `justify(words, width)` function that takes a list of words and a target `width`. It must return a list of strings (lines) where each line is exactly `width` characters long, following specific justification rules.
+
+2.  **Constraints & Rules:**
+    *   Lines must hold maximum possible words.
+    *   Standard justification (multiple words): Spaces are distributed as evenly as possible. If uneven, extra spaces go to the leftmost gaps.
+    *   Single-word lines: Left-aligned (one space padding on the right).
+    *   Last line: Left-aligned (one space padding on the right), even if it contains multiple words (but usually, it's just the remaining words).
+
+3.  **Algorithm Structure:**
+    *   Iterate through the words, forming lines dynamically.
+    *   Determine how many words fit in a line (`L`).
+    *   Calculate the length of words (`W_len`).
+    *   Calculate the total spaces needed (`S_total = width - W_len`).
+    *   Calculate the number of gaps between words (`G = L - 1`).
+    *   Determine base space per gap (`base_space = S_total // G`).
+    *   Determine extra spaces (`extra_spaces = S_total % G`).
+    *   Construct the line string, adding `base_space + 1` (or `base_space + 2` if we count the mandatory one space) plus the `extra_spaces` to the leftmost gaps. Wait, standard justification requires *at least* one space.
+
+    *   *Refining Space Calculation:*
+        *   Length of words: `sum(len(w) for w in words_in_line)`
+        *   Spaces needed: `width - length_of_words`
+        *   Gaps: `len(words_in_line) - 1`
+        *   Total spaces = `S_total`.
+        *   Base space per gap (minimum 1): `base = S_total // G`.
+        *   Extra spaces: `extra = S_total % G`.
+        *   The spacing must be `base + 1` (if base >= 1).
+        *   Wait, if `S_total = 4` and `G = 2`. Base = 2. Extra = 0. Spacing must be 2. (2 + 2 = 4).
+        *   If `S_total = 5` and `G = 2`. Base = 2. Extra = 1. Spacing must be 3 (left), 2 (right). (3 + 2 = 5).
+
+    *   *Handling Edge Cases:*
+        *   Case 1: Single word (`L=1`). Must be left-aligned (1 space padding).
+        *   Case 2: Last line (regardless of word count). Must be left-aligned (1 space between words, padding on right).
+
+4.  **Implementation Details (Looping):**
+
+    *   Initialize `result = []`.
+    *   Use a pointer/index `i = 0`.
+    *   While `i < len(words)`:
+        *   Determine the maximum number of words `k` starting from `i` that fit within `width`.
+        *   Calculate the length: `sum(len(words[j]) for j in range(i, i + k)) + (k - 1)`.
+        *   Stop when the length exceeds `width`.
+        *   Extract the current line's words: `current_words = words[i : i + k]`.
+        *   Check if this is the last line (`i + k == len(words)`).
+        *   Check if it's a single word (`k == 1`).
+
+        *   **If Last Line or Single Word:**
+            *   Join with single spaces.
+            *   Pad with spaces: `line = " ".join(current_words) + " " * (width - len(" ".join(current_words)))`.
+            *   Append `line` to `result`.
+            *   Move pointer: `i += k`.
+        *   **If Standard Justification (Middle Line):**
+            *   `L = k`.
+            *   `W_len = sum(len(w) for w in current_words)`.
+            *   `S_total = width - W_len`.
+            *   `G = L - 1`.
+            *   `base_space = S_total // G`.
+            *   `extra_spaces = S_total % G`.
+            *   Construct the line: Start with the first word. Iterate through remaining gaps. Append `base_space + 1` or `base_space + 2` based on `extra_spaces`.
+            *   Append `line` to `result`.
+            *   Move pointer: `i += k`.
+
+5.  **Refinement on Word Grouping (Optimization):**
+    Instead of calculating `k` dynamically inside the loop, we can iterate and build a potential group until the length exceeds `width`.
+
+    *   `i = 0`
+    *   While `i < len(words)`:
+        *   `start_index = i`
+        *   `current_length = 0`
+        *   `k = 0`
+        *   While `i + k < len(words)`:
+            *   `next_word = words[i + k]`
+            *   `length_needed = len(next_word)`
+            *   If `k > 0`: `length_needed += 1` (for the space)
+            *   If `current_length + length_needed <= width`:
+                *   `current_length += length_needed`
+                *   `k += 1`
+            *   Else:
+                *   Break
+        *   `current_words = words[i : i + k]`
+        *   (Apply justification logic using `current_words`)
+        *   `i += k`
+
+6.  **Testing Edge Cases (Mental Check):**
+    *   `words = ["This", "is", "an"], width = 16`
+        *   Line 1: ["This", "is", "an"]. Words len: 4 + 2 + 2 = 8. Gaps = 2. Needed spaces = 16 - 8 = 8.
+        *   Base = 8 // 2 = 4. Extra = 0.
+        *   Line: "This" + (4 spaces) + "is" + (4 spaces) + "an". Length 16.
+    *   `words = ["a", "b", "c"], width = 5`
+        *   Line 1: ["a", "b"]. Words len: 1 + 1 = 2. Gaps = 1. Needed spaces = 5 - 2 = 3.
+        *   Base = 3 // 1 = 3. Extra = 0.
+        *   Line: "a" + (3 spaces) + "b". Length 5.
+        *   Remaining: ["c"].
+        *   Line 2 (Last/Single): "c" + (4 spaces). Length 5.
+    *   `words = ["hello"], width = 10`
+        *   Line 1 (Single/Last): "hello" + (5 spaces). Length 10.
+
+7.  **Code Implementation (Python):** (Focus on clean structure and handling the specific justification logic.) (Self-correction: Ensure the loop for grouping works perfectly.)
+
+The structure looks solid. I will implement the code adhering strictly to the required output format (only the Python code block).
+=== ANSWER ===
+def justify(words: list[str], width: int) -> list[str]:
+    result = []
+    n = len(words)
+    i = 0
+
+    while i < n:
+        # Determine how many words fit in the current line
+        start_index = i
+        current_length = 0
+        k = 0
+        
+        # Check potential words up to the limit
+        while i + k < n:
+            word = words[i + k]
+            length_needed = len(word)
+            
+            # Space needed between words (1 space)
+            if k > 0:
+                length_needed += 1
+            
+            if current_length + length_needed <= width:
+                current_length += length_needed
+                k += 1
+            else:
+                break
+        
+        current_words = words[start_index : start_index + k]
+        num_words = len(current_words)
+
+        # Check if this is the last line OR if it's a single-word line
+        is_last_line = (start_index + k == n)
+        is_single_word = (num_words == 1)
+
+        if is_last_line or is_single_word:
+            # Left alignment: single space between words, padding on the right
+            line = " ".join(current_words)
+            padding = width - len(line)
+            result.append(line + " " * padding)
+        else:
+            # Standard justification (middle lines)
+            
+            # Total length occupied by words
+            word_length = sum(len(w) for w in current_words)
+            # Total spaces needed
+            total_spaces = width - word_length
+            # Number of gaps between words
+            gaps = num_words - 1
+            
+            # Base spaces per gap (minimum 1, but standard justification handles distribution)
+            base_space = total_spaces // gaps
+            extra_spaces = total_spaces % gaps
+            
+            # Construct the justified line
+            line_parts = [current_words[0]]
+            
+            for j in range(1, num_words):
+                space_count = base_space
+                # Leftmost gaps get the extra spaces
+                if j - 1 < extra_spaces:
+                    space_count += 1
+                
+                line_parts.append(" " * space_count)
+                line_parts.append(current_words[j])
+            
+            result.append("".join(line_parts))
+
+        # Move index forward
+        i += k
+
+    return result

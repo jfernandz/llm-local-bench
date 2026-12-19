@@ -1,0 +1,64 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def compare_versions(a: str, b: str) -> int:
+    def parse(version_str: str):
+        # Split version into base, prerelease, and build metadata
+        # Build metadata is ignored per spec
+        main_part = version_str.split('+')[0]
+        parts = main_part.split('-', 1)
+        base_str = parts[0]
+        prerelease_str = parts[1] if len(parts) > 1 else None
+        
+        # Parse MAJOR.MINOR.PATCH
+        base_nums = [int(x) for x in base_str.split('.')]
+        
+        prerelease_parts = []
+        if prerelease_str:
+            for p in prerelease_str.split('.'):
+                if p.isdigit():
+                    # Numeric identifier
+                    prerelease_parts.append((int(p), 0)) # type 0 = numeric
+                else:
+                    # Alphanumeric identifier
+                    prerelease_parts.append((p, 1)) # type 1 = alphanumeric
+        
+        return base_nums, prerelease_parts
+
+    base_a, pre_a = parse(a)
+    base_b, pre_b = parse(b)
+
+    # 1. Compare MAJOR.MINOR.PATCH
+    for n1, n2 in zip(base_a, base_b):
+        if n1 > n2: return 1
+        if n1 < n2: return -1
+    
+    # If base version is equal, handle presence of prerelease
+    # A version with a prerelease is lower than the same version without it
+    if pre_a is None and pre_b is not None:
+        return 1
+    if pre_a is not None and pre_b is None:
+        return -1
+    if pre_a is None and pre_b is None:
+        return 0
+    
+    # 2. Compare prerelease identifiers
+    # Identifiers are compared one by one
+    for (val_a, type_a), (val_b, type_b) in zip(pre_a, pre_b):
+        if type_a != type_b:
+            # Numeric ones are always lower than alphanumeric ones
+            return -1 if type_a == 0 else 1
+        if val_a != val_b:
+            return 1 if val_a > val_b else -1
+            
+    # 3. If all common identifiers are equal, the one with more identifiers wins
+    if len(pre_a) > len(pre_b):
+        return 1
+    if len(pre_a) < len(pre_b):
+        return -1
+        
+    return 0
+```

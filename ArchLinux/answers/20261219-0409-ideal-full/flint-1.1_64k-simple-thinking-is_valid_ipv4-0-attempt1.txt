@@ -1,0 +1,87 @@
+=== REASONING ===
+We need to write a Python function is_valid_ipv4(s) that checks if s is a valid IPv4 address in dotted decimal notation. Conditions: no leading zeros, no spaces, no signs. So the string must be exactly four numbers separated by dots, each number from 0 to 255, without leading zeros (except "0" itself is allowed). Also no spaces anywhere, no plus/minus signs. So we need to parse the string, split by '.', ensure exactly 4 parts, each part is a string of digits only (no sign, no spaces), and check that if the part length > 1, it doesn't start with '0', and the integer value is between 0 and 255. Also the string should not have any other characters like spaces. So we can use regex or manual checks. We'll implement simply.
+
+We'll check: if not isinstance(s, str): return False (maybe not needed but good). Then strip? No, spaces not allowed anywhere. So we can just check that all characters are digits and dots, and then split.
+
+Simpler: use regex: ^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$ but need to ensure no leading zeros: the pattern for numbers: 0-255, no leading zeros. The pattern for numbers without leading zeros: 0, or 1-9, or 10-99 (no leading zero), or 100-199, or 200-249, or 250-255. Actually the regex for numbers from 0 to 255 without leading zeros: (?:0|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-5])? That's messy.
+
+Better to write a function that checks each part.
+
+I'll implement:
+
+def is_valid_ipv4(s):
+    # Check type
+    if not isinstance(s, str):
+        return False
+    # Check no spaces or other invalid characters? We can just split by '.' and check each part is numeric and valid.
+    parts = s.split('.')
+    if len(parts) != 4:
+        return False
+    for part in parts:
+        # part must be a string of digits, no sign, no spaces.
+        if not part.isdigit():  # isdigit ensures only digits (but also allows unicode digits? We'll use all(c in '0123456789' for c in part) to be strict.
+            return False
+        # Check leading zeros: if len(part) > 1 and part[0] == '0': return False
+        if len(part) > 1 and part[0] == '0':
+            return False
+        # Check value 0-255
+        val = int(part)
+        if val < 0 or val > 255:
+            return False
+    return True
+
+But isdigit allows digits from other scripts; we need ASCII digits only. So we can check if all characters in '0123456789'. Also, we should check that part is not empty. int('') would error, but we already checked isdigit? Actually empty string is not isdigit, so it's fine. Also, we need to ensure no spaces anywhere: the split will handle dots, but spaces within a part would cause isdigit to fail. Also, spaces outside? e.g., "1.2.3.4 " would have parts maybe? Actually split by '.' would produce last part "4 " which is not digit, so fails. So that's good.
+
+We also need to ensure no signs: "+1.2.3.4" would have part "+1", isdigit false.
+
+So the function above should work. But we need to be careful: isdigit returns True for strings like "123" but also for "¹²³"? Actually isdigit returns True for superscripts? I think it returns True for characters that are digits in Unicode, like '²'? Actually '²'.isdigit() returns True? Let's check: In Python, '²'.isdigit() returns True. So we need to restrict to ASCII digits. So better to use a regex or check each char.
+
+I'll write a helper to check if string consists only of ASCII digits: all(c in '0123456789' for c in part) and part != ''.
+
+Also, we must ensure that the entire string has no other characters like letters, spaces, etc. The split and part checks will catch that.
+
+I'll implement:
+
+def is_valid_ipv4(s):
+    if not isinstance(s, str):
+        return False
+    parts = s.split('.')
+    if len(parts) != 4:
+        return False
+    for part in parts:
+        if not part:
+            return False
+        if not all(c in '0123456789' for c in part):
+            return False
+        if len(part) > 1 and part[0] == '0':
+            return False
+        if int(part) > 255:
+            return False
+    return True
+
+This covers all. We also need to check that int(part) >=0 (always if digits). So it's fine.
+
+But we also need to ensure that the string doesn't have leading/trailing spaces? For example " 1.2.3.4" would split into parts? " 1", "2", "3", "4"? Actually split('.') on " 1.2.3.4" gives [' 1', '2', '3', '4'] - first part has space, so all(c in digits) fails. So that's good. Also "1.2.3.4 " gives last part "4 " fails. So it's fine.
+
+I'll output only the code.
+
+Let's write it.
+=== ANSWER ===
+```python
+def is_valid_ipv4(s):
+    if not isinstance(s, str):
+        return False
+    parts = s.split('.')
+    if len(parts) != 4:
+        return False
+    for part in parts:
+        if not part:
+            return False
+        if not all(c in '0123456789' for c in part):
+            return False
+        if len(part) > 1 and part[0] == '0':
+            return False
+        if int(part) > 255:
+            return False
+    return True
+```

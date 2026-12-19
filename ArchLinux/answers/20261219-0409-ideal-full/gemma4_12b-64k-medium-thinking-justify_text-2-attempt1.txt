@@ -1,0 +1,331 @@
+=== REASONING ===
+*   Input: `words` (list of strings), `width` (integer).
+    *   Output: `list[str]` (list of lines of text).
+    *   Rule 1: Each line must be exactly `width` characters long.
+    *   Rule 2: Maximize words per line.
+    *   Rule 3: Spaces between words distributed as evenly as possible.
+    *   Rule 4: If spaces are uneven, extra spaces go to the left gaps.
+    *   Rule 5: Last line and lines with only one word are left-aligned (single space between words, padding on the right).
+
+    *   Iterate through the words.
+    *   Group words into lines.
+        *   A word fits on a line if `total_length + word_length + 1 <= width`.
+    *   For each line (except the last one):
+        *   Calculate `total_spaces` = `width - sum(len(word) for word in line_words)`.
+        *   Calculate `num_gaps` = `len(line_words) - 1`.
+        *   If `num_gaps == 0`, it's a single-word line (left-aligned).
+        *   Otherwise, calculate `base_spaces = total_spaces // num_gaps` and `extra_spaces = total_spaces % num_gaps`.
+        *   Distribute spaces: leftmost `extra_spaces` gaps get `base_spaces + 1`, remaining gaps get `base_spaces`.
+    *   For the last line:
+        *   Join words with a single space.
+        *   Left-pad the remaining width with spaces on the right.
+
+    *   Example: `words = ["This", "is", "an", "example", "of", "text", "justification."], width = 16`
+    *   Line 1: "This", "is", "an" -> lengths 4, 2, 2. Sum = 8. Remaining spaces = 16 - 8 = 8. Gaps = 2. Base = 8//2 = 4. Extra = 8%2 = 0. Result: "This    is    an"
+    *   Line 2: "example", "of", "text" -> lengths 7, 2, 4. Sum = 13. Remaining = 3. Gaps = 2. Base = 3//2 = 1. Extra = 3%2 = 1. Result: "example  of text" (Wait, 3 spaces total. Gap 1 gets 1+1=2. Gap 2 gets 1. "example" + "  " + "of" + " " + "text" = 7+2+2+1+4 = 16. Correct.)
+    *   Line 3: "justification." -> Length 14. Remaining = 2. Left-aligned. Result: "justification.  "
+
+    *   `words_in_line` list.
+    *   `current_line_length` track.
+    *   Loop through `words`.
+    *   Add word to line if possible.
+    *   If not, process current line, start new line.
+    *   Process the final line separately.
+
+    *   Single word line logic: `" ".join(words_in_line).ljust(width)`
+    *   Normal line logic:
+        ```python
+        num_words = len(words_in_line)
+        total_chars = sum(len(w) for w in words_in_line)
+        total_spaces = width - total_chars
+        gap_size = total_spaces // (num_words - 1)
+        extra_spaces = total_spaces % (num_words - 1)
+        
+        res = ""
+        for i in range(num_words):
+            res += words_in_line[i]
+            if i < num_words - 1:
+                spaces_to_add = gap_size + (1 if i < extra_spaces else 0)
+                res += " " * spaces_to_add
+        ```
+
+    *   Empty word list? (The prompt implies words, but let's assume words are non-empty).
+    *   Words longer than width? (Problem doesn't specify, usually assume they fit or handle as single line).
+
+    *   The prompt asks for the function.
+    *   Return only the code in a single block.
+
+    *   `["This", "is", "an", "example", "of", "text", "justification."], 16`
+    *   Line 1: `["This", "is", "an"]` -> total len 8, 8 spaces, 2 gaps. `8//2 = 4`, `8%2 = 0`. `This    is    an` (16 chars)
+    *   Line 2: `["example", "of", "text"]` -> total len 13, 3 spaces, 2 gaps. `3//2 = 1`, `3%2 = 1`. Gap 1 gets 2, Gap 2 gets 1. `example  of text` (16 chars)
+    *   Line 3: `["justification."]` -> single word, left aligned. `justification.  ` (16 chars)
+
+    Wait, let's check "extra_spaces".
+    `total_spaces` is the total number of spaces to distribute.
+    Example 2: `total_spaces` = 3. `num_gaps` = 2.
+    `gap_size` = 3 // 2 = 1.
+    `extra_spaces` = 3 % 2 = 1.
+    Gap 0 (before "of"): `1 + 1 = 2`.
+    Gap 1 (before "text"): `1 + 0 = 1`.
+    Sum: 2 + 1 = 3. Correct.
+
+    ```python
+    def justify(words: list[str], width: int) -> list[str]:
+        res = []
+        current_line = []
+        current_len = 0
+        
+        for word in words:
+            # current_len + len(word) + len(current_line) 
+            # (len(current_line) is the number of spaces needed between words)
+            if current_len + len(word) + len(current_line) <= width:
+                current_line.append(word)
+                current_len += len(word)
+            else:
+                # Process current_line
+                if len(current_line) == 1:
+                    res.append(current_line[0].ljust(width))
+                else:
+                    total_spaces = width - current_len
+                    gap_size = total_spaces // (len(current_line) - 1)
+                    extra = total_spaces % (len(current_line) - 1)
+                    
+                    line_str = ""
+                    for i in range(len(current_line) - 1):
+                        line_str += current_line[i]
+                        line_str += " " * (gap_size + (1 if i < extra else 0))
+                    line_str += current_line[-1]
+                    res.append(line_str)
+                
+                current_line = [word]
+                current_len = len(word)
+        
+        # Last line
+        if current_line:
+            res.append(" ".join(current_line).ljust(width))
+            
+        return res
+    ```
+
+    Wait, the `current_len` logic is slightly off in my thought. `current_len` should only track the sum of word lengths. The spaces are added only during line construction.
+    Actually, `current_len + len(word) + len(current_line)` works because `len(current_line)` is exactly the number of spaces required if every word had exactly one space between them.
+
+    Correct logic:
+    `if current_len + len(word) + len(current_line) <= width:`
+    Where `current_len` is `sum(len(w) for w in current_line)`.
+    Actually, if `current_line` has 1 word, `len(current_line)` is 1, but we need 0 spaces. 
+    Wait, let's re-evaluate.
+    If `current_line` is `["This"]`, `current_len` is 4.
+    Next word is `"is"`. `4 + 2 + 1 = 7`. 7 <= 16. `current_line` becomes `["This", "is"]`.
+    Next word is `"an"`. `6 + 2 + 2 = 10`. 10 <= 16. `current_line` becomes `["This", "is", "an"]`.
+    Next word is `"example"`. `8 + 7 + 3 = 18`. 18 > 16.
+    So `current_line` `["This", "is", "an"]` is finished.
+
+    Check: `len(current_line)` represents the number of spaces needed if each word had exactly 1 space between them.
+    If `current_line` has $k$ words, it needs $k-1$ spaces.
+    So `current_len + len(word) + len(current_line)`:
+    For `current_line = ["This"]`, `current_len = 4`. `len(current_line) = 1`.
+    `4 + 2 + 1 = 7`. Correct.
+    Wait, if there is only 1 word, `len(current_line)` is 1, but we need 0 spaces.
+    Actually, for the *next* word, we need a space.
+    Let's trace:
+    `current_line = []`, `current_len = 0`
+    1. Word "This": `0 + 4 + 0 <= 16`? Yes. `current_line = ["This"]`, `current_len = 4`.
+    2. Word "is": `4 + 2 + 1 <= 16`? Yes. `current_line = ["This", "is"]`, `current_len = 6`.
+    3. Word "an": `6 + 2 + 2 <= 16`? Yes. `current_line = ["This", "is", "an"]`, `current_len = 8`.
+    4. Word "example": `8 + 7 + 3 <= 16`? No. (8+7+3=18).
+    This works. Because `len(current_line)` is the number of spaces required to join the words already in `current_line` *plus* one more space for the new word.
+
+    Actually, it's simpler:
+    `current_len` = sum of word lengths.
+    `num_words` = number of words in `current_line`.
+    If we add a new word:
+    New length = `current_len` + `len(new_word)` + `num_words`.
+    Wait, if `num_words` is 0, `current_len + len(word)` is the new length.
+    If `num_words` is 1, `current_len + len(word) + 1` is the new length.
+    If `num_words` is 2, `current_len + len(word) + 2` is the new length.
+    Yes, `len(current_line)` works as the number of spaces.
+
+    One edge case: The last word of a line.
+    When `current_line` is `["This", "is", "an"]`, and we try to add `"example"`.
+    `current_len` (8) + `len("example")` (7) + `len(current_line)` (3) = 18.
+    `18 > 16`.
+    So `current_line` stays `["This", "is", "an"]`.
+    We process it.
+    `num_words = 3`, `current_len = 8`.
+    `total_spaces = 16 - 8 = 8`.
+    `gap_size = 8 // 2 = 4`.
+    `extra = 8 % 2 = 0`.
+    Line: `This` + `    ` + `is` + `    ` + `an`.
+
+    Perfect.
+
+    Wait, one more check. `current_line` = `["example"]` (single word).
+    `current_len` = 7.
+    When `current_line` is finished, `len(current_line) == 1`.
+    `res.append(current_line[0].ljust(width))` -> `example         `.
+
+    Wait, if the last line is `["justification."]`.
+    The loop finishes.
+    `if current_line:`
+    `res.append(" ".join(current_line).ljust(width))`
+    `"justification.".ljust(16)` -> `"justification.  "`.
+    Perfect.
+
+    One small detail: the prompt says "Lines with a single word and the last line are left-aligned".
+    My logic:
+    If a line has only one word (and it's not the last line), it's left-aligned.
+    If it's the last line, it's left-aligned.
+    My code:
+    - If `len(current_line) == 1` (middle of list): `current_line[0].ljust(width)`
+    - If `current_line` (last line): `" ".join(current_line).ljust(width)`
+    This covers both.
+
+    Final code structure:
+    ```python
+    def justify(words: list[str], width: int) -> list[str]:
+        res = []
+        current_line = []
+        current_len = 0
+        for word in words:
+            if current_len + len(word) + len(current_line) <= width:
+                current_line.append(word)
+                current_len += len(word)
+            else:
+                if len(current_line) == 1:
+                    res.append(current_line[0].ljust(width))
+                else:
+                    total_spaces = width - current_len
+                    gap_size = total_spaces // (len(current_line) - 1)
+                    extra = total_spaces % (len(current_line) - 1)
+                    line_str = ""
+                    for i in range(len(current_line) - 1):
+                        line_str += current_line[i]
+                        line_str += " " * (gap_size + (1 if i < extra else 0))
+                    line_str += current_line[-1]
+                    res.append(line_str)
+                current_line = [word]
+                current_len = len(word)
+        if current_line:
+            res.append(" ".join(current_line).ljust(width))
+        return res
+    ```
+
+    Actually, there is a small bug in my manual trace.
+    If `current_line` is `["This", "is", "an"]`, `current_len` is 8.
+    `len(current_line)` is 3.
+    `current_len + len(word) + len(current_line)` is `8 + 7 + 3 = 18`.
+    But wait, the number of spaces between words is `len(current_line) - 1`.
+    Wait, if we have 3 words, we have 2 spaces.
+    So the check should be `current_len + len(word) + (len(current_line)) <= width`?
+    Let's re-trace.
+    `current_line = ["This"]` (len 1). `current_len` = 4.
+    Next word "is": `4 + 2 + 1 = 7`.
+    Is this 7 the length of `"This is"`? Yes.
+    Next word "an": `6 + 2 + 2 = 10`.
+    Is this 10 the length of `"This is an"`? Yes.
+    Next word "example": `8 + 7 + 3 = 18`.
+    Is this 18 the length of `"This is an example"`? Yes.
+    So `len(current_line)` correctly represents the number of spaces needed if we were to add one more word to the current list (since `len(current_line)` words will have `len(current_line)` spaces if we add a new word? No, `len(current_line)` words will have `len(current_line)` gaps if we add 1 more word).
+    Let's re-verify:
+    Line has $k$ words. We want to add word $k+1$.
+    Existing words are $w_1, w_2, \dots, w_k$.
+    Total length = $\sum \text{len}(w_i) + (k-1)$ spaces.
+    We want to add $w_{k+1}$.
+    New length = $\sum \text{len}(w_i) + \text{len}(w_{k+1}) + k$ spaces.
+    Since `current_len` is $\sum \text{len}(w_i)$, and `len(current_line)` is $k$.
+    The condition `current_len + len(word) + len(current_line) <= width` is correct.
+    Wait, let's re-check the `current_line = ["This"]` case.
+    `current_len` = 4. `len(current_line)` = 1.
+    Word "is": `4 + 2 + 1 = 7`. Correct.
+    If `current_line` is empty:
+    Word "This": `0 + 4 + 0 = 4`. Correct.
+
+    Wait, `current_line` is empty at the start.
+    `current_len` = 0.
+    `current_line` = [].
+    Word "This": `0 + 4 + 0 <= 16`.
+    `current_line` becomes `["This"]`. `current_len` becomes 4.
+    Word "is": `4 + 2 + 1 <= 16`.
+    `current_line` becomes `["This", "is"]`. `current_len` becomes 6.
+    Word "an": `6 + 2 + 2 <= 16`.
+    `current_line` becomes `["This", "is", "an"]`. `current_len` becomes 8.
+    Word "example": `8 + 7 + 3 <= 16`. (8+7+3=18). 18 > 16. Correct.
+
+    One more:
+    Word "justification.": `8 + 14 + 3 = 25`. 25 > 16.
+    Wait, but `current_line` was `["This", "is", "an"]`.
+    So `res.append` the justified "This is an".
+    `current_line = ["example"]`, `current_len = 7`.
+    Next word "of": `7 + 2 + 1 = 10 <= 16`.
+    `current_line = ["example", "of"]`, `current_len = 9`.
+    Next word "text": `9 + 4 + 2 = 15 <= 16`.
+    `current_line = ["example", "of", "text"]`, `current_len = 13`.
+    Next word "justification.": `13 + 14 + 3 = 30 > 16`.
+    `res.append` the justified "example of text".
+    `current_line = ["justification."]`, `current_len = 14`.
+    Loop ends.
+    `if current_line:`
+    `res.append(" ".join(["justification."]).ljust(16))`
+    `"justification.  "`
+
+    Everything seems perfect.
+
+    Wait, check word boundaries:
+    "Lines with a single word and the last line are left-aligned, with one space between words and padding on the right."
+    For single word: `ljust(width)` handles it.
+    For last line: `" ".join(words).ljust(width)` handles it.
+
+    Example: `words = ["a", "b", "c"], width = 3`
+    1. "a": `0+1+0 <= 3` -> `line=["a"], len=1`
+    2. "b": `1+1+1 <= 3` -> `line=["a", "b"], len=2`
+    3. "c": `2+1+2 = 5 > 3`
+    Process `["a", "b"]`: `total_spaces = 3 - 2 = 1`. `gap_size = 1 // 1 = 1`. `extra = 1 % 1 = 0`. `a b`.
+    Wait, `a b` is 3 chars. Correct.
+    Last line `["c"]`: `"c".ljust(3)` -> `"c  "`.
+    Correct.
+=== ANSWER ===
+```python
+def justify(words: list[str], width: int) -> list[str]:
+    res = []
+    current_line = []
+    current_len = 0
+
+    for word in words:
+        # len(current_line) represents the number of spaces needed 
+        # between words already in the line plus one space for the new word.
+        if current_len + len(word) + len(current_line) <= width:
+            current_line.append(word)
+            current_len += len(word)
+        else:
+            # Process the completed line
+            if len(current_line) == 1:
+                # Left-align single-word lines
+                res.append(current_line[0].ljust(width))
+            else:
+                # Distribute spaces as evenly as possible
+                total_spaces = width - current_len
+                gap_count = len(current_line) - 1
+                gap_size = total_spaces // gap_count
+                extra_spaces = total_spaces % gap_count
+                
+                line_str = ""
+                for i in range(gap_count):
+                    line_str += current_line[i]
+                    # Extra spaces go to the leftmost gaps
+                    spaces_to_add = gap_size + (1 if i < extra_spaces else 0)
+                    line_str += " " * spaces_to_add
+                line_str += current_line[-1]
+                res.append(line_str)
+            
+            # Start new line with the current word
+            current_line = [word]
+            current_len = len(word)
+
+    # Handle the last line: left-aligned with single spaces between words
+    if current_line:
+        last_line_str = " ".join(current_line)
+        res.append(last_line_str.ljust(width))
+
+    return res
+```

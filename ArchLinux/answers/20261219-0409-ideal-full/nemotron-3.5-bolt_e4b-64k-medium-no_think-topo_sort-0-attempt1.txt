@@ -1,0 +1,67 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+from collections import defaultdict
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    """
+    Performs topological sorting based on dependencies.
+
+    Args:
+        deps: A dictionary mapping each task to the list of tasks it depends on.
+
+    Returns:
+        A list of tasks in a valid order, with ties broken alphabetically.
+
+    Raises:
+        ValueError: If there is a cycle in the dependencies.
+    """
+    # 1. Identify all unique tasks
+    all_tasks = set(deps.keys())
+    for dependencies in deps.values():
+        all_tasks.update(dependencies)
+
+    # 2. Build adjacency list (graph) and in-degree map
+    # Graph: task -> list of tasks that depend on it
+    adj = defaultdict(list)
+    # In-degree: task -> number of prerequisites it has
+    in_degree = {task: 0 for task in all_tasks}
+
+    # Iterate through dependencies to build graph and in-degrees
+    for task, prereqs in deps.items():
+        for prereq in prereqs:
+            # Edge goes from prerequisite to task (prereq -> task)
+            adj[prereq].append(task)
+            in_degree[task] += 1
+
+    # 3. Initialize priority queue (Min-Heap)
+    # We use a min-heap to ensure that among available tasks, we pick the alphabetically smallest.
+    pq = []
+    for task in all_tasks:
+        if in_degree[task] == 0:
+            heapq.heappush(pq, task)
+
+    # 4. Kahn's Algorithm
+    sorted_order = []
+    while pq:
+        # Get the alphabetically smallest available task
+        u = heapq.heappop(pq)
+        sorted_order.append(u)
+
+        # Process neighbors (tasks that depend on u)
+        # Sort neighbors to maintain deterministic behavior if not using heap for neighbors,
+        # but standard heap processing handles the primary tie-breaker.
+        # We iterate over adj[u]
+        for v in adj[u]:
+            in_degree[v] -= 1
+            if in_degree[v] == 0:
+                heapq.heappush(pq, v)
+
+    # 5. Cycle Detection
+    if len(sorted_order) != len(all_tasks):
+        raise ValueError("Cycle detected in dependencies")
+
+    return sorted_order
+```

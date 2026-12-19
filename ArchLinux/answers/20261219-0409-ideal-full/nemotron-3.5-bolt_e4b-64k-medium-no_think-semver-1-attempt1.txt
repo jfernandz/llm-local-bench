@@ -1,0 +1,110 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def parse_version(version_str: str) -> tuple:
+    """
+    Parses a SemVer string into its components: (major, minor, patch, prerelease_parts).
+    Ignores build metadata.
+    """
+    # Regex to capture MAJOR.MINOR.PATCH and optional prerelease
+    # Matches: X.Y.Z[-prerelease]
+    match = re.match(r"(\d+)\.(\d+)\.(\d+)(?:-([0-9a-zA-Z.-]+))?", version_str)
+    if not match:
+        raise ValueError(f"Invalid SemVer format: {version_str}")
+
+    major = int(match.group(1))
+    minor = int(match.group(2))
+    patch = int(match.group(3))
+    prerelease_str = match.group(4) if match.group(4) else ""
+
+    prerelease_parts = []
+    if prerelease_str:
+        # Split by dot, handling numeric vs alphanumeric identifiers
+        parts = prerelease_str.split('.')
+        for part in parts:
+            try:
+                # Try to interpret as numeric
+                int(part)
+                prerelease_parts.append(('numeric', int(part)))
+            except ValueError:
+                # Treat as alphanumeric (ASCII text)
+                prerelease_parts.append(('alpha', part))
+
+    return (major, minor, patch, prerelease_parts)
+
+def compare_prerelease(p1: list, p2: list) -> int:
+    """
+    Compares two lists of prerelease parts according to SemVer rules.
+    Returns -1, 0, or 1.
+    """
+    len1 = len(p1)
+    len2 = len(p2)
+    for i in range(min(len1, len2)):
+        type1, val1 = p1[i]
+        type2, val2 = p2[i]
+
+        if type1 == 'numeric' and type2 == 'numeric':
+            if val1 < val2: return -1
+            if val1 > val2: return 1
+        elif type1 == 'alpha' and type2 == 'alpha':
+            if val1 < val2: return -1
+            if val1 > val2: return 1
+        elif type1 == 'numeric' and type2 == 'alpha':
+            # Numeric is always lower than alphanumeric
+            return -1
+        elif type1 == 'alpha' and type2 == 'numeric':
+            # Alphanumeric is always higher than numeric
+            return 1
+
+    # If one is a prefix of the other, the longer one wins
+    if len1 < len2:
+        return -1  # Shorter prerelease is lower
+    if len1 > len2:
+        return 1   # Longer prerelease is higher
+    return 0      # Equal
+
+def compare_versions(a: str, b: str) -> int:
+    """
+    Compares two SemVer 2.0 versions.
+    Returns -1 if a < b, 0 if a == b, 1 if a > b.
+    """
+    try:
+        v_a = parse_version(a)
+        v_b = parse_version(b)
+    except ValueError:
+        # Should not happen if inputs are guaranteed valid SemVer, but good practice
+        raise
+
+    # 1. Compare MAJOR.MINOR.PATCH
+    core_a = v_a[0] * 10**9 + v_a[1] * 10**6 + v_a[2]
+    core_b = v_b[0] * 10**9 + v_b[1] * 10**6 + v_b[2]
+
+    if core_a < core_b:
+        return -1
+    if core_a > core_b:
+        return 1
+    
+    # Core versions are equal, now compare prerelease
+    prerelease_a = v_a[3]
+    prerelease_b = v_b[3]
+
+    # 2. Prerelease comparison rules:
+    # A version *with* a prerelease is lower than the same version *without* it.
+    has_prerelease_a = bool(prerelease_a)
+    has_prerelease_b = bool(prerelease_b)
+
+    if not has_prerelease_a and not has_prerelease_b:
+        return 0 # Both stable and equal
+
+    if not has_prerelease_a and has_prerelease_b:
+        return 1  # Stable (a) > Prerelease (b)
+
+    if has_prerelease_a and not has_prerelease_b:
+        return -1 # Prerelease (a) < Stable (b)
+
+    # Both have prereleases, compare them
+    return compare_prerelease(prerelease_a, prerelease_b)
+```

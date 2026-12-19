@@ -1,0 +1,119 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+from typing import List, Tuple
+
+def parse_version(version: str) -> Tuple[List[int], List[str]]:
+    """
+    Parses a SemVer string into (MAJOR, MINOR, PATCH) integers and a list of prerelease identifiers.
+    Ignores build metadata.
+    """
+    # Regex to capture core (MAJOR.MINOR.PATCH) and optional prerelease part
+    # Group 1: MAJOR
+    # Group 2: MINOR
+    # Group 3: PATCH
+    # Group 4: Prerelease string (e.g., -alpha.1)
+    semver_match = re.match(r"(\d+)\.(\d+)\.(\d+)(?:-([\w.-]+))?(\+.*)?$", version)
+    if not semver_match:
+        raise ValueError(f"Invalid SemVer format: {version}")
+
+    major = int(semver_match.group(1))
+    minor = int(semver_match.group(2))
+    patch = int(semver_match.group(3))
+    prerelease_str = semver_match.group(4)
+
+    prerelease_identifiers: List[str] = []
+    if prerelease_str:
+        prerelease_identifiers = prerelease_str.split('.')
+
+    return [major, minor, patch], prerelease_identifiers
+
+def parse_identifier(identifier: str) -> Tuple[int, str]:
+    """
+    Determines if an identifier is numeric or alphanumeric.
+    If numeric, returns (int(id), 'num'). Otherwise, returns (ord(first_char), 'alpha').
+    Numeric identifiers are always treated as numbers for comparison.
+    """
+    if identifier.isdigit():
+        return (int(identifier), 'num')
+    # Alphanumeric comparison using ASCII value of the first character
+    return (ord(identifier[0]), 'alpha')
+
+def compare_identifiers(id1: str, id2: str) -> int:
+    """
+    Compares two prerelease identifiers according to SemVer rules.
+    Returns -1, 0, or 1.
+    """
+    val1, type1 = parse_identifier(id1)
+    val2, type2 = parse_identifier(id2)
+
+    if type1 == 'num' and type2 == 'num':
+        return 0 if val1 == val2 else (1 if val1 > val2 else -1)
+    elif type1 == 'alpha' and type2 == 'alpha':
+        return 0 if id1 == id2 else (1 if id1 > id2 else -1)
+    # Numeric identifiers are always lower than alphanumeric ones
+    elif type1 == 'num' and type2 == 'alpha':
+        return -1  # id1 < id2
+    elif type1 == 'alpha' and type2 == 'num':
+        return 1   # id1 > id2
+    return 0
+
+def compare_prereleases(prerelease1: List[str], prerelease2: List[str]) -> int:
+    """
+    Compares two lists of prerelease identifiers.
+    """
+    len1 = len(prerelease1)
+    len2 = len(prerelease2)
+    max_len = max(len1, len2)
+
+    for i in range(max_len):
+        id1 = prerelease1[i] if i < len1 else None
+        id2 = prerelease2[i] if i < len2 else None
+
+        if id1 is None and id2 is None:
+            break # Should not happen if max_len is correct
+        elif id1 is None:
+            # Shorter list is lower if the common prefix matched up to this point
+            return -1
+        elif id2 is None:
+            # Longer list is higher if the common prefix matched up to this point
+            return 1
+        else:
+            comparison = compare_identifiers(id1, id2)
+            if comparison != 0:
+                return comparison
+
+    # If all common identifiers are equal, the one with more identifiers wins
+    return 0 if len1 == len2 else (1 if len1 > len2 else -1)
+
+
+def compare_versions(a: str, b: str) -> int:
+    """
+    Compares two SemVer 2.0 versions and returns -1, 0 or 1.
+    """
+    core_a, prerelease_a = parse_version(a)
+    core_b, prerelease_b = parse_version(b)
+
+    # 1. Compare MAJOR.MINOR.PATCH (Numeric comparison)
+    for i in range(3):
+        if core_a[i] < core_b[i]:
+            return -1
+        if core_a[i] > core_b[i]:
+            return 1
+
+    # If core versions are equal, compare prereleases
+    # A version with a prerelease is lower than the same version without it.
+    if prerelease_a and not prerelease_b:
+        return -1  # a < b
+    if not prerelease_a and prerelease_b:
+        return 1   # a > b
+
+    if not prerelease_a and not prerelease_b:
+        return 0
+
+    # Both have prereleases, compare them
+    prerelease_comparison = compare_prereleases(prerelease_a, prerelease_b)
+    return prerelease_comparison
+```

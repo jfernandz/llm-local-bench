@@ -1,0 +1,100 @@
+=== REASONING ===
+Here's a plan to implement the `justify` function:
+
+1.  **Group words into lines:** Iterate through the words and form lines such that the total length (words + minimum spaces) does not exceed `width`.
+2.  **Handle special cases:** Identify single-word lines and the very last line, as they require left-alignment (single space separation, right padding).
+3.  **Justify internal lines:** For lines with 2 or more words, calculate the required space distribution.
+    *   Calculate the total spaces needed: `width - total_word_length`.
+    *   Calculate the number of gaps: `num_words - 1`.
+    *   Calculate the base space per gap: `total_spaces // num_gaps`.
+    *   Calculate the extra spaces: `total_spaces % num_gaps`.
+    *   Distribute these spaces: The first `extra_spaces` gaps get `base_space + 1`. The rest get `base_space`.
+4.  **Format and return:** Assemble the lines into a list of strings.
+
+Let's start coding.
+
+*Self-Correction/Refinement:* Need to handle the edge case where `width` might be less than the length of a single word. If that happens, the word must fit, but the prompt implies valid inputs where words fit within `width`. Assuming `width` is sufficient for all words.
+
+Let's structure the implementation.
+=== ANSWER ===
+def justify(words: list[str], width: int) -> list[str]:
+    """
+    Lays out words in lines of exactly width characters, distributing spaces
+    as evenly as possible, favoring leftmost gaps for extra spaces.
+    """
+    if not words:
+        return []
+
+    lines = []
+    current_line_words = []
+    current_line_length = 0  # Length of words only
+    i = 0
+
+    # 1. Group words into lines
+    while i < len(words):
+        word = words[i]
+
+        # Check if adding the next word (plus at least one space) exceeds width
+        # If current_line_words is empty, length is just len(word)
+        # If not empty, length is current_line_length + 1 (space) + len(word)
+        potential_length = current_line_length + len(word) + (1 if current_line_words else 0)
+
+        if potential_length <= width:
+            current_line_words.append(word)
+            current_line_length += len(word)
+            i += 1
+        else:
+            # Cannot fit the next word, finalize the current line
+            lines.append(current_line_words)
+            current_line_words = []
+            current_line_length = 0
+            # Do not increment i, re-evaluate the current word in the next loop iteration
+
+    # Add the last collected line
+    if current_line_words:
+        lines.append(current_line_words)
+
+    result = []
+
+    # 2. Format each line
+    for j, line_words in enumerate(lines):
+        num_words = len(line_words)
+        total_word_length = sum(len(w) for w in line_words)
+
+        # Check if this is the last line
+        is_last_line = (j == len(lines) - 1)
+
+        # Single word lines always left-aligned
+        if num_words == 1 or is_last_line:
+            line = line_words[0]
+            padding = width - len(line)
+            result.append(line + ' ' * padding)
+            continue
+
+        # Standard justification (2 or more words, not the last line)
+        
+        # Total spaces needed
+        total_spaces = width - total_word_length
+        # Number of gaps between words
+        num_gaps = num_words - 1
+        
+        # Base space for each gap
+        base_space = total_spaces // num_gaps
+        # Extra spaces (distributed leftmost)
+        extra_spaces = total_spaces % num_gaps
+        
+        formatted_line = []
+        for k in range(num_words):
+            formatted_line.append(line_words[k])
+            
+            # Add spacing after every word except the last one
+            if k < num_gaps:
+                space_to_add = base_space
+                if k < extra_spaces:
+                    space_to_add += 1
+                formatted_line.append(' ' * space_to_add)
+
+        result.append("".join(formatted_line))
+
+    return result
+```

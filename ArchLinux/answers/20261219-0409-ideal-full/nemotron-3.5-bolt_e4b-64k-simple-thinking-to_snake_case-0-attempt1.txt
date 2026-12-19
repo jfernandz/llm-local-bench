@@ -1,0 +1,80 @@
+=== REASONING ===
+Here's a plan to implement `to_snake_case(s)`:
+1.  **Identify the core challenge:** Standard case conversion (e.g., `HttpServer` -> `http_server`) is easy, but handling acronyms (e.g., `HTTP` inside `HTTPServer`) requires recognizing groups of uppercase letters that are followed by a lowercase letter or the end of the string.
+2.  **Strategy (Regex):** Regular expressions are ideal for pattern matching and replacement.
+3.  **Pattern breakdown:**
+    *   Insert an underscore before a lowercase letter that follows an uppercase letter (e.g., `Http` -> `Http_`). This handles the transition from Pascal/Camel case to standard word structure.
+    *   Insert an underscore *before* an uppercase letter that is preceded by an uppercase letter *and* followed by a lowercase letter. This specifically isolates the last letter of an acronym before the next word starts (e.g., `HT T PServer` -> `HTTP_Server`).
+    *   Handle the initial conversion (lowercase everything).
+
+Let's refine the regex approach for maximum robustness and simplicity, focusing on insertions:
+
+1.  `re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', s)`: Handles `PascalCase` -> `Pascal_Case`. (E.g., `HTTPServer` -> `HTTP_Server`).
+2.  `re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)`: Handles transitions from lower/digit to upper. (E.g., `httpServer` -> `http_Server`).
+3.  *Refinement for Acronyms:* We need to ensure that `HTTP` remains `http` and doesn't become `h_t_t_p`.
+
+A better single pass approach:
+
+1.  Insert an underscore before any uppercase character that is *not* immediately followed by another uppercase character (if that uppercase character is preceded by a lowercase character). (Handles `httpServer`).
+2.  Insert an underscore between an uppercase block and the following lowercase character. (Handles `HTTPServer` -> `HTTP_Server`).
+
+Let's use a combined regex that targets the boundaries correctly:
+
+1.  `re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', s)`: (Handles transitions like `S` followed by `erver`)
+2.  `re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)`: (Handles transitions like `t` followed by `S`)
+
+Example: `HTTPServerError`
+1. `re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', s)`:
+   - Match 1: `T` followed by `Server` -> `HTTP_ServerError`
+   - Match 2: `r` followed by `Error` -> `HTTP_Server_Error` (Wait, this regex is greedy and might handle it poorly if applied sequentially. Let's stick to the standard Python approach.)
+
+*Standard Python Implementation Check:*
+
+```python
+import re
+s = "HTTPServerError"
+# 1. Insert underscore before a capital followed by lower (handles transitions within acronym blocks)
+s = re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', s)  # HTTPServerError -> HTTP_ServerError
+# 2. Insert underscore between a lowercase/digit and a capital (handles initial transitions)
+s = re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)  # HTTP_ServerError -> HTTP_Server_Error (No change needed here yet)
+# 3. Lowercase and handle leading/trailing underscores
+return s.lower() # http_server_error
+```
+
+Let's trace `HTTPServerError`:
+1. `re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', s)`:
+   - Matches `T` and `Server`. Result: `HTTP_ServerError`
+   - Matches `r` and `Error`. Result: `HTTP_Server_Error`
+2. `re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)`:
+   - No matches remain (because the acronym is already separated by `_`).
+3. `.lower()`: `http_server_error`. (Correct)
+
+Let's trace `camelCase`:
+1. `re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', s)`: `camel_Case`
+2. `re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)`: `camel_Case` (No change needed)
+3. `.lower()`: `camel_case`. (Correct)
+
+Let's trace `HTTP`:
+1. `re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', s)`: No match. (`HTTP` has no trailing lowercase.)
+2. `re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)`: No match. (Starts with uppercase).
+3. `.lower()`: `http`. (Correct)
+
+This two-step regex approach works robustly for handling acronyms while maintaining separation between words. I will wrap this into the required function structure.
+=== ANSWER ===
+import re
+
+def to_snake_case(s):
+    """
+    Converts PascalCase or camelCase names to snake_case,
+    treating consecutive uppercase acronyms as a single word (e.g., HTTPServer -> http_server).
+    """
+    # 1. Insert an underscore before a capital letter followed by one or more lowercase letters.
+    # This handles transitions from acronyms to regular words (e.g., HTTP|Server)
+    s = re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', s)
+
+    # 2. Insert an underscore between a lowercase letter/digit and an uppercase letter.
+    # This handles standard camelCase transitions (e.g., camel|Case) and initial transitions (e.g., http|Server)
+    s = re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)
+
+    # 3. Convert the entire string to lowercase
+    return s.lower()

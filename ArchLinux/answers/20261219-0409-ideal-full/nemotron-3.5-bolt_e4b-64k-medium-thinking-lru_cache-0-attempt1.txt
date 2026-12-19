@@ -1,0 +1,114 @@
+=== REASONING ===
+Here's a plan to implement `LRUCache` with O(1) operations without `collections.OrderedDict` or `functools`:
+
+1.  **Storage:** We need a hash map (`dict`) to store `key -> value` and, crucially, a way to track usage order.
+2.  **Ordering:** A doubly linked list (DLL) is the standard way to track recency in O(1). Each node in the DLL will represent a key and will store the key itself (or key/value pair).
+3.  **Mapping:** The hash map will store `key -> Node`. This allows O(1) access to the node in the DLL.
+4.  **DLL Implementation:** We need sentinels (head and tail) for easy insertion/deletion at both ends.
+
+*   `get(key)`:
+    1.  Look up the node using the hash map (O(1)).
+    2.  If missing, return -1.
+    3.  If found, move the node to the head (most recently used) (O(1)).
+    4.  Return the value.
+*   `put(key, value)`:
+    1.  If the key exists:
+        a. Update the value (if necessary).
+        b. Move the existing node to the head (O(1)).
+    2.  If the key is new:
+        a. Check capacity. If full, evict the tail node (LRU) (O(1)).
+        b. Create a new node.
+        c. Insert the new node at the head (O(1)).
+        d. Add the mapping to the hash map (O(1)).
+
+Let's implement the DLL structure first.
+
+*(Self-correction: Ensure the implementation adheres strictly to the constraints: No `functools`, no `OrderedDict`.)*
+=== ANSWER ===
+class Node:
+    def __init__(self, key, value):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache = {}  # Maps key -> Node
+        
+        # Dummy head and tail nodes for the doubly linked list
+        self.head = Node(0, 0)
+        self.tail = Node(0, 0)
+        
+        # Initialize the list: head <-> tail
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    # Helper function to move an existing node to the head (MRU)
+    def _move_to_head(self, node: Node):
+        # 1. Detach node from its current position
+        self._remove_node(node)
+        # 2. Insert node right after the head
+        self._add_node_to_head(node)
+
+    # Helper function to remove a node from the list
+    def _remove_node(self, node: Node):
+        if node.prev and node.next:
+            node.prev.next = node.next
+            node.next.prev = node.prev
+            node.prev = None
+            node.next = None
+
+    # Helper function to add a node right after the head (MRU position)
+    def _add_node_to_head(self, node: Node):
+        # New node links
+        node.prev = self.head
+        node.next = self.head.next
+        
+        # Neighbors links
+        self.head.next.prev = node
+        self.head.next = node
+
+    # Helper function to evict the LRU node (node just before the tail)
+    def _evict_lru(self):
+        # The LRU node is tail.prev (since head -> ... -> LRU -> tail)
+        lru_node = self.tail.prev
+        if lru_node is not self.head: # Ensure we don't evict the dummy head
+            self._remove_node(lru_node)
+            del self.cache[lru_node.key]
+            return lru_node.key
+        return None
+
+    def get(self, key: int) -> int:
+        if key not in self.cache:
+            return -1
+        
+        node = self.cache[key]
+        
+        # Update usage: move to head
+        self._move_to_head(node)
+        
+        return node.value
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            # Update existing value and usage
+            node = self.cache[key]
+            node.value = value
+            self._move_to_head(node)
+            return
+
+        # New key insertion
+        
+        # Check capacity and evict if necessary
+        if len(self.cache) >= self.capacity:
+            self._evict_lru()
+        
+        # Create new node
+        new_node = Node(key, value)
+        
+        # Add to map and list
+        self.cache[key] = new_node
+        self._add_node_to_head(new_node)
+```

@@ -1,0 +1,136 @@
+=== REASONING ===
+Here's a plan to implement `compare_versions`:
+
+1.  **Parsing:** Need a robust way to extract MAJOR, MINOR, PATCH, and the prerelease tag (if present). Ignore build metadata.
+2.  **Prerelease Handling:** Check if either version has a prerelease.
+    *   If V1 has prerelease and V2 doesn't, V1 < V2 (return -1).
+    *   If V2 has prerelease and V1 doesn't, V1 > V2 (return 1).
+    *   If both have prerelease, compare the prerelease identifiers.
+    *   If neither has prerelease, proceed to numeric comparison.
+3.  **Numeric Comparison:** Compare MAJOR, MINOR, PATCH sequentially.
+4.  **Prerelease Comparison Logic:** Implement the specific SemVer prerelease comparison rules:
+    *   Identifiers are compared element-wise.
+    *   Numeric identifiers are compared numerically.
+    *   Alphanumeric identifiers are compared lexicographically (ASCII).
+    *   Numeric identifiers are lower than alphanumeric identifiers (e.g., 1 < 'a').
+    *   If one list of identifiers is a prefix of the other, the longer one wins.
+
+Let's refine the implementation structure. I'll use regex or string splitting to handle the structure.
+
+*Self-Correction/Refinement:* Parsing needs to handle `MAJOR.MINOR.PATCH` possibly followed by `-prerelease` and potentially `+build`.
+
+Example: `1.0.0-alpha.1`
+1. Split on `-` to isolate prerelease.
+2. Split on `+` (if present) and ignore.
+
+If the prerelease exists (e.g., `alpha.1`), split it by `.` to get identifiers (`['alpha', '1']`).
+
+The comparison function needs a helper to compare two lists of identifiers according to SemVer rules.
+
+**Implementation Steps:**
+
+1. Define a helper function to parse a version string into (tuple of numeric parts, list of prerelease identifiers).
+2. Implement the core comparison logic:
+    a. Numeric comparison (M.M.P).
+    b. Prerelease status check (is_prerelease).
+    c. Prerelease identifier comparison (if both are prereleases).
+
+Let's start coding.
+=== ANSWER ===
+import re
+
+def _parse_version(version: str) -> tuple[tuple[int, int, int], list[str]]:
+    """
+    Parses a SemVer string into (major, minor, patch) and a list of prerelease identifiers.
+    Ignores build metadata (+...).
+    """
+    # Remove build metadata
+    version = version.split('+')[0]
+
+    # Check for prerelease
+    parts = version.split('-')
+    numeric_part = parts[0]
+    prerelease_id = parts[1] if len(parts) > 1 else ""
+
+    # Parse MAJOR.MINOR.PATCH
+    try:
+        major, minor, patch = map(int, numeric_part.split('.'))
+        numeric_tuple = (major, minor, patch)
+    except ValueError:
+        # Handle malformed version string gracefully if necessary, though assuming valid SemVer
+        raise ValueError(f"Invalid version format: {version}")
+
+    # Parse prerelease identifiers
+    identifiers = prerelease_id.split('.') if prerelease_id else []
+    return numeric_tuple, identifiers
+
+def _compare_prerelease_identifiers(ids1: list[str], ids2: list[str]) -> int:
+    """
+    Compares two lists of SemVer prerelease identifiers.
+    Returns -1, 0, or 1.
+    """
+    for i in range(max(len(ids1), len(ids2))):
+        # If one list runs out of identifiers, the longer one wins (is higher)
+        if i >= len(ids1):
+            return 1  # ids2 is longer, so ids2 > ids1
+        if i >= len(ids2):
+            return -1 # ids1 is longer, so ids1 > ids2
+
+        id1 = ids1[i]
+        id2 = ids2[i]
+
+        # Check if both are numeric
+        try:
+            n1 = int(id1)
+            n2 = int(id2)
+            # Numeric comparison
+            if n1 < n2:
+                return -1
+            if n1 > n2:
+                return 1
+        except ValueError:
+            # One or both are alphanumeric. Compare as ASCII strings.
+            if id1 < id2:
+                return -1
+            if id1 > id2:
+                return 1
+            # Identifiers are equal, continue to the next one
+
+    return 0 # All identifiers were equal
+
+def compare_versions(a: str, b: str) -> int:
+    """
+    Compares two SemVer 2.0 versions a and b.
+    Returns -1 if a < b, 0 if a == b, 1 if a > b.
+    """
+    try:
+        num_a, prerelease_a = _parse_version(a)
+        num_b, prerelease_b = _parse_version(b)
+    except ValueError:
+        # Handle parsing failure (assuming valid input per prompt, but good practice)
+        raise
+
+    # 1. Compare Major.Minor.Patch numerically
+    if num_a < num_b:
+        return -1
+    if num_a > num_b:
+        return 1
+
+    # Numerics are equal, proceed to prerelease comparison
+
+    has_prerelease_a = bool(prerelease_a)
+    has_prerelease_b = bool(prerelease_b)
+
+    # 2. Prerelease status comparison (No prerelease > Prerelease)
+    if not has_prerelease_a and has_prerelease_b:
+        return 1  # A is stable, B is pre-release -> A > B
+    if has_prerelease_a and not has_prerelease_b:
+        return -1 # A is pre-release, B is stable -> A < B
+
+    # 3. Both are stable (no prerelease) or both are prerelease
+    if not has_prerelease_a and not has_prerelease_b:
+        return 0 # Identical (since M.M.P are equal)
+
+    # Both have prereleases, compare identifiers
+    return _compare_prerelease_identifiers(prerelease_a, prerelease_b)
+```

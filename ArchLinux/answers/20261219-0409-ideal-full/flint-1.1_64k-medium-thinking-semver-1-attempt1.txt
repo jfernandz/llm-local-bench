@@ -1,0 +1,392 @@
+=== REASONING ===
+We need answer only code block. Need craft Python function compare_versions. Need parse SemVer 2.0. Return int -1/0/1. Need handle format MAJOR.MINOR.PATCH optional prerelease, optional build ignored.
+
+We need write robust code. Let's reason.
+
+SemVer version: core major.minor.patch numeric identifiers no leading zeros? SemVer allows leading zeros? Strict: MAJOR, MINOR, PATCH are numeric identifiers, MUST NOT contain leading zeroes. Prerelease identifiers: numeric identifiers MUST NOT include leading zeroes; alphanumeric identifiers include letters/hyphens. Build metadata ignored.
+
+Need compare. Steps:
+- Split off build: version.partition('+'); ignore right.
+- Split off prerelease: core, prerelease = version.split('-', 1) if '-' in version after? Actually version may contain '-' in prerelease. Core before first '-'. If '-' present, prerelease = substring after first '-'. Build after +. Need be careful order? SemVer: core '-' prerelease '+' build. So parse: s = version.split('+',1)[0]; then core, sep, pre = s.partition('-'); if sep pre else None. Core split '.' exactly 3 numeric.
+- Compare core numeric major/minor/patch. If different return -1/1. Since parse ints? SemVer numeric identifiers may be large; Python int okay.
+- Then prerelease precedence: if a_pre is None and b_pre is None -> 0. If a_pre is None -> 1 (release higher). If b_pre is None -> -1. Else compare prerelease strings split by '.'.
+   For each pair:
+    - If index beyond: one with more identifiers? Need rule: "A larger set of pre-release fields has a higher precedence than a smaller set, if all of the preceding identifiers are equal." Wait SemVer spec: Example: 1.0.0-alpha < 1.0.0-alpha.1? Let's recall: Precedence: pre-release version has lower precedence than normal version. Example: 1.0.0-alpha < 1.0.0. Identifiers: numeric identifiers always lower precedence than alphanumeric identifiers. Example: 1.0.0-alpha < 1.0.0-1? Actually numeric lower than alphanumeric: 1.0.0-1 < 1.0.0-alpha? Let's check SemVer spec:
+"Precedence
+Precedence for two versions is determined by the following algorithm:
+1. Compare each of the major, minor, and patch versions in order. ...
+2. Pre-release versions and normal versions: A pre-release version has lower precedence than normal version. Example: 1.0.0-alpha < 1.0.0.
+3. Precedence for two pre-release versions: Pre-release precedence determined by comparing identifiers. Identifiers are compared as follows:
+   Identifiers consisting of only digits are compared numerically.
+   Identifiers with letters or hyphens are compared lexically in ASCII sort order.
+   Numeric identifiers always have lower precedence than alphanumeric identifiers.
+   Example: 1.0.0-alpha < 1.0.0-alpha.1? Need know.
+   If all identifiers equal, then larger set has higher precedence? The prompt says: "with a common prefix the one with more identifiers wins." That implies longer wins if common prefix equal. SemVer spec says: "A larger set of pre-release fields has a higher precedence than a smaller set, if all of the preceding identifiers are equal." Wait "higher precedence" means larger set is higher? Let's verify with examples: SemVer: 1.0.0-alpha < 1.0.0-alpha.1? I think 1.0.0-alpha < 1.0.0-alpha.1 because alpha.1 has more fields? Let's search memory: SemVer precedence:
+- 1.0.0-alpha < 1.0.0
+- 1.0.0-alpha < 1.0.0-alpha.1? Hmm.
+
+Let's recall examples from semver.org:
+Example: 1.0.0-alpha < 1.0.0-alpha.1? Actually the precedence order:
+1.0.0-alpha
+1.0.0-alpha.1
+1.0.0-alpha.beta
+1.0.0-beta
+1.0.0-beta.2
+1.0.0-beta.11
+1.0.0-rc.1
+1.0.0
+I think that's sorted ascending. So alpha < alpha.1, alpha.1 < alpha.beta? Because numeric lower than alphanumeric? Wait alpha.1 has second identifier numeric 1; alpha.beta has second identifier alphanumeric beta. Numeric lower than alphanumeric, so alpha.1 < alpha.beta. And beta > alpha.beta? Lexical ASCII: alpha < beta? "alpha" < "beta" yes. So sequence as above. This suggests more identifiers can be higher than fewer if all preceding equal? Actually alpha vs alpha.1: common prefix alpha, alpha.1 has extra .1, so alpha.1 > alpha. So yes longer wins.
+
+But prompt says: "with a common prefix the one with more identifiers wins." So if all common identifiers equal, the one with more identifiers wins (is higher). So compare: for i in range(max len): if i beyond one: if a_pre has more -> 1; else -1. This matches.
+
+- Compare identifier: if both numeric? Need determine numeric: identifier.isdigit()? But identifiers can contain digits only? SemVer numeric identifiers are only digits (no leading zeros). Alphanumeric contain letters/hyphens. Since strict parse maybe we can just check if all digits. But hyphens? e.g. "alpha-1" is alphanumeric because contains hyphen? SemVer alphanumeric identifiers include letters and hyphens; numeric only digits. So is_numeric = identifier.isdigit()? If identifier could be "-"? Not valid. But for comparison: if a_num and b_num: compare int values; if equal continue. If a_num and not b_num: a_num lower => -1. If not a_num and b_num: 1. Else both alnum: compare ASCII text: Python string comparison uses Unicode code points; for ASCII same as lexicographic ASCII? Yes for ASCII strings. But need compare char by char? Python string < uses lexicographic by Unicode code points; for ASCII letters/digits? Alphanumeric identifiers can contain digits? Wait alphanumeric identifiers are those that contain letters and/or hyphens, and may also contain digits? Actually SemVer: alphanumeric identifiers comprise ASCII letters and digits? Let's check: "alphanumeric identifiers" means identifiers comprised of ASCII alphanumerics and hyphens? The spec: "Identifiers MUST comprise only ASCII alphanumerics and hyphens [0-9A-Za-z-]." Numeric identifiers only digits. Alphanumeric identifiers include letters and hyphens. They may include digits? e.g. "alpha1" contains letters and digit, so it's alphanumeric? The spec says: "Alphanumeric identifiers comprise ASCII letters and digits." Hmm let's recall: Pre-release identifiers: "identifiers MUST comprise only ASCII alphanumerics and hyphens [0-9A-Za-z-]." Then "Numeric identifiers MUST NOT include leading zeroes." "Alphanumeric identifiers include letters and hyphens." So an identifier that contains a letter or hyphen is alphanumeric, even if it also has digits. So we can determine numeric if all characters are digits. Otherwise alphanumeric. For comparing alphanumeric: "Identifiers with letters or hyphens are compared lexically in ASCII sort order." It doesn't mention digits in alphanumeric? Lexical ASCII sort order for entire string. Python string comparison works for ASCII characters.
+
+- Build ignored: so no parse.
+
+Need ensure version strings valid? Probably not necessary. But can handle.
+
+Edge cases: leading zeros? Strict SemVer disallows, but function may assume valid. But if invalid, maybe int() could handle. We can just compare int of numeric parts.
+
+Potential pitfalls: version like "1.0.0+build" => pre None.
+Version like "1.0.0-alpha+build" => after splitting build, pre "alpha".
+Version like "1.0.0-alpha+build-2"? build ignored, pre "alpha" (since + split first, then -). Actually version "1.0.0-alpha+build-2": s = "1.0.0-alpha"; pre "alpha". Good.
+
+Implementation:
+
+def compare_versions(a: str, b: str) -> int:
+    def parse(v):
+        # strip build
+        v = v.split('+', 1)[0]
+        if '-' in v:
+            core, pre = v.split('-', 1)
+        else:
+            core, pre = v, None
+        major, minor, patch = core.split('.')
+        # maybe ensure ints
+        return (int(major), int(minor), int(patch)), (pre.split('.') if pre is not None else None)
+    def cmp_core(c1, c2):
+        for x, y in zip(c1, c2):
+            if x < y: return -1
+            if x > y: return 1
+        return 0
+    ...
+
+But simpler: parse returns core tuple and pre list.
+
+Let's design clean:
+
+def compare_versions(a: str, b: str) -> int:
+    def parse(version):
+        version = version.split('+', 1)[0]
+        if '-' in version:
+            core, pre_str = version.split('-', 1)
+            pre = pre_str.split('.')
+        else:
+            core, pre = version, None
+        major, minor, patch = core.split('.')
+        core_tuple = (int(major), int(minor), int(patch))
+        return core_tuple, pre
+
+    core_a, pre_a = parse(a)
+    core_b, pre_b = parse(b)
+
+    # compare core
+    if core_a < core_b: return -1
+    if core_a > core_b: return 1
+
+    # prerelease presence
+    if pre_a is None and pre_b is None: return 0
+    if pre_a is None: return 1
+    if pre_b is None: return -1
+
+    # compare identifiers
+    max_len = max(len(pre_a), len(pre_b))
+    for i in range(max_len):
+        if i >= len(pre_a):
+            return -1  # b has more, b higher? Wait if a exhausted and b has more => b higher => return -1 (since a < b)
+        if i >= len(pre_b):
+            return 1  # a has more => a higher
+        ida = pre_a[i]
+        idb = pre_b[i]
+        # determine numeric
+        a_num = ida.isdigit()
+        b_num = idb.isdigit()
+        if a_num and b_num:
+            # compare as ints
+            if int(ida) < int(idb): return -1
+            if int(ida) > int(idb): return 1
+        elif a_num: # a numeric, b not => a lower
+            return -1
+        elif b_num: # b numeric, a not => b lower => a higher
+            return 1
+        else:
+            # both alphanumeric
+            if ida < idb: return -1
+            if ida > idb: return 1
+    # all common equal, but if we reached max_len and one has more? Actually loop handles: if one longer, we returned at i beyond. So if same length, loop completes without return? Need handle after loop: if all equal return 0.
+    return 0
+
+Check loop logic: max_len = max(len(pre_a), len(pre_b)). For i in range(max_len):
+- if i >= len(pre_a): then pre_a has no more, pre_b may have more. According to rule, if all common equal, the one with more identifiers wins. So if pre_b has more (i < len(pre_b)), then pre_b higher => compare should return 1? Wait compare_versions returns -1 if a < b, 1 if a > b. So if b has more identifiers and all previous equal, then b > a => return 1 (since a > b? No, if b > a, return 1? The function returns -1 if a < b, 0 if equal, 1 if a > b. So if b > a, then a < b => return -1. Let's check: "returns -1, 0 or 1" meaning -1 if first < second, 0 equal, 1 if first > second. So if b has more, then a < b => return -1. In my code above: if i >= len(pre_a): return -1? That returns -1, correct because a < b. If i >= len(pre_b): return 1, because b < a, a > b => 1. Good.
+
+But need also after loop: if all identifiers equal and lengths same, return 0. The loop will iterate max_len, and for each i, if i >= len(pre_a) or i >= len(pre_b) triggers only if one shorter. If both same length, all i within both, after loop ends. So return 0.
+
+Need careful: if pre_a = ["alpha"], pre_b = ["alpha", "1"]: max_len=2. i=0: ida alpha, idb alpha equal. i=1: i>=len(pre_a) (1>=1) true => return -1. Good.
+
+Now check numeric vs alphanumeric: if ida="1", idb="alpha": a_num True, b_num False => return -1 (a lower). Good.
+If ida="alpha", idb="1": a_num False, b_num True => return 1 (a higher). Good.
+
+Alphanumeric comparison: Python string compare. For ASCII, okay. But note identifiers can contain hyphens. ASCII order: '-' (45) < digits (48-57) < uppercase (65-90) < lowercase (97-122). Python string compare uses Unicode code points, same for ASCII.
+
+Potential issue: isdigit() returns True for Unicode digits? But version strings should be ASCII. Could use id.isdigit() maybe okay. But if id contains only digits. Better: id.isdigit() but for ASCII digits only? Python str.isdigit() returns True for superscripts? Actually '²'.isdigit() True? Might be. But input valid ASCII. Could use id.isdecimal()? Still. To be safe, we can define is_numeric = all(c in '0123456789' for c in id) and id != ''? But SemVer numeric identifiers are digits only. Since valid input, isdigit fine. But to avoid weird, use id.isdigit().
+
+Edge: core parse: core.split('.') might yield more than 3 if invalid. Not needed.
+
+Now need output only Python code in single block. Should include import? No.
+
+Need ensure function name and signature exactly.
+
+Let's test mentally:
+
+compare_versions("1.0.0", "1.0.0") -> core equal, pre both None -> 0.
+
+compare_versions("1.0.0", "1.0.0-alpha") -> core equal, pre_a None, pre_b not None -> pre_a is None => return 1? Wait rule: version with prerelease is lower than same without. So if a has no pre, b has pre, then a > b => return 1. My code: if pre_a is None: return 1 (since a is release, higher). Correct.
+
+compare_versions("1.0.0-alpha", "1.0.0") -> pre_a not None, pre_b None: if pre_b is None: return -1. So -1.
+
+compare_versions("1.0.0-alpha", "1.0.0-alpha.1") -> pre_a ["alpha"], pre_b ["alpha","1"]; loop: i=0 equal; i=1: i>=len(pre_a) -> return -1. So alpha < alpha.1. Good.
+
+compare_versions("1.0.0-alpha.1", "1.0.0-alpha") -> return 1? Let's see: a ["alpha","1"], b ["alpha"]; loop: i=0 equal; i=1: i>=len(pre_b) -> return 1. So a > b. Good.
+
+compare_versions("1.0.0-alpha", "1.0.0-beta") -> i=0: ida alpha, idb beta. Both alnum. alpha < beta ASCII? 'alpha' < 'beta' because 'a' < 'b', so return -1. Good.
+
+compare_versions("1.0.0-1", "1.0.0-alpha") -> i=0: ida "1" numeric, idb "alpha" alnum => a_num and not b_num => return -1. So numeric < alnum. Good.
+
+compare_versions("1.0.0-alpha", "1.0.0-1") -> return 1. Good.
+
+compare_versions("1.0.0-alpha.1", "1.0.0-alpha.2") -> i=1: both numeric, 1<2 => -1.
+
+compare_versions("1.0.0-alpha.2", "1.0.0-alpha.10") -> 2<10 => -1.
+
+compare_versions("1.0.0-alpha.1", "1.0.0-alpha.1") -> loop all equal, return 0.
+
+Now, need consider build metadata ignored. We split on '+', so "1.0.0+build" pre None. "1.0.0-alpha+build" pre ["alpha"]. Good.
+
+Potential issue: version might have '+' before '-'? SemVer format: core '-' pre '+' build. But if someone passes "1.0.0+build-alpha", split '+' gives "1.0.0", no pre. That's correct because build ignored.
+
+Now, we need produce code only in block. The prompt: "Write in Python the function compare_versions(a: str, b: str) -> int that compares two SemVer 2.0 versions and returns -1, 0 or 1. Format MAJOR.MINOR.PATCH with an optional prerelease (-alpha.1) and optional build metadata (+build5) that is ignored. A version with a prerelease is lower than the same version without it. Prerelease identifiers are compared one by one: numeric ones as numbers, alphanumeric ones as ASCII text, numeric ones are always lower than alphanumeric ones, and with a common prefix the one with more identifiers wins.
+
+Return only the Python code in a single block."
+
+So final should be a code block with Python code. No extra text.
+
+Need ensure code is correct and concise.
+
+Let's think about strict SemVer: leading zeros in core? Not required. But int conversion of "01" would be 1, but invalid. Not an issue.
+
+Potential bug: In parse, we do version.split('+', 1)[0] but if version contains '+' inside prerelease? SemVer prerelease identifiers can contain '+'? No, build metadata is after +. So fine.
+
+Now, maybe we should handle versions with leading/trailing spaces? Not needed.
+
+Let's write code elegantly.
+
+Possible code:
+
+def compare_versions(a: str, b: str) -> int:
+    def parse(v: str):
+        v = v.split('+', 1)[0]
+        if '-' in v:
+            core, pre = v.split('-', 1)
+            pre = pre.split('.')
+        else:
+            core, pre = v, None
+        major, minor, patch = core.split('.')
+        return (int(major), int(minor), int(patch)), pre
+
+    core_a, pre_a = parse(a)
+    core_b, pre_b = parse(b)
+
+    if core_a < core_b:
+        return -1
+    if core_a > core_b:
+        return 1
+
+    if pre_a is None and pre_b is None:
+        return 0
+    if pre_a is None:
+        return 1
+    if pre_b is None:
+        return -1
+
+    max_len = max(len(pre_a), len(pre_b))
+    for i in range(max_len):
+        if i >= len(pre_a):
+            return -1
+        if i >= len(pre_b):
+            return 1
+        ida = pre_a[i]
+        idb = pre_b[i]
+        a_num = ida.isdigit()
+        b_num = idb.isdigit()
+        if a_num and b_num:
+            if int(ida) < int(idb):
+                return -1
+            if int(ida) > int(idb):
+                return 1
+        elif a_num:
+            return -1
+        elif b_num:
+            return 1
+        else:
+            if ida < idb:
+                return -1
+            if ida > idb:
+                return 1
+    return 0
+
+Check: if i >= len(pre_a) returns -1. But what if i >= len(pre_b) also? Since max_len ensures if i >= len(pre_a), then len(pre_b) > i because max_len = max, so i < len(pre_b). So pre_b has more. So b higher => a < b => return -1. Correct. If i >= len(pre_b) then pre_a has more => a higher => return 1. Good.
+
+But there is a subtle bug: in loop, if i >= len(pre_a) we return -1, but if i >= len(pre_b) also? Not possible because max_len. However if both lengths equal, loop goes up to max_len-1, and i never >= len(pre_a) because max_len = len, i max len-1 < len. So okay.
+
+Need consider when pre_a = []? That would be if pre string empty? Not valid. But if version like "1.0.0-" invalid. We ignore.
+
+Alternative: we could write more compact using all. But okay.
+
+Now, need check the rule: "with a common prefix the one with more identifiers wins." In our code, if one runs out, we return -1 if a ran out (b has more) and 1 if b ran out (a has more). So the one with more identifiers wins. That means if b has more, b higher, so a < b => -1. If a has more, a higher => 1. So yes.
+
+But wait: Suppose a = ["alpha"], b = ["alpha", "1"]. At i=1, i>=len(pre_a) true, return -1. So a < b. So b (with more) is higher. That matches "the one with more identifiers wins" meaning the one with more identifiers has higher precedence. So if b has more, b > a, so a < b => -1. Good.
+
+Now, check alphanumeric comparison with ASCII. Python string compare uses Unicode code points. For ASCII, it's same as ASCII order. For example, "alpha" vs "alpha-1"? The '-' (45) < 'a' (97), so "alpha-1" < "alpha"? Actually "alpha" vs "alpha-1": compare first char equal, second 'l' vs 'l'? Let's not worry.
+
+Potential issue: isdigit() returns True for "123" but also for "¹²³"? Not relevant.
+
+Could also use regex to parse numeric: id.isdigit() is fine.
+
+Now, need ensure we only output code block. The prompt: "Return only the Python code in a single block." So final answer should be:
+
+```python
+def compare_versions(a: str, b: str) -> int:
+    ...
+```
+
+No explanation.
+
+Let's consider if we need to handle versions where core has leading zeros? Not.
+
+Potential edge: version like "1.0.0-alpha+build.1" -> parse: v.split('+')[0] = "1.0.0-alpha"; '-' in v -> core "1.0.0", pre "alpha"; pre list ["alpha"]. Good.
+
+Version like "1.0.0+build-1" -> split '+' -> "1.0.0"; no '-' in v? Actually "1.0.0" no '-'; pre None. Good.
+
+Now, let's think if we need to validate that major/minor/patch are numeric? Not.
+
+Could there be a prerelease with a hyphen in an identifier? e.g. "1.0.0-alpha-1". parse: v.split('-',1) gives core "1.0.0", pre "alpha-1". pre.split('.') -> ["alpha-1"]. isdigit false, alnum. Compare with "alpha.1"? That's different. SemVer allows hyphens in alphanumeric identifiers. So "alpha-1" is alphanumeric. Good.
+
+Now, maybe we need to compare alphanumeric identifiers as ASCII text, meaning each character compared by ASCII code. Python's string comparison compares lexicographically using Unicode code points, which for ASCII is same. So okay.
+
+But there is a nuance: SemVer says "Identifiers with letters or hyphens are compared lexically in ASCII sort order." That means we compare character by character based on ASCII values. Python's < does that for strings? Actually Python's string comparison compares the Unicode code points of the first differing character. For ASCII, yes. So fine.
+
+Now, perhaps we can simplify by using a custom key? But current is fine.
+
+Need ensure function returns int, not bool.
+
+Let's test some cases manually:
+
+compare_versions("1.0.0-alpha", "1.0.0-alpha.1") -> -1 as above.
+compare_versions("1.0.0-alpha.1", "1.0.0-alpha") -> 1.
+compare_versions("1.0.0-alpha.1", "1.0.0-alpha.2") -> -1.
+compare_versions("1.0.0-alpha.2", "1.0.0-alpha.10") -> -1? int 2<10 => -1.
+compare_versions("1.0.0-alpha.10", "1.0.0-alpha.2") -> 1.
+compare_versions("1.0.0-alpha", "1.0.0-beta") -> -1.
+compare_versions("1.0.0-1", "1.0.0-alpha") -> -1.
+compare_versions("1.0.0-alpha", "1.0.0-1") -> 1.
+compare_versions("1.0.0-alpha", "1.0.0") -> -1? pre_a not None, pre_b None => if pre_b is None: return -1. Yes, since a has pre, b release, a < b => -1.
+compare_versions("1.0.0", "1.0.0-alpha") -> pre_a None, pre_b not None => return 1. Good.
+
+Now, check if core equal but pre_a = None and pre_b = None -> 0.
+
+Potential issue: if pre_a is empty list? Not possible.
+
+Now, maybe the prompt says "with a common prefix the one with more identifiers wins." Could also mean if all identifiers in common prefix are equal, then the one with more identifiers has higher precedence. We implemented.
+
+Now, we need output only code. I'll produce the code block.
+
+But let's double-check the code for syntax and indentation. I'll write clean.
+
+One thing: In parse, if version has no '-', we set pre = None. But if version has '-' but pre is empty? For example "1.0.0-" => v.split('-',1) gives core "1.0.0", pre ""? Actually "1.0.0-".split('-',1) -> ["1.0.0", ""]? pre = ""? Then pre.split('.') -> [""]? That would be invalid. Not needed.
+
+Another thing: We use core_a < core_b. Since core_a and core_b are tuples of ints, Python tuple comparison works lexicographically. That is fine. But we could also do explicit. Simpler.
+
+Now, maybe we should handle if version has more than 3 core parts? Not.
+
+Now, consider build metadata ignored: we strip '+' part. But if version is "1.0.0+build+extra"? split('+',1) gives "1.0.0". Good.
+
+Now, I'll finalize.
+
+But wait: The prompt says "Prerelease identifiers are compared one by one: numeric ones as numbers, alphanumeric ones as ASCII text, numeric ones are always lower than alphanumeric ones, and with a common prefix the one with more identifiers wins."
+
+Our code does that. However, for alphanumeric comparison, if both are alphanumeric but one is prefix of the other? e.g., ida="alpha", idb="alphabet". Python compares "alpha" < "alphabet" because 'a' same, then 'l' vs 'b'? Actually compare char by char: alpha vs alphabet: first 5 chars "alpha" vs "alph" -> at index 4? Let's not. Python will determine. That's correct.
+
+Now, potential bug: In the loop, we check if i >= len(pre_a) first, then if i >= len(pre_b). But if i >= len(pre_a) and also i >= len(pre_b)? That would mean both lengths <= i, but max_len ensures i < max_len, so at least one has length > i. So not possible both. So fine.
+
+Now, maybe we can write more concise using a function compare_pre. But not necessary.
+
+I think code is good.
+
+Let's produce final.
+=== ANSWER ===
+```python
+def compare_versions(a: str, b: str) -> int:
+    def parse(v: str):
+        v = v.split('+', 1)[0]
+        if '-' in v:
+            core, pre_str = v.split('-', 1)
+            pre = pre_str.split('.')
+        else:
+            core, pre = v, None
+        major, minor, patch = core.split('.')
+        return (int(major), int(minor), int(patch)), pre
+
+    core_a, pre_a = parse(a)
+    core_b, pre_b = parse(b)
+
+    if core_a < core_b:
+        return -1
+    if core_a > core_b:
+        return 1
+
+    if pre_a is None and pre_b is None:
+        return 0
+    if pre_a is None:
+        return 1
+    if pre_b is None:
+        return -1
+
+    max_len = max(len(pre_a), len(pre_b))
+    for i in range(max_len):
+        if i >= len(pre_a):
+            return -1
+        if i >= len(pre_b):
+            return 1
+
+        ida = pre_a[i]
+        idb = pre_b[i]
+        a_num = ida.isdigit()
+        b_num = idb.isdigit()
+
+        if a_num and b_num:
+            if int(ida) < int(idb):
+                return -1
+            if int(ida) > int(idb):
+                return 1
+        elif a_num:
+            return -1
+        elif b_num:
+            return 1
+        else:
+            if ida < idb:
+                return -1
+            if ida > idb:
+                return 1
+
+    return 0
+```

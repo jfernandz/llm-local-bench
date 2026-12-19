@@ -1,0 +1,42 @@
+=== REASONING ===
+Here's a plan to create the `top_k_words(text, k)` function:
+1.  **Preprocessing:** Convert the input `text` to lowercase. Remove punctuation. Split the text into individual words.
+2.  **Counting:** Use a dictionary or `collections.Counter` to count the frequency of each word.
+3.  **Sorting:** Sort the words based on two criteria:
+    a.  Frequency (descending).
+    b.  Word (alphabetical ascending) for tie-breaking.
+4.  **Selection:** Return the top `k` elements from the sorted list.
+
+Let's implement this using Python standard libraries.
+=== ANSWER ===
+from collections import Counter
+import re
+
+def top_k_words(text, k):
+    """
+    Returns the list of the k most frequent words in the text, case-insensitive 
+    and ignoring punctuation. Ties are broken alphabetically.
+    """
+    # 1. Preprocessing: Lowercase and remove punctuation
+    # Use regex to replace non-word characters (and not spaces) with a space, 
+    # then handle multiple spaces.
+    text = text.lower()
+    text = re.sub(r'[^\w\s]', '', text)
+    
+    # 2. Tokenization: Split into words and filter out empty strings
+    words = [word for word in text.split() if word]
+    
+    if not words:
+        return []
+
+    # 3. Counting
+    word_counts = Counter(words)
+
+    # 4. Sorting:
+    # We sort primarily by frequency (descending, hence -count) 
+    # and secondarily by the word itself (alphabetical ascending).
+    # The sorting key is (-frequency, word)
+    sorted_words = sorted(word_counts.items(), key=lambda item: (-item[1], item[0]))
+    
+    # 5. Selection: Extract just the word (the key) and take the top k
+    return [word for word, count in sorted_words[:k]]

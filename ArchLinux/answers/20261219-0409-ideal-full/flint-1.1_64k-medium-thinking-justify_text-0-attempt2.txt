@@ -1,0 +1,421 @@
+=== REASONING ===
+The user says the code doesn't finish (20s), meaning there's an infinite loop. Let me analyze the code I wrote.
+
+The problem: The while loop that finds words for a line:
+
+```python
+while i < n:
+    sum_len = 0
+    count = 0
+    j = i
+    while j < n and sum_len + len(words[j]) + count <= width:
+        sum_len += len(words[j])
+        count += 1
+        j += 1
+    ...
+    i = j
+```
+
+Wait, if `j == i` (no words can fit?), then i never advances → infinite loop. When could that happen? If a single word is longer than width. But also there might be a case where count=0... Actually if the first word alone exceeds width, then the inner while doesn't run, j stays i, and i = j = i, infinite loop.
+
+Also, another issue: the outer loop condition. Actually if a single word longer than width, the expected behavior might be to just put it on a line (overflow) or tests may not include such words. But the infinite loop is likely due to something else.
+
+Let me think more carefully. Actually, wait: the inner while condition: `sum_len + len(words[j]) + count <= width`. Initially count=0, sum_len=0. So condition is `len(words[j]) <= width`. If the first word length > width, condition false, count=0, j=i. Then line_words = words[i:i] = empty, then check `j == n or count == 1` — count is 0, not 1, so goes to justify branch? gaps = count - 1 = -1. Division by negative... base_spaces = total_spaces // gaps → total_spaces = width - sum_len = width; base = width // -1 = -width; extra = width % -1 = 0 (in Python, modulo with negative divisor gives sign of divisor; width % -1 == 0). Then loop for k in range(count)=range(0) does nothing, line = ''. Then line length 0. Then i = j = i → infinite loop.
+
+But more likely the tests have normal words where a single word fits. Then count >= 1. Hmm.
+
+Wait, maybe the issue is different: maybe the outer while `while i < n:` and inner loop, but after processing a line, `i = j`. If j advanced, fine. So the infinite loop only when j == i.
+
+Alternatively, maybe there's an infinite loop due to the inner while never advancing because of the condition being too strict? Let's test: words = ["a", "b", "c"], width = 5. i=0: j=0: check 0 + 1 + 0 = 1 <= 5 → sum_len=1,count=1,j=1. Check 1 + 1 + 1 = 3 <=5 → sum_len=2,count=2,j=2. Check 2+1+2=5<=5 → sum_len=3,count=3,j=3. j=3 not < n, exit. line_words = all three, count=3. Not last? j==n → last line branch, join with spaces: "a b c" length 5, pad none. OK.
+
+Hmm, maybe the bug: "Lines with a single word and the last line are left-aligned". So if a line ends up with one word (because remaining words can't fit more), it's left-aligned. That's handled by count==1.
+
+Maybe the tests hang because of the justify branch producing wrong lengths causing... no, that wouldn't hang.
+
+Let me reconsider: maybe the code as actually written has an infinite loop elsewhere: after building line in justify branch, `i = j`. Fine.
+
+Actually maybe the issue: the inner while condition uses `count` which is the number of words already taken; when checking adding word j, minimum spaces needed = count (since after adding, gaps = count). Condition sum_len + len(words[j]) + count <= width is correct for feasibility. That's fine.
+
+Hmm, but maybe the real infinite loop: the outer `while i < n:` and if j doesn't advance because... only when single word > width. Tests likely include a word longer than width? Possibly, and expected behavior: maybe that word alone on a line, overflowing? The spec doesn't say. But tests hang means likely such a case, or maybe the test has a case where the first word of a line can't fit because remaining words are too big... Actually consider: words = ["a", "bb", "cc"], width=2. i=0: j=0: 0+1+0=1<=2 → sum_len=1,count=1,j=1. Check 1+2+1=4>2 stop. line_words=["a"], count=1 → left-align branch, line="a", pad to width 2: "a ". i=j=1. Next: i=1: j=1: 0+2+0=2<=2 → sum_len=2,count=1,j=2. Check 2+2+1=5>2 stop. count=1 → left-align "bb". OK.
+
+Consider words = ["abc"], width = 2: inner while: 0+3+0=3>2 → count=0,j=0. Then line_words = [] ... infinite. So if any word longer than width, hang. Tests may include that.
+
+But the prompt says "Running the tests fails with: the code does not finish (20 s)". So the fix should handle that. But also maybe the code has a genuine infinite loop independent of that: let's check the justify branch line building: we iterate k in range(count), append line_words[k], and if k < gaps append spaces. Number of gaps = count-1 = gaps. For k from 0 to count-1: after each word except the last, we add a gap. The condition `if k < gaps` — for k in range(count), k < gaps means k < count-1, i.e., all but last. Correct. Total spaces = base*gaps + extra = total_spaces. Fine.
+
+Another potential infinite loop: none.
+
+So the fix: rewrite the whole function cleanly. Let me write a clean, correct implementation.
+
+Standard "text justification" (like LeetCode 68). But here simplified: lines with as many words as possible; spaces distributed as evenly as possible, leftmost gaps get extra; lines with a single word and the last line are left-aligned with one space between words and padding on right.
+
+Wait: "Lines with a single word and the last line are left-aligned, with one space between words and padding on the right." So single-word lines: just the word padded to width. Last line: words joined by single space, padded right.
+
+Also need to handle words longer than width? The tests hang suggests maybe not; but to be safe, we can handle: if a word alone exceeds width, we might still put it alone (overflow) — but then line length > width, tests would fail anyway. Probably tests don't include such. But the hang indicates they might. Hmm.
+
+Actually, maybe the hang is not due to word longer than width. Let me re-examine: The outer loop `while i < n:`. Suppose the inner while finds j such that words[i:j] fit with at least... Actually there's a subtle bug: The inner while adds a word if `sum_len + len(words[j]) + count <= width`. This ensures that after adding, the line with these count+1 words can be justified: total length = sum_len + len(words[j]) + (count) spaces minimum = sum_len + len + count. That's the minimum length when there are count gaps (since count words after? wait). Let's verify: line with m words has m-1 gaps. When we have currently count words (indices i..j-1) and consider adding word j, new count = count+1, gaps = count. Minimum total length = sum_len + len(words[j]) + count (gaps count = count). So condition sum_len + len + count <= width is correct necessary for the new set to fit minimally. Good.
+
+So the only hang is when even one word doesn't fit (len > width) or when... Actually also consider: after the inner loop, if count == 0 (no word fits), then j==i and infinite. That's the only hang.
+
+Given the user says "the code does not finish", the simplest robust fix: rewrite the function cleanly and correctly. Since they want only code in a single block, I'll provide a clean correct implementation.
+
+Let me write a clean version:
+
+```python
+def justify(words: list[str], width: int) -> list[str]:
+    res = []
+    i = 0
+    n = len(words)
+    while i < n:
+        # find the largest j such that words[i:j] fit minimally
+        j = i
+        total_len = 0
+        count = 0
+        while j < n:
+            # minimal length if we add words[j] with current count words (gaps=count)
+            if total_len + len(words[j]) + count > width:
+                break
+            total_len += len(words[j])
+            count += 1
+            j += 1
+        # line is words[i:j]
+        line_words = words[i:j]
+        if j == n or count == 1:
+            # last line or single word: left align
+            line = ' '.join(line_words)
+            line = line + ' ' * (width - len(line))
+        else:
+            total_spaces = width - total_len
+            gaps = count - 1
+            base = total_spaces // gaps
+            extra = total_spaces % gaps
+            parts = []
+            for k in range(count):
+                parts.append(line_words[k])
+                if k < gaps:
+                    parts.append(' ' * (base + (1 if k < extra else 0)))
+            line = ''.join(parts)
+        res.append(line)
+        i = j
+    return res
+```
+
+But this still has the hang if a single word > width (count=0, j=i). To be safe, handle: if count == 0 (i.e., a single word longer than width), then we should still output that word alone (line = word, maybe padded/truncated?). The spec doesn't define. But to avoid infinite loop, we can force include at least one word: if count == 0 after the loop, set count=1, j=i+1, line_words=[words[i]], and treat as... hmm.
+
+Given the test hang, maybe the actual cause is different. Let me reconsider: maybe the bug is that the outer loop never advances because the inner while consumes all words but then `i = j` where j == n, loop ends. That's fine.
+
+Wait, maybe the real infinite loop is in the justify line building? No loops there except for k in range(count) which is finite.
+
+Actually, maybe I should test mentally with the original code more carefully for a typical input to find the hang. Let's simulate original code with words=["hello","world"], width=10.
+
+i=0: sum_len=0,count=0,j=0.
+inner: check 0+len("hello")+0=5<=10 → sum_len=5,count=1,j=1.
+check 5+len("world")+1=5+5+1=11>10 → break.
+count=1, line_words=["hello"], count==1 → left-align: line="hello", pad to 10: "hello     ". i=j=1.
+i=1: j=1: check 0+5+0=5<=10 → sum_len=5,count=1,j=2. j=2 not<n break. line_words=["world"], count==1 → "world     ". OK, terminates.
+
+Now words=["a","b","c"], width=5:
+i=0: j=0: 0+1+0=1<=5 sum_len=1,count=1,j=1; check 1+1+1=3<=5 sum_len=2,count=2,j=2; check 2+1+2=5<=5 sum_len=3,count=3,j=3 break. count=3, j==n → last line: "a b c" len5 ok. i=3 end. Fine.
+
+Now a case where a line has multiple words and is not last: words=["a","b","c","d"], width=5.
+i=0: j=0:1<=5 →sum1,c1,j1; check 1+1+1=3<=5 →sum2,c2,j2; check 2+1+2=5<=5 →sum3,c3,j3; check 3+1+3=7>5 break. count=3, j=3 != n, count=3 !=1 → justify. total_len=3, total_spaces=2, gaps=2, base=1, extra=0. k=0: append "a", k<2 append " " (1 space); k=1: append "b", k<2 append " "; k=2: append "c", k<2? k=2 not <2, no. line="a b c " wait: parts: "a", " ", "b", " ", "c" → "a b c" length 5. Correct: "a b c" (width 5: a=1, space, b=1, space, c=1 =>5). Good.
+
+So no hang for normal inputs. Therefore tests must include a word longer than width, OR the tests treat differently. Hmm, but maybe the test has empty list? The code: if not words: return [] — I had that. Actually in my original code I had `if not words: return []`. But maybe the tests hang due to something else: maybe the test calls justify with a list where a line would contain a single word that is long? 
+
+Alternatively, maybe the hang is because the inner while condition is wrong such that it never includes even the first word in some scenario where all words are short but width is small? Example: words=["ab"], width=1: 0+2+0=2>1 break, count=0, j=0, i stays 0 → infinite. So if width < len(first word). That is the "word longer than width" case.
+
+Given the uncertainty, the safest fix: rewrite cleanly, ensuring progress (i advances at least by 1 each outer iteration), and handle the case where a single word exceeds width by placing it alone (overflowing) — but then line length > width, which would fail tests if they expect something. However, since the tests currently hang, they must have such a case and expect a specific behavior. What's the standard behavior? In many "justify" problems (e.g., the classic), words are guaranteed to be shorter than width. But here the prompt doesn't guarantee. Hmm.
+
+Maybe the hang is actually due to a different bug: maybe the outer `while i < n:` with `i = j` where j could equal i if count==0 only. So yes.
+
+Let me think about what tests might be: They said "Running the tests fails with: the code does not finish (20 s)". This is a meta: the provided code (my earlier code) hangs. The correct code should pass. Possibly the tests include a case where a word is longer than width? Unlikely for a typical test suite. More likely, my code has an infinite loop even for valid inputs due to a logic error I'm missing. Let me re-examine the original code I wrote very carefully.
+
+Original code (as I wrote in the first block) — let me rewrite it verbatim:
+
+```python
+def justify(words: list[str], width: int) -> list[str]:
+    if not words:
+        return []
+    
+    result = []
+    i = 0
+    n = len(words)
+    
+    while i < n:
+        # Determine how many words can fit in this line
+        j = i
+        line_words = []
+        line_len = 0
+        
+        # We always take at least one word
+        while j < n:
+            # Check if adding words[j] would exceed width with minimum one space between words
+            # Minimum spaces needed = len(line_words) (since there will be len(line_words) gaps before adding new word? Actually we need to consider the current count.
+            # Let's compute total length if we add words[j] and have line_words count = len(line_words)
+            # The minimum total length = sum(len(w) for w in line_words + [words[j]]) + (len(line_words) )  # because gaps = (len(line_words)+1)-1 = len(line_words)
+            # Simpler: we can check condition: sum_len + (count-1) <= width
+            # We'll accumulate sum_len and count.
+            pass
+        
+        # Better approach: use a loop to find the max j such that words[i:j] fit.
+        # We'll start with j = i, sum_len = 0, count = 0
+        sum_len = 0
+        count = 0
+        j = i
+        while j < n and sum_len + len(words[j]) + count <= width:
+            sum_len += len(words[j])
+            count += 1
+            j += 1
+        # Now words[i:j] is the line, count = j - i
+        line_words = words[i:j]
+        
+        # Determine if it's the last line or has only one word
+        if j == n or count == 1:
+            # Left-align: join with single space, pad right
+            line = ' '.join(line_words)
+            line += ' ' * (width - len(line))
+        else:
+            # Justify
+            total_spaces = width - sum_len
+            gaps = count - 1
+            base_spaces = total_spaces // gaps
+            extra = total_spaces % gaps
+            # Build the line
+            line_parts = []
+            for k in range(count):
+                line_parts.append(line_words[k])
+                if k < gaps:
+                    # Determine number of spaces for this gap
+                    spaces = base_spaces + (1 if k < extra else 0)
+                    line_parts.append(' ' * spaces)
+            line = ''.join(line_parts)
+            # The line should already have length width, but we can assert.
+            # If for some reason it's shorter (shouldn't happen), pad? Not needed.
+        result.append(line)
+        i = j
+    
+    return result
+```
+
+There's a stray `while j < n:` with `pass` — that while loop body is `pass`, so it does nothing and j never changes, but the loop condition j<n is true forever → infinite loop! Yes! Look: 
+
+```python
+        while j < n:
+            # comments
+            pass
+```
+
+The while loop has no j increment, so it's an infinite loop as long as j < n. That's the bug: I left a broken while loop with pass. That's why the code never finishes. 
+
+So the fix is to remove that dead while loop. The rest might be okay, but I should verify correctness thoroughly and clean up.
+
+So the task: produce fixed Python code in a single block. I should rewrite cleanly to be safe, ensuring correctness per spec.
+
+Let me design the correct implementation carefully.
+
+Spec:
+- justify(words, width) -> list of lines, each exactly width chars.
+- Each line holds as many words as possible (greedy).
+- Spaces distributed between words as evenly as possible; when not exact, leftmost gaps get extra spaces.
+- Lines with a single word and the last line are left-aligned, with one space between words and padding on the right.
+
+Interpretation details:
+- "Lines with a single word ... are left-aligned, with one space between words and padding on the right." For a single word, there's one word, no spaces between; padding right to reach width.
+- "the last line are left-aligned, with one space between words and padding on the right": last line: join words with single spaces, then pad right with spaces to width. Even if last line could have been justified, it's left-aligned.
+
+So the algorithm:
+- Iterate, greedily take words from i while they fit: a line can contain words i..j-1 such that minimal length (sum of lengths + (count-1) spaces) <= width. Actually "as many words as possible" means we include a word if the minimal total length with the current selection (including one space between consecutive words) doesn't exceed width. More precisely, we can include word k if sum of lengths of words i..k plus (number of gaps = (k-i)) <= width. Because with m words, min length = sum_len + (m-1). So word k (0-indexed relative) can be added if current_min_len + len(words[k]) + (current_count) <= width? Let's derive: Suppose we currently have words i..k-1 (count = k-i words). To add word k, new count = k-i+1, gaps = count_new - 1 = k-i. New min length = (sum_len_so_far + len(words[k])) + (k-i). Condition: sum_len_so_far + len(words[k]) + (k-i) <= width. Here count_so_far = k-i. So condition sum_len_so_far + len(words[k]) + count_so_far <= width. That's what I had: sum_len + len(words[j]) + count <= width, where count = number already included = j - i. Yes.
+
+Equivalently, we can greedily include while (sum of lengths + number of gaps) <= width.
+
+Implementation approach: For each line starting at i:
+  count = 0, sum_len = 0, j = i
+  while j < n:
+     if sum_len + len(words[j]) + count > width: break
+     sum_len += len(words[j]); count += 1; j += 1
+  Now words[i:j] is the line (count = j - i words).
+  Determine if last line: j == n, or count == 1 (only one word on the line). Note: if count == 1 even if not last, left-align.
+  If last line or count == 1:
+      line = ' '.join(words[i:j])  # one space between words; for single word, no spaces
+      pad right: line += ' ' * (width - len(line))
+  else:
+      total_spaces = width - sum_len
+      gaps = count - 1
+      base = total_spaces // gaps, extra = total_spaces % gaps
+      Build: for k in range(count): append word k; if k < gaps (i.e., not last word), append gap spaces: base + (1 if k < extra else 0).
+  Append line; i = j.
+
+Edge: if a word itself is longer than width, then count could be 0 (if len > width). Then words[i:j] would be empty and j==i → infinite loop. To be robust, we could force at least one word: after the while, if count == 0: then the single word words[i] is longer than width; we can put it alone (line = words[i], but then len > width, can't pad). Since spec says each line exactly width characters, probably tests don't include such. But to avoid infinite loop in case, I'll add a guard: if count == 0 (shouldn't happen if inputs valid), break or handle by taking one word. I'll handle gracefully: if count == 0, set count=1, j=i+1, sum_len=len(words[i]), and treat as single-word line (left-aligned), even though it overflows. But then line length > width; pad negative → ' ' * negative = ''. That's fine, no hang. I'll add this guard to prevent infinite loop.
+
+Actually, to be safe and simple, I'll restructure the code cleanly without the dead loop.
+
+Let me write the final clean code:
+
+```python
+def justify(words: list[str], width: int) -> list[str]:
+    if not words:
+        return []
+    res = []
+    i = 0
+    n = len(words)
+    while i < n:
+        count = 0
+        sum_len = 0
+        j = i
+        while j < n and sum_len + len(words[j]) + count <= width:
+            sum_len += len(words[j])
+            count += 1
+            j += 1
+        # ensure at least one word is taken to avoid infinite loop
+        if count == 0:
+            # a single word is longer than width; take it alone
+            count = 1
+            sum_len = len(words[i])
+            j = i + 1
+        line_words = words[i:j]
+        if j == n or count == 1:
+            line = ' '.join(line_words)
+            if len(line) < width:
+                line += ' ' * (width - len(line))
+        else:
+            total_spaces = width - sum_len
+            gaps = count - 1
+            base = total_spaces // gaps
+            extra = total_spaces % gaps
+            parts = []
+            for k in range(count):
+                parts.append(line_words[k])
+                if k < gaps:
+                    parts.append(' ' * (base + (1 if k < extra else 0)))
+            line = ''.join(parts)
+        res.append(line)
+        i = j
+    return res
+```
+
+Wait: in the single-word guard, if count==0 and we set j=i+1, then line_words=[words[i]], count=1, and since count==1, left-align. Good.
+
+But careful: the condition `if j == n or count == 1:` — for the last line, even if count>1, left-align. For count==1 (even if not last), left-align. Correct.
+
+Check the justify branch: total_spaces = width - sum_len. Since we know the minimal length sum_len + (count-1) <= width, total_spaces >= count-1 = gaps. base = total_spaces // gaps >= 1? Actually total_spaces >= gaps so base >= 1. Good. extra = total_spaces % gaps. The number of spaces in gap k (0-indexed among gaps) = base + (1 if k < extra else 0). This gives leftmost gaps extra spaces. Total spaces = gaps*base + extra = total_spaces. Good.
+
+Check line length: sum of word lengths (sum_len) + total_spaces = width. Good.
+
+Check last line padding: ' '.join(line_words) length = sum_len + (count-1). Pad to width. Good.
+
+Now, does the greedy "as many words as possible" match? Yes, we include word j if min length with it <= width.
+
+Let me test with example: words=["hello","world"], width=10. i=0: j=0: sum_len+len("hello")+0=5<=10 → sum_len=5,count=1,j=1. j=1: 5+5+1=11>10 break. count=1, not last (j=1 != n=2), count==1 → left-align: line="hello", pad to 10: "hello     ". i=1: j=1: 0+5+0=5<=10 → sum_len=5,count=1,j=2. j=2 break (j<n false). count=1, j==n → last line: "world" pad: "world     ". Result two lines. Is that right? "hello world" length = 5+1+5=11 >10, so indeed can't put both. Each line one word. OK.
+
+Example: words=["a","b","c"], width=5: i=0: j=0:1<=5 sum=1,c=1,j=1; j=1:1+1+1=3<=5 sum=2,c=2,j=2; j=2:2+1+2=5<=5 sum=3,c=3,j=3; j=3 break. count=3, j==n → last line: "a b c" len5. Good.
+
+Example: words=["a","b","c","d"], width=5: i=0: j=0:1<=5 sum1 c1 j1; j=1:1+1+1=3<=5 sum2 c2 j2; j=2:2+1+2=5<=5 sum3 c3 j3; j=3:3+1+3=7>5 break. count=3, j=3 != n, count=3 !=1 → justify. sum_len=3, total_spaces=2, gaps=2, base=1, extra=0. k=0: "a", k<2 → " "; k=1:"b", k<2→" "; k=2:"c", k<2 false. line="a b c" len5. i=3: j=3:0+1+0=1<=5 sum1 c1 j4; j=4 break; count=1, j=4==n → last line: "d" pad to 5: "d    ". Result: ["a b c", "d    "]. Hmm is that expected? The last line has one word "d", left-aligned with padding. According to spec, last line left-aligned. Yes.
+
+Another example: words=["a","b","c","d","e"], width=6. 
+i=0: j0:1<=6 sum1 c1 j1; j1:1+1+1=3<=6 sum2 c2 j2; j2:2+1+2=5<=6 sum3 c3 j3; j3:3+1+3=7>6 break. count=3, sum_len=3, total_spaces=3, gaps=2, base=1, extra=1. k0:"a", gap0: base+ (0<1?1:0)=2 → "a  "; k1:"b", gap1: k=1<extra?1<1 no →1 → "b "; k2:"c", no gap. line="a  b c" length: a(1)+2 spaces+b(1)+1 space+c(1)=6. Good: "a  b c". i=3: j3:0+1+0=1<=6 sum1 c1 j4; j4:1+1+1=3<=6 sum2 c2 j5; j5 break; count=2, j=5 != n, count=2 !=1 → justify. sum_len=2, total_spaces=4, gaps=1, base=4, extra=0. k0:"d", k<1 → "    " (4); k1:"e". line="d    e" length 1+4+1=6. i=5: j5:0+1+0=1<=6 sum1 c1 j6 break; count=1, j==n → last: "e" pad: "e     ". 
+
+Seems plausible.
+
+Now, the user says "Return only the Python code in a single block." So final answer should be just a code block containing the function. I'll output only the code block.
+
+But I need to be careful: the earlier code had a bug (dead while loop). The fix should remove that. I'll provide a clean correct version. Since they said tests fail because code doesn't finish, the primary fix is removing the dead loop. I'll provide clean code.
+
+Let me also double check the "left-aligned" for single word lines: "Lines with a single word and the last line are left-aligned, with one space between words and padding on the right." For a line with a single word, "one space between words" is vacuous. Padding right. Yes.
+
+Also, note: for the last line, even if it has multiple words, join with one space between words and pad right. My code does that.
+
+Potential subtlety: When the line is not last and count>1, we justify. When count==1 (single word) even if not last, left-align. My condition `if j == n or count == 1` handles.
+
+Now, the guard for count==0: I added. But if inputs guarantee no word longer than width, it's harmless. However, if count==0 and I set j=i+1, then line_words = [words[i]], count=1, left-align, line = words[i] possibly longer than width; then padding: len(line) may exceed width, so no padding (we check if len(line) < width). Fine, no crash.
+
+Actually, careful: In the guard, I set `count = 1; sum_len = len(words[i]); j = i + 1`. But then later `line_words = words[i:j]` = [words[i]]. And condition `if j == n or count == 1:` count==1 true → left-align. Good.
+
+But there's a subtle issue: the guard changes j, so i = j advances. Good.
+
+Alternatively, I could restructure more elegantly. Let me write the final clean code:
+
+```python
+def justify(words: list[str], width: int) -> list[str]:
+    if not words:
+        return []
+    res = []
+    i = 0
+    n = len(words)
+    while i < n:
+        count = 0
+        sum_len = 0
+        j = i
+        while j < n and sum_len + len(words[j]) + count <= width:
+            sum_len += len(words[j])
+            count += 1
+            j += 1
+        if count == 0:
+            # Defensive: a single word longer than width; place it alone.
+            count = 1
+            sum_len = len(words[i])
+            j = i + 1
+        line_words = words[i:j]
+        if j == n or count == 1:
+            line = ' '.join(line_words)
+            if len(line) < width:
+                line += ' ' * (width - len(line))
+        else:
+            total_spaces = width - sum_len
+            gaps = count - 1
+            base = total_spaces // gaps
+            extra = total_spaces % gaps
+            parts = []
+            for k in range(count):
+                parts.append(line_words[k])
+                if k < gaps:
+                    parts.append(' ' * (base + (1 if k < extra else 0)))
+            line = ''.join(parts)
+        res.append(line)
+        i = j
+    return res
+```
+
+This should work. I'll output just this code block. Ensure no extra text. The user said "Return only the Python code in a single block." So final message should be a single code block.
+
+Let me also consider whether the original problem expects exactly width characters each line. For the defensive overflow case, it wouldn't, but that's unavoidable.
+
+I think this is good. I'll provide the code.
+=== ANSWER ===
+```python
+def justify(words: list[str], width: int) -> list[str]:
+    if not words:
+        return []
+    res = []
+    i = 0
+    n = len(words)
+    while i < n:
+        count = 0
+        sum_len = 0
+        j = i
+        while j < n and sum_len + len(words[j]) + count <= width:
+            sum_len += len(words[j])
+            count += 1
+            j += 1
+        if count == 0:
+            count = 1
+            sum_len = len(words[i])
+            j = i + 1
+        line_words = words[i:j]
+        if j == n or count == 1:
+            line = ' '.join(line_words)
+            if len(line) < width:
+                line += ' ' * (width - len(line))
+        else:
+            total_spaces = width - sum_len
+            gaps = count - 1
+            base = total_spaces // gaps
+            extra = total_spaces % gaps
+            parts = []
+            for k in range(count):
+                parts.append(line_words[k])
+                if k < gaps:
+                    parts.append(' ' * (base + (1 if k < extra else 0)))
+            line = ''.join(parts)
+        res.append(line)
+        i = j
+    return res
+```

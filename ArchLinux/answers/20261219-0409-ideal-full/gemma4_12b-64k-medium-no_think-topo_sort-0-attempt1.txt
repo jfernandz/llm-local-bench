@@ -1,0 +1,47 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    # Build an adjacency list of dependents (who depends on me)
+    # and a count of how many dependencies each task has.
+    adj = {}
+    in_degree = {}
+    
+    # First, identify every unique task in the system
+    all_tasks = set(deps.keys())
+    for task, requirements in deps.items():
+        all_tasks.update(requirements)
+    
+    for task in all_tasks:
+        adj[task] = []
+        in_degree[task] = 0
+        
+    # Populate the graph
+    for task, requirements in deps.items():
+        in_degree[task] = len(requirements)
+        for req in requirements:
+            adj[req].append(task)
+            
+    # Priority queue to ensure alphabetical order for tasks with 0 dependencies
+    # Min-heap stores (task_name)
+    queue = [task for task in all_tasks if in_degree[task] == 0]
+    heapq.heapify(queue)
+    
+    result = []
+    while queue:
+        u = heapq.heappop(queue)
+        result.append(u)
+        
+        for v in adj[u]:
+            in_degree[v] -= 1
+            if in_degree[v] == 0:
+                heapq.heappush(queue, v)
+                
+    if len(result) != len(all_tasks):
+        raise ValueError("Cycle detected")
+        
+    return result
+```

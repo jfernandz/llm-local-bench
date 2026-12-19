@@ -1,0 +1,102 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import datetime
+
+def next_run(expr: str, after: datetime.datetime) -> datetime.datetime:
+    parts = expr.split()
+    if len(parts) != 5:
+        raise ValueError("Expression must have 5 fields")
+
+    def get_valid_values(field_str, min_val, max_val):
+        if field_str == '*':
+            return set(range(min_val, max_val + 1))
+        
+        results = set()
+        # Handle steps like a-b/n or a/n
+        if '/' in field_str:
+            base_part, step_str = field_str.split('/')
+            step = int(step_str)
+            
+            if '-' in base_part:
+                start_str, end_str = base_part.split('-')
+                start = int(start_str)
+                end = int(end_str)
+                for i in range(start, end + 1):
+                    if (i - start) % step == 0:
+                        results.add(i)
+            else:
+                start = int(base_part)
+                for i in range(start, max_val + 1, step):
+                    results.add(i)
+        else:
+            # Handle comma lists and ranges
+            for part in field_str.split(','):
+                if '-' in part:
+                    start_str, end_str = part.split('-')
+                    start, end = int(start_str), int(end_str)
+                    for i in range(start, end + 1):
+                        results.add(i)
+                else:
+                    results.add(int(part))
+        return results
+
+    # Parse all fields into sets of valid integers
+    min_vals = [0, 0, 1, 1, 0]
+    max_vals = [59, 23, 31, 12, 6]
+    valid_sets = [get_valid_values(parts[i], min_vals[i], max_vals[i]) for i in range(5)]
+
+    # Start from the first minute strictly after 'after'
+    curr = after.replace(second=0, microsecond=0)
+    if curr.minute == 0 and curr.hour == 0 and curr.day == 1 and curr.month == 1:
+        # This is a bit of a safety check, but the goal is strictly later
+        pass
+    
+    # Increment by one minute initially to ensure we are looking strictly later
+    curr += datetime.timedelta(minutes=1)
+
+    # Search for the next matching datetime
+    # Limit to 10 years to prevent infinite loop on invalid expressions
+    limit = curr + datetime.timedelta(days=365 * 10)
+    
+    while curr < limit:
+        m = curr.minute
+        h = curr.hour
+        dom = curr.day
+        mon = curr.month
+        # datetime.weekday(): Mon=0, Tue=1, Wed=2, Thu=3, Fri=4, Sat=5, Sun=6
+        # Cron: Sun=0, Mon=1, Tue=2, Wed=3, Thu=4, Fri=5, Sat=6
+        dow_cron = (curr.weekday() + 1) % 7
+        
+        m_match = m in valid_sets[0]
+        h_match = h in valid_sets[1]
+        mon_match = mon in valid_sets[3]
+        
+        # Cron logic: if both Day of Month (2) and Day of Week (4) are specified,
+        # the day matches if either matches.
+        dom_match = dom in valid_sets[2]
+        dow_match = dow_cron in valid_sets[4]
+        
+        # Check if the fields are "restricted" (not *)
+        # If a field was '*', get_valid_values returns all numbers in range.
+        # We need to know if the input was literally '*' to follow cron's special logic.
+        dom_is_star = parts[2] == '*'
+        dow_is_star = parts[4] == '*'
+        
+        if dom_is_star and dow_is_star:
+            day_match = True
+        elif dom_is_star:
+            day_match = dow_match
+        elif dow_is_star:
+            day_match = dom_match
+        else:
+            day_match = dom_match or dow_match
+
+        if m_match and h_match and mon_match and day_match:
+            return curr
+        
+        curr += datetime.timedelta(minutes=1)
+        
+    raise ValueError("No matching time found within the search limit.")
+```

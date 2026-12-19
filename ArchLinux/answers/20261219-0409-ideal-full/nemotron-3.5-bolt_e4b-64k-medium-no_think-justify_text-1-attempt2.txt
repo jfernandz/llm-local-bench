@@ -1,0 +1,68 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+def justify(words: list[str], width: int) -> list[str]:
+    lines = []
+    current_line_words = []
+    current_line_length = 0
+
+    i = 0
+    while i < len(words):
+        word = words[i]
+        
+        if not current_line_words:
+            current_line_words = [word]
+            current_line_length = len(word)
+            i += 1
+            continue
+        else:
+            # Length calculation: current words + (number of spaces needed) + new word
+            # If we add the word, we need at least one space before it.
+            potential_length = current_line_length + 1 + len(word)
+            if potential_length <= width:
+                current_line_words.append(word)
+                current_line_length = potential_length
+                i += 1
+            else:
+                # Current line is full, process it
+                lines.append(_format_line_single_pass(current_line_words, width, is_last=False))
+                current_line_words = [word]
+                current_line_length = len(word)
+                i += 1
+    
+    # Process the very last line after the loop finishes
+    if current_line_words:
+        lines.append(_format_line_single_pass(current_line_words, width, is_last=True))
+        
+    return lines
+
+def _format_line_single_pass(words: list[str], width: int, is_last: bool) -> str:
+    num_words = len(words)
+
+    # Rule: Single word OR Last Line -> Left-aligned
+    if num_words == 1 or is_last:
+        line = " ".join(words)
+        return line.ljust(width)
+
+    # Rule: Multiple words, not the last line -> Justified
+    num_gaps = num_words - 1
+    words_length = sum(len(word) for word in words)
+    total_spaces = width - words_length
+    
+    base_spaces = total_spaces // num_gaps
+    extra_spaces = total_spaces % num_gaps
+    
+    spaces = []
+    for i in range(num_gaps):
+        gap_size = base_spaces + (1 if i < extra_spaces else 0)
+        spaces.append(" " * gap_size)
+        
+    # Reconstruct the string: word1 + gap1 + word2 + gap2 + ... + wordN
+    result = words[0]
+    for i in range(num_gaps):
+        result += spaces[i]
+        result += words[i+1]
+        
+    return result
+```

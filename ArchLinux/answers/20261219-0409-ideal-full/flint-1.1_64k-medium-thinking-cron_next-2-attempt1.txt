@@ -1,0 +1,448 @@
+=== REASONING ===
+We need to write a function next_run(expr: str, after: datetime) -> datetime. The input is a cron expression string and a datetime. The output is the first datetime that is strictly later than the given after, but also with seconds at zero? Actually the problem says: "returns the first instant strictly later than `after` (with seconds at zero) that matches a 5-field cron expression". This phrasing is ambiguous: It could mean that the returned datetime must have seconds set to zero (i.e., the datetime must be at a minute boundary, seconds=0). Or it could mean that the comparison is done considering that after might have arbitrary seconds, but the matching instants are at minute boundaries? Let's parse: "returns the first instant strictly later than `after` (with seconds at zero) that matches a 5-field cron expression". The parenthetical "(with seconds at zero)" likely modifies "instant" - so the returned instant must have seconds=0. Also, the "strictly later than after" means if after is already a minute boundary, then the next matching minute must be > after. If after has seconds, then the next matching minute that is > after could be the same minute if after's seconds >0? But if after has seconds>0, then the same minute's start (seconds=0) is before after, so not allowed. So we need to find the smallest minute boundary (second=0) that is > after and matches the expression. So effectively, we need to find the next minute (with second=0) that satisfies the cron conditions, and ensure that the datetime is strictly greater than after. Since after could be any datetime, we can round down to minute: if after.second >0 or after.microsecond >0? The problem says "with seconds at zero", so the returned datetime must have second=0, microsecond=0? Typically datetime has microsecond; but we can set microsecond=0 as well? It says seconds at zero, not microsecond. But to be safe, we can set second=0 and microsecond=0 because we are looking for minute boundaries. Usually cron matches at minute precision. So we'll treat the matching instants as minute boundaries: i.e., datetime with second=0 and microsecond=0. So we need to find the smallest such datetime > after.
+
+So algorithm:
+1. Parse the cron expression into its 5 fields: minute, hour, day-of-month, month, day-of-week.
+2. Each field can be a comma-separated list of terms. Each term can be:
+   - * (all)
+   - number (single)
+   - range a-b (inclusive)
+   - step: */n or a-b/n
+   Also possibly single number with step? Not specified. We'll support the given forms: *, number, comma lists, ranges, and steps with * or ranges.
+3. For day-of-month and day-of-week: if both are restricted (i.e., not just '*'), then the rule is OR: if either matches, it's okay.
+4. We need to iterate over possible datetimes, starting from the next minute after after? Actually we can start by taking the next minute boundary after after. Let's define after: we want a datetime > after. The earliest possible candidate is: if after has second>0 or microsecond>0, then the next minute boundary is after.replace(second=0, microsecond=0) + 1 minute? Wait: if after is 12:00:30, then the minute boundary 12:00:00 is before after, so not valid. The next minute boundary is 12:01:00. If after is 12:00:00 exactly, then 12:00:00 is not > after (equal), so we need > after, so next minute boundary could be 12:01:00. So we can compute: candidate = after.replace(second=0, microsecond=0) + timedelta(minutes=1). That gives the first minute boundary strictly greater than after. Because if after has sec>0, then replace gives the same minute's start which is < after, plus 1 min gives next minute start. If after has sec=0 and micro=0, then replace gives same time, plus 1 min gives next minute start. So that's the start. Then we need to find the smallest minute boundary >= candidate that matches the cron expression. Since candidate is already the smallest possible > after, we can iterate by minute, checking if it matches. But we can also do smarter by skipping based on hour/minute etc., but for simplicity, we can loop minute by minute until we find a match. The range could be large, but typical cron next run is within a year or so. However, we need to be careful: if no match exists? The problem doesn't specify, but we can assume there is always a match (since cron expressions usually have at least one valid combination? Actually it's possible to have impossible expressions like "0 0 31 2 *" (Feb 31) which never occurs. In that case, we might loop forever. The problem doesn't specify behavior for impossible. We could either raise an exception or loop indefinitely. For the sake of this exercise, we'll assume there is a match within reasonable time, or we can set a limit? The function signature doesn't indicate error handling. We'll assume the expression is valid and will eventually match.
+
+We'll implement a parser and matcher. We'll need to handle the cron syntax. Let's design:
+
+Parse each field into a set of allowed integer values. For minute (0-59), hour (0-23), day-of-month (1-31), month (1-12), day-of-week (0-6). The cron fields have ranges: minute: 0-59, hour: 0-23, dom: 1-31, month: 1-12, dow: 0-6.
+
+We'll represent each field as a set of allowed integers.
+
+Parsing a field expression:
+- Split by ',' to get terms.
+- For each term, parse:
+  - If term == '*': then all values in the field's range are allowed.
+  - Else if term contains '/': then split into range_part and step_str. range_part can be '*' or 'a-b'. If range_part == '*', then the range is the full field range. Otherwise, range_part is 'a-b', and we parse a and b.
+    - Then we generate values: start from range_start to range_end (inclusive) with step = step. If step <= 0? assume step > 0. The step applies to the sequence: start, start+step, start+step*... <= end.
+  - Else if term contains '-': then it's a range: a-b (inclusive). Parse a and b.
+  - Else: single number.
+
+We'll need to parse numbers. Also note that the ranges are given as numbers, not names (like MON, JAN). So we assume numeric.
+
+Edge cases: step could be 0? Probably not.
+
+After parsing each field into a set, we need to check if the field is "restricted". For day-of-month and day-of-week: restricted means the set is not the full set (i.e., not all allowed values). Actually the cron rule: if both are restricted (i.e., neither is '*'), then we use OR. If one is '*' and the other restricted, then we use the restricted one? Wait: The standard cron: if both day-of-month and day-of-week are restricted (i.e., not '*'), then the day matches if either the day-of-month matches OR the day-of-week matches. If one is '*' and the other is restricted, then the day matches if the restricted field matches (since '*' always true). So the rule: if both are restricted (i.e., both are not '*'), then OR. Otherwise, the day matches if the restricted field (if any) matches, and if both are unrestricted then every day matches.
+
+So we need to know whether each field is restricted. We can track a flag: for dom and dow, restricted = (the parsed set is not the full set). Actually if the field is '*', the set is the full set. So restricted if set != full set. But also a field could be specified as "1-31" which is full range, but it's still restricted? In cron, the rule says if both day fields are restricted (i.e., not '*'), even if they cover the full range, they are considered restricted. Usually, restricted means the expression is not exactly '*'. So we need to check if the original expression for that field is exactly '*'. If it's not '*', then it's restricted. So we'll store a flag for each field: restricted = (expr != '*'). Actually if the field is "1-31", it's not '*', so restricted. So we'll check if the original field string is '*'.
+
+So we'll have for dom and dow: dom_restricted = (dom_expr != '*'), dow_restricted = (dow_expr != '*').
+
+Then when checking a date, we compute:
+- month_matches: month in month_set
+- day_matches: if dom_restricted and dow_restricted: day_matches = (day in dom_set) or (weekday in dow_set) (weekday: Monday=0? Wait, the problem says 0=Sunday ... 6=Saturday. So weekday numbering: Sunday=0, Monday=1, ... Saturday=6. Python's datetime.weekday() returns Monday=0, Sunday=6. So we need to convert. We can use datetime.isoweekday()? Actually Python's date.weekday(): Monday=0, Sunday=6. But our cron uses Sunday=0. So we need to map: cron_dow = (python_weekday + 1) % 7? Let's compute: if python_weekday=0 (Monday), then cron_dow = 1? Because Sunday=0, Monday=1. So cron_dow = (python_weekday + 1) % 7? Check: Monday=0 -> (0+1)%7=1 correct; Tuesday=1 ->2; ... Saturday=5 ->6; Sunday=6 -> (6+1)%7=0 correct. So cron_dow = (weekday+1)%7.
+
+Alternatively, we can use datetime.isoweekday() which gives Monday=1, Sunday=7. Then cron_dow = isoweekday % 7? Because Monday=1 -> 1%7=1, Sunday=7 ->0. So cron_dow = isoweekday % 7. That's simpler. So we'll use dt.isoweekday() % 7.
+
+Now the algorithm to find next run:
+We need to iterate minute by minute? Could be inefficient but acceptable for typical ranges. However, we can optimize by skipping to the next matching hour or day, but for simplicity, we'll do a loop from candidate start, incrementing by 1 minute until we find a match. But we must be careful: if after is far in the future, we might need to iterate many minutes? The cron expression might have specific minute/hour, so we could jump. But the simplest is to loop minute by minute. The maximum number of iterations could be up to the next occurrence, which could be a year away (525600 minutes). That's about half a million iterations, which is okay in Python? Might be a bit heavy but still feasible. However, we can do better: we can use the cron fields to skip. For example, we can check if the current minute matches minute and hour, if not, we can advance to the next hour or day. But let's keep it simple: minute-by-minute loop with a check. We'll set a safety limit maybe? But the problem doesn't require efficiency. We'll implement a simple loop.
+
+But we need to be careful: the loop could be infinite if no match. We could set a max iterations, say 5 years? Not specified. We'll assume there is a match.
+
+Implementation steps:
+
+1. Parse cron expression: expr.split() -> list of 5 strings: minute, hour, dom, month, dow.
+2. For each field, parse to set of ints and also get the original string for restricted check.
+   - We'll create a function parse_field(field_str, min_val, max_val) -> (set_of_ints, is_restricted) but is_restricted = (field_str != '*'). Actually we'll just store the parsed set and also a boolean restricted = (field_str != '*').
+3. Then define a function matches(dt) that checks if the given datetime (with sec=0, micro=0) satisfies the cron:
+   - Check month: dt.month in month_set
+   - Check day: as described.
+   - Check hour: dt.hour in hour_set
+   - Check minute: dt.minute in minute_set
+   If all true, return True.
+
+But careful: the day rule: if dom_restricted and dow_restricted: day_match = (dt.day in dom_set) or (dt.isoweekday()%7 in dow_set). Else: if dom_restricted: day_match = dt.day in dom_set; elif dow_restricted: day_match = (dt.isoweekday()%7 in dow_set); else: day_match = True.
+
+Also note: the month field must match always. So month must be in month_set.
+
+So matches(dt) checks all.
+
+Then the main loop:
+- Compute start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+- While True:
+    if matches(start): return start
+    start += timedelta(minutes=1)
+
+But we need to ensure start is always at second=0 and micro=0. Starting from start which is minute boundary, after increment by 1 minute it's still minute boundary. So fine.
+
+Edge case: after might be exactly at a minute boundary, then start = after + 1 minute. That's correct.
+
+Potential optimization: we could jump to next day if hour or minute not matching, but we'll keep simple.
+
+However, there is a risk: if the expression has minute=0 and hour=0 (midnight), and after is 23:59, then start = next day 00:00, matches. Fine.
+
+Now, we need to parse the cron field syntax correctly. Let's implement parse_field.
+
+Define a function parse_field(field_str, min_val, max_val) -> (set_of_ints, restricted_flag). Actually we need restricted flag separately.
+
+We'll do:
+
+def parse_field(field, min_val, max_val):
+    # field is a string like '*', '5', '1-5', '*/2', '1-5/2', '1,2,3', etc.
+    # returns (set_of_allowed_ints, restricted) where restricted is True if field != '*'
+    restricted = (field != '*')
+    values = set()
+    if field == '*':
+        values = set(range(min_val, max_val+1))
+        return values, restricted
+    for term in field.split(','):
+        # parse term
+        if '/' in term:
+            range_part, step_str = term.split('/', 1)
+            step = int(step_str)
+            if step <= 0:
+                raise ValueError("step must be positive")
+            if range_part == '*':
+                start_val = min_val
+                end_val = max_val
+            else:
+                # range_part is like 'a-b'
+                if '-' not in range_part:
+                    raise ValueError("invalid range part")
+                a_str, b_str = range_part.split('-', 1)
+                start_val = int(a_str)
+                end_val = int(b_str)
+            # check start <= end, etc.
+            for val in range(start_val, end_val+1, step):
+                values.add(val)
+        elif '-' in term:
+            a_str, b_str = term.split('-', 1)
+            start_val = int(a_str)
+            end_val = int(b_str)
+            # range inclusive
+            for val in range(start_val, end_val+1):
+                values.add(val)
+        else:
+            # single number
+            val = int(term)
+            values.add(val)
+    return values, restricted
+
+But we need to ensure that values are within min and max? We can assume valid.
+
+Now, for the field range, we pass min_val and max_val accordingly.
+
+Now, the main function:
+
+def next_run(expr: str, after: datetime) -> datetime:
+    # parse expr
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("cron expression must have 5 fields")
+    minute_str, hour_str, dom_str, month_str, dow_str = fields
+    # parse each field
+    minutes, _ = parse_field(minute_str, 0, 59)
+    hours, _ = parse_field(hour_str, 0, 23)
+    months, _ = parse_field(month_str, 1, 12)
+    doms, dom_restricted = parse_field(dom_str, 1, 31)  # note: parse_field returns restricted flag
+    dows, dow_restricted = parse_field(dow_str, 0, 6)
+
+    # Define match function
+    def matches(dt):
+        # check month
+        if dt.month not in months:
+            return False
+        # check day
+        if dom_restricted and dow_restricted:
+            day_match = (dt.day in doms) or ((dt.isoweekday() % 7) in dows)
+        elif dom_restricted:
+            day_match = dt.day in doms
+        elif dow_restricted:
+            day_match = (dt.isoweekday() % 7) in dows
+        else:
+            day_match = True
+        if not day_match:
+            return False
+        # check hour
+        if dt.hour not in hours:
+            return False
+        # check minute
+        if dt.minute not in minutes:
+            return False
+        return True
+
+    # start from next minute boundary after after
+    start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    # iterate
+    while True:
+        if matches(start):
+            return start
+        start += timedelta(minutes=1)
+
+Potential issue: if after has seconds but microsecond=0, replace(second=0) gives the same minute, then +1 minute gives next minute. That's correct. If after has second=0 and microsecond>0, replace(second=0) gives the same minute, +1 minute gives next minute. But if after is exactly minute boundary (second=0, micro=0), then replace gives same, +1 minute gives next minute. So start is always the smallest minute boundary > after. Good.
+
+But what if after is, say, 12:00:30? Then start = 12:01:00. That's correct because 12:00:00 is < after.
+
+Now, we must consider that the returned datetime should have seconds at zero. Our start always has second=0, micro=0. And when we increment by 1 minute, it stays second=0. So fine.
+
+One more nuance: The cron expression might have a step like */15 for minutes. Our parse will generate values: 0,15,30,45. That's fine.
+
+Also, for ranges, we assume a<=b. If a>b, maybe we should handle wrap? Not specified. We'll assume valid.
+
+Now, we need to ensure we only import standard library: from datetime import datetime, timedelta.
+
+Also, the function signature: next_run(expr: str, after: datetime) -> datetime.
+
+Now, test with examples.
+
+Example: expr="*/15 * * * *", after=datetime(2023,1,1,0,0,0). Then start = 0:01? Actually after is 0:00:00, start = 0:01:00. Then we loop: check 0:01 -> minute=1 not in {0,15,30,45}? no, increment until 0:15 -> match. So returns 0:15.
+
+Another: expr="0 0 * * *", after=datetime(2023,1,1,0,0,0). start = 0:01, loop until next day 0:00? Actually after is 0:00:00, start=0:01, then 0:02,... until next day 0:00:00, which is > after, and matches (hour=0, minute=0, dom=* month=* dow=*). So returns next day 0:00.
+
+Day-of-week rule: expr="0 0 1 * 1" (day-of-month=1, day-of-week=Monday). If both restricted, then day matches if day=1 OR weekday=Monday. So if the date is Monday, even if day is not 1, it matches. This is standard.
+
+We need to handle the case where dom and dow are both '*', then day_match=True.
+
+Also, we need to consider that the cron fields might have spaces? The expr is a string with 5 fields separated by spaces. We'll split on whitespace.
+
+Now, the parse_field function: we need to handle the case where field is like "1-5" or "1-5/2". Our implementation handles '/' and '-' correctly. For a term like "5/2"? The spec says steps can be */n or a-b/n. It doesn't mention single number with step. So we can ignore that.
+
+Also, we should consider that a field could be a list like "1,2,3". Our code splits by comma and processes each term.
+
+Edge: a field could be empty? Not likely.
+
+Now, we need to ensure that the returned datetime is strictly later than after. Since start is computed as after.replace(second=0, micro=0) + 1 minute, it's always > after. And we check matches on start and subsequent increments. So it's correct.
+
+Potential bug: If after has microsecond >0 and second=0? E.g., after = datetime(2023,1,1,0,0,0,500000). Then after.replace(second=0, microsecond=0) gives 0:00:00, +1 minute gives 0:01:00 > after. That's fine. But if after is exactly 0:00:00 with micro=0, then start = 0:01:00 > after. So always > after.
+
+Now, about the "with seconds at zero" - we ensure the returned datetime has second=0 and microsecond=0 because we start at a minute boundary and increment by minutes.
+
+Now, let's write the code.
+
+We need to import datetime and timedelta.
+
+We'll define parse_field as a nested function or top-level.
+
+We'll also need to handle possible invalid input? Not required.
+
+We'll produce the code in a single block.
+
+Let's write the code carefully.
+
+Potential issues: In parse_field, for step with range, we used range(start_val, end_val+1, step). That will generate start_val, start_val+step, ... up to <= end_val. That's correct.
+
+For a range without step, we used range(start_val, end_val+1). That's inclusive.
+
+For a single number, we add it.
+
+We also need to validate that the values are within min/max? Not necessary.
+
+We need to consider that the dom field might be '*' and dow field might be '0-6' (full range). But dom_restricted is False because dom == '*', dow_restricted is True because dow != '*'. So the rule: if only one is restricted, use that one. That's correct.
+
+Now, let's write the final code.
+
+We'll also handle the case where the cron expression might have leading/trailing spaces.
+
+Implementation details:
+
+def next_run(expr: str, after: datetime) -> datetime:
+    from datetime import datetime, timedelta
+    # parse fields
+    parts = expr.split()
+    if len(parts) != 5:
+        raise ValueError("Invalid cron expression")
+    minute_str, hour_str, dom_str, month_str, dow_str = parts
+
+    def parse_field(field, min_val, max_val):
+        # returns (set_of_allowed_ints, is_restricted)
+        is_restricted = (field != '*')
+        values = set()
+        if field == '*':
+            values = set(range(min_val, max_val+1))
+            return values, is_restricted
+        for term in field.split(','):
+            if '/' in term:
+                range_part, step_str = term.split('/', 1)
+                step = int(step_str)
+                if step <= 0:
+                    raise ValueError("step must be positive")
+                if range_part == '*':
+                    start_val = min_val
+                    end_val = max_val
+                else:
+                    # assume range_part is like 'a-b'
+                    if '-' not in range_part:
+                        raise ValueError("Invalid range")
+                    a, b = range_part.split('-', 1)
+                    start_val = int(a)
+                    end_val = int(b)
+                for v in range(start_val, end_val+1, step):
+                    values.add(v)
+            elif '-' in term:
+                a, b = term.split('-', 1)
+                start_val = int(a)
+                end_val = int(b)
+                for v in range(start_val, end_val+1):
+                    values.add(v)
+            else:
+                # single number
+                values.add(int(term))
+        return values, is_restricted
+
+    minutes, _ = parse_field(minute_str, 0, 59)
+    hours, _ = parse_field(hour_str, 0, 23)
+    months, _ = parse_field(month_str, 1, 12)
+    doms, dom_restricted = parse_field(dom_str, 1, 31)
+    dows, dow_restricted = parse_field(dow_str, 0, 6)
+
+    def matches(dt):
+        # dt should be a datetime with second=0, microsecond=0
+        if dt.month not in months:
+            return False
+        # day check
+        if dom_restricted and dow_restricted:
+            day_ok = (dt.day in doms) or ((dt.isoweekday() % 7) in dows)
+        elif dom_restricted:
+            day_ok = dt.day in doms
+        elif dow_restricted:
+            day_ok = (dt.isoweekday() % 7) in dows
+        else:
+            day_ok = True
+        if not day_ok:
+            return False
+        if dt.hour not in hours:
+            return False
+        if dt.minute not in minutes:
+            return False
+        return True
+
+    # start from next minute boundary after after
+    start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    # iterate
+    while True:
+        if matches(start):
+            return start
+        start += timedelta(minutes=1)
+
+We should consider that the while loop might be infinite if no match. We could add a safety limit, but not required.
+
+Also, we need to ensure that we handle the case where the expression is like "0 0 29 2 *" (Feb 29). That might not occur in some years, but eventually will.
+
+Now, let's test mentally: expr="0 0 1 * *", after=datetime(2023,1,1,0,0,0). start=0:01. Loop: 0:01... up to next day? Actually day 1 is Jan 1, but start is 0:01, so we skip to next day? At Jan 2 00:00, day=2 not in doms {1}? No match. So we'll loop until Feb 1? That would be correct: the next first of month is Feb 1.
+
+But if dom is '*': expr="0 0 * * *", after=Jan1 0:00, start=0:01, then we'll find Jan1 0:01? No hour=0, minute=0 only at 0:00. So next match is Jan2 0:00? Actually hour=0 and minute=0, so every day at 00:00. The next after Jan1 0:00 is Jan2 0:00. So correct.
+
+Now, about the day-of-week: we used dt.isoweekday() % 7. For Sunday, isoweekday=7 -> 7%7=0 correct. For Monday=1 -> 1%7=1, etc.
+
+Now, we need to output only the code. The instruction: "Return only the Python code in a single block." So we output a code block with Python code.
+
+We should include imports.
+
+We'll write the code in a clean way.
+
+One more thing: The parse_field function returns is_restricted as (field != '*'). But what if the field is a list like "1,2"? It's not '*' so restricted True. That's correct.
+
+Also, we need to consider that the field might have spaces? The expr.split() handles that.
+
+Potential bug: In parse_field, for term like "*/2", we split on '/', range_part="*", step_str="2". Then we set start_val=min_val, end_val=max_val. Then range(start_val, end_val+1, step) works. For "1-5/2", range_part="1-5", step=2, start=1, end=5, range(1,6,2) -> 1,3,5 correct.
+
+For "1-5", no '/', so we parse range.
+
+For "5", single.
+
+All good.
+
+Now, we need to ensure that the parsed sets are correct. For example, minute field "*/15": min=0,max=59, step=15 -> range(0,60,15) -> 0,15,30,45.
+
+Now, let's write the final answer.
+=== ANSWER ===
+```python
+from datetime import datetime, timedelta
+
+def next_run(expr: str, after: datetime) -> datetime:
+    # Parse the cron expression into its 5 fields
+    parts = expr.split()
+    if len(parts) != 5:
+        raise ValueError("Cron expression must have 5 fields")
+    minute_str, hour_str, dom_str, month_str, dow_str = parts
+
+    def parse_field(field: str, min_val: int, max_val: int):
+        """
+        Parse a single cron field.
+        Returns (set_of_allowed_values, is_restricted)
+        is_restricted is True if the field is not exactly '*'.
+        """
+        is_restricted = (field != '*')
+        values = set()
+        if field == '*':
+            values = set(range(min_val, max_val + 1))
+            return values, is_restricted
+
+        for term in field.split(','):
+            if '/' in term:
+                range_part, step_str = term.split('/', 1)
+                step = int(step_str)
+                if step <= 0:
+                    raise ValueError("Step must be positive")
+                if range_part == '*':
+                    start_val, end_val = min_val, max_val
+                else:
+                    # Expecting something like "a-b"
+                    if '-' not in range_part:
+                        raise ValueError("Invalid range part")
+                    a, b = range_part.split('-', 1)
+                    start_val, end_val = int(a), int(b)
+                for v in range(start_val, end_val + 1, step):
+                    values.add(v)
+            elif '-' in term:
+                a, b = term.split('-', 1)
+                start_val, end_val = int(a), int(b)
+                for v in range(start_val, end_val + 1):
+                    values.add(v)
+            else:
+                # Single number
+                values.add(int(term))
+        return values, is_restricted
+
+    # Parse each field with its allowed range
+    minutes, _ = parse_field(minute_str, 0, 59)
+    hours, _ = parse_field(hour_str, 0, 23)
+    months, _ = parse_field(month_str, 1, 12)
+    doms, dom_restricted = parse_field(dom_str, 1, 31)
+    dows, dow_restricted = parse_field(dow_str, 0, 6)
+
+    def matches(dt: datetime) -> bool:
+        """Check if a datetime (with second=0, microsecond=0) satisfies the cron."""
+        # Month must match
+        if dt.month not in months:
+            return False
+
+        # Day matching rule: if both dom and dow are restricted, OR them
+        if dom_restricted and dow_restricted:
+            day_ok = (dt.day in doms) or ((dt.isoweekday() % 7) in dows)
+        elif dom_restricted:
+            day_ok = dt.day in doms
+        elif dow_restricted:
+            day_ok = (dt.isoweekday() % 7) in dows
+        else:
+            day_ok = True
+        if not day_ok:
+            return False
+
+        # Hour and minute must match
+        if dt.hour not in hours:
+            return False
+        if dt.minute not in minutes:
+            return False
+
+        return True
+
+    # Start from the next minute boundary strictly after `after`
+    # The result must have second=0 and microsecond=0.
+    start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+
+    # Iterate minute by minute until a match is found
+    while True:
+        if matches(start):
+            return start
+        start += timedelta(minutes=1)
+```

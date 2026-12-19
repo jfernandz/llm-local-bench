@@ -1,0 +1,151 @@
+=== REASONING ===
+Here's a plan to implement `compare_versions`:
+
+1.  **Parse the versions:** Extract the core `MAJOR.MINOR.PATCH` part. Ignore prerelease and build metadata initially, but we need to handle the prerelease comparison later.
+2.  **Compare core versions:** Compare MAJOR, MINOR, PATCH numerically.
+3.  **Handle prerelease:** If the core versions are equal, compare the prerelease identifiers.
+4.  **Implement prerelease comparison rules:**
+    *   A version *with* a prerelease is lower than the same version without it (e.g., `1.0.0-alpha` < `1.0.0`).
+    *   Identifiers are compared sequentially: numeric (as number), alphanumeric (as ASCII).
+    *   Numeric identifiers are lower than alphanumeric identifiers (e.g., `1` < `a`).
+    *   If prefixes match, the longer list wins.
+
+Let's refine the parsing and comparison logic.
+
+**Parsing:**
+A version string looks like `MAJOR.MINOR.PATCH[-prerelease][+build]`.
+We need a robust way to extract the main components and the prerelease string (if present).
+
+**Comparison Strategy:**
+1. Extract core tuple: `(M, m, p)`.
+2. Compare tuples: `a > b` if `(M_a, m_a, p_a) > (M_b, m_b, p_b)`.
+3. If equal, check for prerelease tags.
+    * If both have prerelease tags, compare them identifier by identifier.
+    * If A has no prerelease and B has one: A > B.
+    * If B has no prerelease and A has one: B > A.
+    * If both have no prerelease: A == B (return 0).
+
+**Implementing Identifier Comparison:**
+Prerelease tags are dot-separated (e.g., `alpha.1.beta`).
+Each identifier must be parsed:
+*   If purely numeric (e.g., `1`, `123`), treat it as an integer.
+*   Otherwise, treat it as a string (ASCII comparison).
+
+Rule: Numeric identifiers are always lower than alphanumeric ones. (This means if one is numeric and the other is string, the numeric one wins the "lower" comparison).
+
+Let's start coding the helper functions needed for parsing and prerelease comparison.
+
+*(Self-Correction/Refinement during implementation):* The requirement specifies: "A version with a prerelease is lower than the same version without it." This means `1.0.0-alpha` is strictly less than `1.0.0`.
+
+We need to handle the structure of the code carefully to ensure only the function is returned.
+=== ANSWER ===
+import re
+
+def _parse_version(version: str) -> tuple[list[int], list[str], bool]:
+    """
+    Parses a SemVer string into (core_components, prerelease_identifiers, has_prerelease).
+    Returns: ( [M, m, p], [id1, id2, ...], True/False )
+    """
+    # Regex to capture core, prerelease (if exists), and ignore build metadata
+    # Example: 1.0.0-alpha.1+build5 -> Groups: ('1.0.0', 'alpha.1', 'build5')
+    match = re.match(r'(\d+\.\d+\.\d+)(?:-([a-zA-Z0-9.-]+))?', version)
+    
+    if not match:
+        # Should not happen for valid SemVer, but robust parsing requires handling it
+        raise ValueError(f"Invalid SemVer format: {version}")
+
+    core_str = match.group(1)
+    prerelease_str = match.group(2)
+
+    # Parse core components
+    core_components = [int(x) for x in core_str.split('.')]
+
+    # Parse prerelease identifiers
+    prerelease_identifiers = []
+    has_prerelease = bool(prerelease_str)
+    if has_prerelease:
+        prerelease_identifiers = prerelease_str.split('.')
+    
+    return core_components, prerelease_identifiers, has_prerelease
+
+def _compare_prereleases(a_ids: list[str], b_ids: list[str]) -> int:
+    """
+    Compares two lists of prerelease identifiers.
+    Returns -1 if a < b, 0 if a == b, 1 if a > b.
+    """
+    len_a = len(a_ids)
+    len_b = len(b_ids)
+    
+    for i in range(min(len_a, len_b)):
+        id_a = a_ids[i]
+        id_b = b_ids[i]
+        
+        # Check if identifier is numeric (only digits)
+        is_num_a = id_a.isdigit()
+        is_num_b = id_b.isdigit()
+        
+        if is_num_a and is_num_b:
+            num_a = int(id_a)
+            num_b = int(id_b)
+            if num_a < num_b:
+                return -1
+            if num_a > num_b:
+                return 1
+            # If equal, continue to next identifier
+        elif is_num_a != is_num_b:
+            # Rule: numeric identifiers are always lower than alphanumeric ones
+            if is_num_a: # A is numeric, B is alphanumeric
+                return -1
+            else: # B is numeric, A is alphanumeric
+                return 1
+        else:
+            # Both are alphanumeric (or mixed text/numeric not strictly digits), compare lexicographically
+            if id_a < id_b:
+                return -1
+            if id_a > id_b:
+                return 1
+            # If equal, continue
+            
+    # If all common prefixes are equal, the one with more identifiers wins (i.e., is higher/greater)
+    if len_a < len_b:
+        return -1
+    if len_a > len_b:
+        return 1
+    
+    return 0
+
+def compare_versions(a: str, b: str) -> int:
+    """
+    Compares two SemVer 2.0 versions.
+    Returns -1 if a < b, 0 if a == b, 1 if a > b.
+    """
+    try:
+        core_a, prerelease_a, has_prerelease_a = _parse_version(a)
+        core_b, prerelease_b, has_prerelease_b = _parse_version(b)
+    except ValueError:
+        # Handle invalid input gracefully if necessary, though SemVer implies valid format
+        return 0 
+
+    # 1. Compare core versions (M.m.p)
+    for i in range(3):
+        if core_a[i] < core_b[i]:
+            return -1
+        if core_a[i] > core_b[i]:
+            return 1
+
+    # Core versions are equal (1.0.0 == 1.0.0)
+    
+    # 2. Compare prerelease presence (A version with prerelease is lower than the same without it)
+    if has_prerelease_a and not has_prerelease_b:
+        # A is prerelease, B is stable -> A < B
+        return -1
+    if not has_prerelease_a and has_prerelease_b:
+        # A is stable, B is prerelease -> A > B
+        return 1
+    
+    # 3. If both stable or both prerelease, compare identifiers
+    if has_prerelease_a and has_prerelease_b:
+        return _compare_prereleases(prerelease_a, prerelease_b)
+    
+    # 4. Both stable and equal core versions
+    return 0

@@ -1,0 +1,143 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+from datetime import datetime, timedelta
+import calendar
+
+def parse_cron_field(expr: str, min_val: int, max_val: int, step: int = 1) -> set:
+    """Parses a single cron field expression into a set of valid values."""
+    if expr == '*':
+        return set(range(min_val, max_val + 1, step))
+
+    values = set()
+    parts = []
+    # Handle steps (e.g., */5, 1-5/2)
+    if '/' in expr:
+        base_expr, step_str = expr.split('/')
+        step = int(step_str)
+    else:
+        base_expr = expr
+        step = 1
+
+    # Handle comma lists or ranges
+    if ',' in base_expr:
+        parts = base_expr.split(',')
+    elif '-' in base_expr:
+        parts = [base_expr]
+    else:
+        parts = [base_expr]
+
+    for part in parts:
+        if '-' in part:
+            start_str, end_str = part.split('-')
+            start = int(start_str)
+            end = int(end_str)
+            # Apply step logic within the range
+            for i in range(start, end + 1, step):
+                values.add(i)
+        else:
+            try:
+                val = int(part)
+                values.add(val)
+            except ValueError:
+                # Should not happen with valid cron input, but robust parsing is good
+                pass
+    return values
+
+def next_run(expr: str, after: datetime) -> datetime:
+    """
+    Returns the first instant strictly later than `after` (with seconds at zero) 
+    that matches a 5-field cron expression.
+    Minute hour day-of-month month day-of-week
+    """
+    
+    # 1. Parse the cron expression
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("Cron expression must have 5 fields.")
+    
+    # Define ranges for each field
+    # Minute: 0-59
+    # Hour: 0-23
+    # Day of Month: 1-31
+    # Month: 1-12
+    # Day of Week: 0-6 (0=Sunday)
+    field_ranges = [
+        (0, 59),
+        (0, 23),
+        (1, 31),
+        (1, 12),
+        (0, 6)
+    ]
+    
+    parsed_fields = []
+    for i in range(5):
+        min_val, max_val = field_ranges[i]
+        parsed_fields.append(parse_cron_field(fields[i], min_val, max_val))
+
+    # 2. Initialize search time (seconds at zero)
+    # We must start strictly *after* the given 'after' time, 
+    # so we round up to the next minute boundary.
+    search_time = after.replace(second=0, microsecond=0)
+    if search_time <= after:
+        search_time += timedelta(minutes=1)
+    else:
+        # If 'after' was already at :00, we start checking from that point, 
+        # but the loop logic handles strict inequality.
+        pass
+        
+    current_time = search_time
+
+    # 3. Search iteratively
+    while True:
+        # Extract components (M, H, D_M, M, D_W)
+        minute = current_time.minute
+        hour = current_time.hour
+        day_of_month = current_time.day
+        month = current_time.month
+        day_of_week = current_time.weekday() + 1 if current_time.weekday() != 6 else 0 # Monday=0..Sunday=6. Cron 0=Sun, 6=Sat. Python Mon=0..Sun=6.
+        
+        # Adjusting day_of_week for cron standard (0=Sunday, 6=Saturday)
+        # Python weekday: Monday=0, ..., Sunday=6
+        # Cron: Sunday=0, Monday=1, ..., Saturday=6
+        # If current_time.weekday() is 6 (Sun), cron_dow is 0.
+        # If current_time.weekday() is 0 (Mon), cron_dow is 1.
+        # ...
+        # If current_time.weekday() is 5 (Sat), cron_dow is 6.
+        cron_dow = (current_time.weekday() + 1) % 7
+        if current_time.weekday() == 6: # Sunday
+             cron_dow = 0
+        else:
+             cron_dow = current_time.weekday() + 1
+
+
+        # Check matching logic (OR logic for D_M and D_W)
+        match_d_m = day_of_month in parsed_fields[2]
+        match_d_w = cron_dow in parsed_fields[4]
+        
+        # Cron rule: If both are restricted, matching either is enough.
+        # This implies that if both are '*', the check is always true for that field.
+        
+        # Check if D_M is restricted (i.e., not '*')
+        is_dm_restricted = fields[2] != '*'
+        # Check if D_W is restricted (i.e., not '*')
+        is_dw_restricted = fields[4] != '*'
+
+        # Primary match requirement (AND logic for all fields):
+        match = (minute in parsed_fields[0] and
+                 hour in parsed_fields[1] and
+                 (not is_dm_restricted or match_d_m) and
+                 month in parsed_fields[3] and
+                 (not is_dw_restricted or match_d_w))
+        
+        # Simplified logic based on standard cron:
+        # 1. Minute, Hour, Month must match.
+        # 2. For Day-of-Month/Day-of-Week: If both specified, either matches. If only one specified, that one must match.
+        
+        if match:
+            return current_time
+
+        # Move to the next minute
+        current_time += timedelta(minutes=1)
+```

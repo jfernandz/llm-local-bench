@@ -1,0 +1,233 @@
+=== REASONING ===
+*   Input: `deps: dict[str, list[str]]` (maps a task to its list of dependencies).
+    *   Task: Topological sort.
+    *   Constraint 1: If multiple tasks are available (no dependencies left), pick the lexicographically (alphabetically) smallest.
+    *   Constraint 2: Raise `ValueError` if a cycle is detected.
+    *   Output: `list[str]` (the ordered list of tasks).
+
+    *   Standard topological sort uses Kahn's algorithm (BFS-based) or DFS-based.
+    *   Kahn's algorithm is better suited for picking the "alphabetically smallest" because we can use a priority queue (min-heap) to manage the "available" tasks.
+
+    *   *Step 1: Preprocessing.*
+        *   Identify all unique tasks. A task might be a key in the dict, or it might appear only in a list of dependencies.
+        *   Calculate the "in-degree" of every task (how many dependencies it has).
+        *   Build an adjacency list (graph) where each dependency points to the tasks that depend on it. This is the inverse of the input `deps`.
+
+    *   *Step 2: Kahn's Algorithm.*
+        *   Initialize a min-heap with all tasks that have an in-degree of 0.
+        *   While the heap is not empty:
+            1.  Pop the smallest task $u$ from the heap.
+            2.  Add $u$ to the result list.
+            3.  For each task $v$ that depends on $u$:
+                a. Decrement the in-degree of $v$.
+                b. If the in-degree of $v$ becomes 0, push $v$ into the min-heap.
+        *   *Cycle Detection:* If the length of the result list is less than the total number of unique tasks, a cycle exists.
+
+    *   Input `deps`: `{'A': ['B'], 'B': []}`.
+    *   Unique tasks: `{'A', 'B'}`.
+    *   In-degree: `A: 1`, `B: 0`.
+    *   Graph (adj): `B -> [A]`.
+    *   Heap: `[B]`.
+    *   Pop `B`. Result: `[B]`. `A`'s in-degree becomes 0. Push `A`.
+    *   Pop `A`. Result: `[B, A]`.
+
+    *   Input `deps`: `{'A': ['B'], 'B': ['A']}`.
+    *   Unique tasks: `{'A', 'B'}`.
+    *   In-degree: `A: 1`, `B: 1`.
+    *   Heap: `[]`.
+    *   Result length (0) < Total tasks (2) -> `ValueError`.
+
+    *   Input `deps`: `{'A': ['B'], 'C': ['B']}`.
+    *   Unique tasks: `A, B, C`.
+    *   In-degree: `A: 1`, `B: 0`, `C: 1`.
+    *   Heap: `[B]`.
+    *   Pop `B`. `A` in-degree -> 0, `C` in-degree -> 0. Heap: `[A, C]`.
+    *   Pop `A`. Result `[B, A]`. Heap: `[C]`.
+    *   Pop `C`. Result `[B, A, C]`.
+
+    *   `import heapq`
+    *   `all_tasks = set(deps.keys())`
+    *   `for d_list in deps.values(): all_tasks.update(d_list)`
+    *   `in_degree = {task: 0 for task in all_tasks}`
+    *   `adj = {task: [] for task in all_tasks}`
+    *   Populate `in_degree` and `adj`:
+        ```python
+        for task, dependencies in deps.items():
+            in_degree[task] = len(dependencies)
+            for dep in dependencies:
+                adj[dep].append(task)
+        ```
+    *   Actually, the input `deps` says "maps each task to the list of tasks it depends on".
+        So, if `deps = {'A': ['B']}`, then 'B' must be done before 'A'.
+        `in_degree['A']` is 1. `adj['B']` contains 'A'.
+        Correct.
+
+    *   Cycle check: `if len(result) != len(all_tasks): raise ValueError("Cycle detected")`.
+
+    *   Need to handle tasks that don't appear as keys in `deps` but appear in values (dependencies).
+    *   Wait, the problem says: "deps maps each task to the list of tasks it depends on (which may not appear as keys)".
+    *   If a task $X$ is in a dependency list but not as a key, it has 0 dependencies.
+
+    ```python
+    import heapq
+
+    def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+        all_tasks = set(deps.keys())
+        for d_list in deps.values():
+            all_tasks.update(d_list)
+
+        in_degree = {task: 0 for task in all_tasks}
+        adj = {task: [] for task in all_tasks}
+
+        for task, dependencies in deps.items():
+            in_degree[task] = len(dependencies)
+            for dep in dependencies:
+                adj[dep].append(task)
+
+        heap = [task for task in all_tasks if in_degree[task] == 0]
+        heapq.heapify(heap)
+
+        result = []
+        while heap:
+            u = heapq.heappop(heap)
+            result.append(u)
+            for v in adj[u]:
+                in_degree[v] -= 1
+                if in_degree[v] == 0:
+                    heapq.heappush(heap, v)
+
+        if len(result) != len(all_tasks):
+            raise ValueError("Cycle detected")
+
+        return result
+    ```
+
+    *   "each task after its dependencies": Correct, Kahn's algorithm ensures this.
+    *   "alphabetically smallest": Correct, `heapq` ensures this.
+    *   "Raise ValueError if there is a cycle": Correct.
+    *   "Return only the Python code in a single block": OK.
+
+    Wait, what if `deps = {'A': ['B'], 'B': ['C']}`?
+    `all_tasks` = {A, B, C}.
+    `in_degree`:
+    `A`: 1 (dep: B)
+    `B`: 1 (dep: C)
+    `C`: 0 (no deps)
+    `adj`:
+    `B`: [A]
+    `C`: [B]
+    Heap: [C]
+    Result: [C, B, A].
+    Correct.
+
+    What if `deps = {'A': ['B'], 'C': ['B']}`?
+    `all_tasks` = {A, B, C}.
+    `in_degree`:
+    `A`: 1
+    `C`: 1
+    `B`: 0
+    `adj`:
+    `B`: [A, C]
+    Heap: [B]
+    Pop B: `in_degree[A]`->0, `in_degree[C]`->0. Heap: [A, C].
+    Pop A. Result: [B, A].
+    Pop C. Result: [B, A, C].
+    Correct.
+
+    Wait, what if `deps = {'A': ['B'], 'B': ['A']}`?
+    `all_tasks` = {A, B}.
+    `in_degree`:
+    `A`: 1
+    `B`: 1
+    `adj`:
+    `B`: [A]
+    `A`: [B]
+    Heap: [].
+    Result length 0 != 2. Raise ValueError.
+    Correct.
+
+    ```python
+    import heapq
+
+    def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+        # Identify all unique tasks in the graph
+        all_tasks = set(deps.keys())
+        for dependencies in deps.values():
+            all_tasks.update(dependencies)
+
+        # in_degree tracks how many dependencies a task has left
+        # adj represents the graph where adj[u] contains tasks that depend on u
+        in_degree = {task: 0 for task in all_tasks}
+        adj = {task: [] for task in all_tasks}
+
+        for task, dependencies in deps.items():
+            in_degree[task] = len(dependencies)
+            for dep in dependencies:
+                adj[dep].append(task)
+
+        # Kahn's algorithm using a min-heap to ensure alphabetical order
+        heap = [task for task in all_tasks if in_degree[task] == 0]
+        heapq.heapify(heap)
+
+        result = []
+        while heap:
+            u = heapq.heappop(heap)
+            result.append(u)
+            for v in adj[u]:
+                in_degree[v] -= 1
+                if in_degree[v] == 0:
+                    heapq.heappush(heap, v)
+
+        if len(result) != len(all_tasks):
+            raise ValueError("Cycle detected in dependencies")
+
+        return result
+    ```
+
+    One minor point: the prompt says "deps maps each task to the list of tasks it depends on". This means if `deps['A'] = ['B', 'C']`, `B` and `C` must come before `A`. My implementation handles this correctly because `in_degree['A']` becomes 2, and it only enters the heap when both `B` and `C` have been processed.
+=== ANSWER ===
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    """
+    Performs a topological sort on tasks given their dependencies.
+    Among tasks available at the same time, the alphabetically smallest is picked.
+    Raises ValueError if a cycle is detected.
+    """
+    # Identify all unique tasks involved (keys and those in dependency lists)
+    all_tasks = set(deps.keys())
+    for dependencies in deps.values():
+        all_tasks.update(dependencies)
+
+    # in_degree[task] is the count of dependencies for that task
+    # adj[dependency] is a list of tasks that depend on that dependency
+    in_degree = {task: 0 for task in all_tasks}
+    adj = {task: [] for task in all_tasks}
+
+    for task, dependencies in deps.items():
+        in_degree[task] = len(dependencies)
+        for dep in dependencies:
+            adj[dep].append(task)
+
+    # Use a min-heap to always extract the alphabetically smallest available task
+    # A task is available if its in_degree is 0
+    heap = [task for task in all_tasks if in_degree[task] == 0]
+    heapq.heapify(heap)
+
+    result = []
+    while heap:
+        u = heapq.heappop(heap)
+        result.append(u)
+        
+        for v in adj[u]:
+            in_degree[v] -= 1
+            if in_degree[v] == 0:
+                heapq.heappush(heap, v)
+
+    # If result length doesn't match total tasks, a cycle exists
+    if len(result) != len(all_tasks):
+        raise ValueError("Cycle detected")
+
+    return result
+```

@@ -1,0 +1,114 @@
+=== REASONING ===
+Thinking Process:
+
+1.  **Understanding the Goal:** Implement a topological sort function `topo_sort(deps)`.
+    *   Input: `deps` (dictionary where `task: [dependencies]`).
+    *   Output: A list of tasks in a valid topological order.
+    *   Constraint 1: Tasks must appear after their dependencies.
+    *   Constraint 2 (Tie-breaker): If multiple tasks are ready (no unfulfilled dependencies), choose the alphabetically smallest.
+    *   Constraint 3: Raise `ValueError` if a cycle exists.
+
+2.  **Data Structure Conversion (Dependency Graph):**
+    *   The input `deps` gives us "Task A depends on B, C". This is often easier to work with as an adjacency list of *prerequisites* (i.e., B and C point *to* A).
+    *   We need:
+        *   All unique tasks (nodes).
+        *   In-degrees (count of incoming edges/dependencies) for every task.
+        *   Adjacency list (which tasks depend *on* this task).
+
+3.  **Initialization (Steps 1 & 2):**
+    *   Identify all unique tasks: Iterate through keys and values of `deps`.
+    *   Initialize `in_degree` map (all tasks start with 0).
+    *   Initialize `adj` map (adjacency list: task -> list of tasks that depend on it).
+    *   Populate `in_degree` and `adj`:
+        *   For every `task` in `deps`:
+            *   For every `dependency` in `deps[task]`:
+                *   `in_degree[task] += 1`
+                *   `adj[dependency].append(task)`
+
+4.  **Topological Sort (Kahn's Algorithm Modification):**
+    *   Use a min-heap (priority queue) to handle the alphabetical tie-breaker efficiently.
+    *   Start by finding all tasks with `in_degree == 0`. Add them to the min-heap.
+    *   `sorted_order = []`
+    *   While the heap is not empty:
+        *   Extract the smallest task `u` (alphabetically) from the heap.
+        *   Add `u` to `sorted_order`.
+        *   For every neighbor `v` (task depending on `u`) in `adj[u]`:
+            *   `in_degree[v] -= 1`
+            *   If `in_degree[v] == 0`:
+                *   Add `v` to the min-heap.
+
+5.  **Cycle Detection:**
+    *   If the length of `sorted_order` is less than the total number of unique tasks, a cycle exists. Raise `ValueError`.
+
+6.  **Refining Implementation Details:**
+
+    *   We need `heapq` for the min-heap.
+    *   Need to ensure all tasks are accounted for, even those that are only dependencies but not keys in `deps`.
+
+**(Self-Correction/Refinement on Task Set):**
+If `deps = {'A': ['B']}`. Tasks are A and B.
+Keys: A. Values: B.
+Total tasks = {A, B}.
+
+*   Initialize `all_tasks = set()`
+*   For `task, deps_list` in `deps.items()`:
+    *   `all_tasks.add(task)`
+    *   for `d` in `deps_list`: `all_tasks.add(d)`
+
+*   Initialize `in_degree` for all tasks in `all_tasks` to 0.
+*   ... proceed with graph building.
+
+7.  **Writing the Code (Python implementation using `heapq`).** (See final code structure below.)
+=== ANSWER ===
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    """
+    Performs a topological sort on tasks based on dependencies.
+    Uses a min-heap to ensure alphabetical tie-breaking.
+    Raises ValueError if a cycle is detected.
+    """
+    
+    all_tasks = set(deps.keys())
+    for dependencies in deps.values():
+        for dep in dependencies:
+            all_tasks.add(dep)
+
+    in_degree = {task: 0 for task in all_tasks}
+    adj = {task: [] for task in all_tasks}
+
+    # Build the graph and calculate in-degrees
+    for task, dependencies in deps.items():
+        for dep in dependencies:
+            # Dependency 'dep' -> Task 'task'
+            # 'task' requires 'dep', so 'task' has an incoming edge
+            adj[dep].append(task)
+            in_degree[task] += 1
+
+    # Initialize the priority queue (min-heap) with tasks having no dependencies
+    pq = []
+    for task in all_tasks:
+        if in_degree[task] == 0:
+            heapq.heappush(pq, task)
+
+    sorted_order = []
+
+    # Kahn's Algorithm with priority queue
+    while pq:
+        # Constraint: always pick the alphabetically smallest
+        u = heapq.heappop(pq)
+        sorted_order.append(u)
+
+        # Process neighbors (tasks that depend on u)
+        for v in adj[u]:
+            in_degree[v] -= 1
+            # If all dependencies of v are met, add v to the queue
+            if in_degree[v] == 0:
+                heapq.heappush(pq, v)
+
+    # Cycle detection
+    if len(sorted_order) != len(all_tasks):
+        raise ValueError("Graph contains a cycle, topological sort is impossible.")
+
+    return sorted_order
+```

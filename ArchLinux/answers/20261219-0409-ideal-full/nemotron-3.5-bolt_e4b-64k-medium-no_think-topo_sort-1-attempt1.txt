@@ -1,0 +1,143 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+from collections import deque
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    """
+    Performs a topological sort of tasks based on dependencies.
+
+    Args:
+        deps: A dictionary where keys are tasks and values are lists of tasks
+              they depend on.
+
+    Returns:
+        A list of tasks in a valid topological order, with alphabetical
+        tie-breaking for concurrently available tasks.
+
+    Raises:
+        ValueError: If there is a cycle in the dependencies.
+    """
+    # 1. Identify all unique tasks
+    all_tasks = set(deps.keys())
+    for dependencies in deps.values():
+        all_tasks.update(dependencies)
+
+    # 2. Build adjacency list (what tasks depend ON me?) and in-degree
+    # adj[u] = list of tasks v such that u -> v (u is a prerequisite for v)
+    adj = {task: [] for task in all_tasks}
+    in_degree = {task: 0 for task in all_tasks}
+
+    # The input 'deps' is task -> [prerequisites]. We need to invert this
+    # to find successors (prerequisites -> task).
+    for task, prereqs in deps.items():
+        for prereq in prereqs:
+            # prereq must be completed before task can start
+            # Edge: prereq -> task
+            if prereq in all_tasks and task in all_tasks:
+                adj[prereq].append(task)
+                in_degree[task] += 1
+
+    # 3. Initialize the priority queue (Min-Heap, simulating alphabetically smallest tie-breaker)
+    # Since we need the alphabetically smallest among available tasks, a sorted list
+    # or a min-heap based on string comparison works best. A sorted list suffices
+    # since the number of concurrent tasks is likely small, but a heap is cleaner for general use.
+    # Here, we use a sorted list/set structure to ensure alphabetical order is maintained easily.
+
+    ready_tasks = []
+    for task in all_tasks:
+        if in_degree[task] == 0:
+            ready_tasks.append(task)
+
+    # Maintain sorted order for tie-breaking
+    ready_tasks.sort()
+
+    # 4. Kahn's Algorithm using the sorted list as the selection mechanism
+    sorted_order = []
+    
+    while ready_tasks:
+        # Select the alphabetically smallest task (guaranteed by sorting)
+        current_task = ready_tasks.pop(0)
+        sorted_order.append(current_task)
+
+        # Process neighbors (tasks that depend on current_task)
+        # Sort neighbors to ensure consistent processing if multiple neighbors have 0 in_degree
+        # (though the main alphabetical tie-break happens when adding to ready_tasks)
+        adj[current_task].sort()
+
+        for neighbor in adj[current_task]:
+            in_degree[neighbor] -= 1
+            
+            if in_degree[neighbor] == 0:
+                # Add new ready task while maintaining sorted order
+                # Insertion sort logic or just appending and resorting is needed.
+                # Since Python's list insertion is O(N), we append and re-sort 
+                # or use bisect. We'll use append+sort for simplicity here.
+                ready_tasks.append(neighbor)
+        
+        # Re-sort to enforce alphabetical tie-breaking for the next iteration
+        ready_tasks.sort()
+
+    # 5. Cycle detection
+    if len(sorted_order) != len(all_tasks):
+        raise ValueError("Cycle detected in dependencies.")
+
+    return sorted_order
+
+if __name__ == '__main__':
+    # Example 1: Simple DAG
+    deps1 = {
+        "A": [],
+        "B": ["A"],
+        "C": ["A"],
+        "D": ["B", "C"]
+    }
+    # A available first. Then B, C available. C < B alphabetically? No, B < C.
+    # Wait, requirement: "among the tasks available at the same time always pick the alphabetically smallest."
+    # Available: {A}. Pick A.
+    # After A: Available {B, C}. Pick B.
+    # After B: Available {C}. Pick C.
+    # After C: Available {D}. Pick D.
+    # Expected: ['A', 'B', 'C', 'D'] (If B < C)
+    # If C < B: Expected: ['A', 'C', 'B', 'D']
+    # Let's test:
+    try:
+        print("Example 1:", topo_sort(deps1)) # Should be ['A', 'B', 'C', 'D'] since B < C
+    except ValueError as e:
+        print(e)
+
+    # Example 2: Tie-breaking test
+    deps2 = {
+        "X": [],
+        "Y": [],
+        "Z": ["X", "Y"]
+    }
+    # Available: {X, Y}. X < Y. Pick X.
+    # Available: {Y}. Pick Y.
+    # Available: {Z}. Pick Z.
+    try:
+        print("Example 2:", topo_sort(deps2)) # Expected: ['X', 'Y', 'Z']
+    except ValueError as e:
+        print(e)
+
+    # Example 3: Cycle
+    deps3 = {
+        "A": ["B"],
+        "B": ["A"]
+    }
+    try:
+        topo_sort(deps3)
+    except ValueError as e:
+        print("Example 3 (Cycle):", e)
+
+    # Example 4: Isolated tasks/No dependencies listed explicitly
+    deps4 = {
+        "T1": [],
+        "T2": []
+    }
+    try:
+        print("Example 4:", topo_sort(deps4)) # Expected: ['T1', 'T2']
+    except ValueError as e:
+        print(e)
+```

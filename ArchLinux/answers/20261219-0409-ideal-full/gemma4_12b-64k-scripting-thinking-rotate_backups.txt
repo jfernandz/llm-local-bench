@@ -1,0 +1,169 @@
+=== REASONING ===
+*   Directory: `backups/`
+    *   File naming convention: `backup-YYYY-MM-DD.tar`
+    *   Requirement: Delete all such backups except the 3 most recent ones (based on the date in the filename).
+    *   Constraint: Do not touch other files.
+    *   Output: Only the bash script in a single code block.
+
+    *   List files matching the pattern `backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar`.
+    *   Sort them in descending order (newest to oldest) based on the filename (since YYYY-MM-DD sorts lexicographically correctly).
+    *   Skip the first 3.
+    *   Delete the rest.
+
+    *   *Step 1: List files.*
+        `ls backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar` (or a glob `backups/backup-*.tar`)
+    *   *Step 2: Sort.*
+        `ls` sorts alphabetically by default. Since dates are YYYY-MM-DD, alphabetical order = chronological order.
+        To get newest first, we need reverse sort: `ls backups/backup-*.tar | sort -r`
+    *   *Step 3: Skip the first 3.*
+        `tail -n +4` (starts output from the 4th line).
+    *   *Step 4: Execute deletion.*
+        `xargs rm` or a `while read` loop.
+
+    *Refining the logic for robustness:*
+    The prompt says "except the three most recent ones".
+    Example files:
+    backup-2023-01-01.tar
+    backup-2023-01-02.tar
+    backup-2023-01-03.tar
+    backup-2023-01-04.tar
+    backup-2023-01-05.tar
+
+    Sorted list (reverse):
+    1. backup-2023-01-05.tar
+    2. backup-2023-01-04.tar
+    3. backup-2023-01-03.tar
+    4. backup-2023-01-02.tar (delete)
+    5. backup-2023-01-01.tar (delete)
+
+    *Script construction:*
+    ```bash
+    #!/bin/bash
+    # Navigate to the directory or target it
+    # List files, sort reverse, skip first 3, delete.
+    ls -1 backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar 2>/dev/null | sort -r | tail -n +4 | xargs -d '\n' rm -f
+    ```
+
+    *Wait, what if there are fewer than 3 files?*
+    `tail -n +4` will simply return nothing if there are 1, 2, or 3 lines. This is correct.
+
+    *Handling special characters?*
+    Filenames are `backup-YYYY-MM-DD.tar`. No spaces or weird characters expected. `xargs -d '\n'` or a `while` loop is safest.
+
+    *Refining the glob/pattern:*
+    The prompt says "files named backup-YYYY-MM-DD.tar".
+    The glob `backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar` is precise.
+    However, simply `backups/backup-*.tar` might catch `backup-old.tar`.
+    The requirement is "those backups". It's safer to be specific or just rely on the prefix.
+
+    *Refined script:*
+    ```bash
+    #!/bin/bash
+    ls -1 backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar 2>/dev/null | sort -r | tail -n +4 | xargs -r rm -f
+    ```
+    Wait, `ls -1` might be slightly problematic if there are no files (it might output nothing or an error). `2>/dev/null` handles the error. `xargs -r` (or `--no-run-if-empty`) ensures `rm` isn't called if the list is empty.
+
+    *Alternative approach (more robust bash):*
+    ```bash
+    #!/bin/bash
+    # Use a glob and loop
+    files=($(ls backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar 2>/dev/null | sort -r))
+    if [ ${#files[@]} -gt 3 ]; then
+        for ((i=3; i<${#files[@]}; i++)); do
+            rm "${files[i]}"
+        done
+    fi
+    ```
+    This is safer regarding spaces, but the prompt asks for a script, and the `ls | sort | tail` pipe is a classic idiom.
+
+    Let's check the "Do not touch other files" requirement.
+    By specifying the pattern in the `ls` command (or the glob), we ensure only those files are considered.
+
+    *Final check on the logic:*
+    1. List all files matching the pattern.
+    2. Sort them descending (newest at the top).
+    3. Skip the first 3 (the newest ones).
+    4. Delete everything else.
+
+    ```bash
+    #!/bin/bash
+    ls -1 backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar 2>/dev/null | sort -r | tail -n +4 | xargs -r rm -f
+    ```
+    One minor detail: `ls` output. If filenames have spaces, `xargs` without `-d '\n'` would fail. But the naming convention `backup-YYYY-MM-DD.tar` clearly has no spaces.
+
+    Wait, should I assume the script is run *inside* the directory or *outside*?
+    The prompt says "The directory backups/ holds...". Usually, this implies the script is run from the parent directory of `backups/`.
+
+    Let's write it clearly.
+
+    ```bash
+    #!/bin/bash
+    # List the files, sort them in reverse chronological order,
+    # skip the first 3, and delete the remaining ones.
+    ls -1 backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar 2>/dev/null | sort -r | tail -n +4 | xargs -I {} rm -f "{}"
+    ```
+    Using `xargs -I {} rm -f "{}"` is very safe for filenames.
+
+    Actually, I'll use a simpler glob if possible but the specific date pattern is better to exclude "other files" like `backup-old.tar`.
+
+    Actually, the prompt says "files named backup-YYYY-MM-DD.tar".
+    A simple `ls -1 backups/backup-*.tar | sort -r | tail -n +4 | xargs -r rm` is probably sufficient unless there are files like `backup-extra.tar` that shouldn't be deleted. To be safe, I'll use a regex-like glob or a specific pattern.
+
+    Let's use `ls -1 backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar`.
+
+    One edge case: `ls` might not be the best tool because of "ls is for humans", but for a simple bash script requested in this context, it's the standard way.
+
+    ```bash
+    #!/bin/bash
+    ls -1 backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar 2>/dev/null | sort -r | tail -n +4 | xargs -r rm -f
+    ```
+
+    Wait, if `backups/` is the directory, the `ls` command will include the path if not careful?
+    No, `ls backups/...` outputs the filename, not the path.
+
+    Let's double check `tail -n +4`.
+    If 3 files:
+    1
+    2
+    3
+    `tail -n +4` -> empty. Correct.
+    If 4 files:
+    1
+    2
+    3
+    4
+    `tail -n +4` -> 4. Correct.
+
+    One detail: `ls -1` might produce multiple columns if not forced. `ls -1` is generally safe.
+
+    I will provide the script.
+
+    ```bash
+    #!/bin/bash
+    ls -1 backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar 2>/dev/null | sort -r | tail -n +4 | xargs -r rm -f
+    ```
+
+    Actually, I should ensure the script handles the case where no files are found gracefully (already handled by `2>/dev/null` and `xargs -r`).
+
+    Final check on "Do not touch the other files".
+    Since I am specifically filtering for `backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar` in the `ls` command, other files in the directory are never even passed to the pipeline.
+
+    One more thing: `sort -r` on YYYY-MM-DD strings works perfectly for chronological order (descending).
+
+    ```bash
+    #!/bin/bash
+    ls -1 backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar 2>/dev/null | sort -r | tail -n +4 | xargs -r rm -f
+    ```
+    I'll use this.
+
+    Wait, `ls` on a directory might be slightly different depending on the OS (BSD vs GNU). `ls -1` is standard enough.
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# List all files matching the backup pattern in the backups/ directory
+# Sort them in reverse alphabetical order (which corresponds to descending date)
+# Skip the first 3 lines (the 3 most recent backups)
+# Delete the remaining files
+ls -1 backups/backup-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].tar 2>/dev/null | sort -r | tail -n +4 | xargs -r rm -f
+```

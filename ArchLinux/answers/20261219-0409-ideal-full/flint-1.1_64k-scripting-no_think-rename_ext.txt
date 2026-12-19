@@ -1,0 +1,9 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+for f in *.jpeg; do
+  [ -e "$f" ] || continue
+  mv -- "$f" "${f%.jpeg}.jpg"
+done
+```

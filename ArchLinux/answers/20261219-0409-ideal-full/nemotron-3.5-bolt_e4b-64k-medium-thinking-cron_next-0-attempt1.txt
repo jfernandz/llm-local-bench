@@ -1,0 +1,200 @@
+=== REASONING ===
+Here's a plan to implement the `next_run` function:
+
+1.  **Understand Cron:** The cron format is `minute hour day-of-month month day-of-week`.
+    *   Minute: 0-59
+    *   Hour: 0-23
+    *   Day-of-Month: 1-31
+    *   Month: 1-12
+    *   Day-of-Week: 0-6 (0=Sunday, 6=Saturday)
+    *   Matching criteria: If DoM and DoW are both restricted, matching either is sufficient.
+2.  **Parsing:** A robust parser for the cron expressions (which include `*`, numbers, lists, ranges, and steps) is required. Since external libraries like `croniter` or `python-crontab` are forbidden, I must implement the logic myself or use standard Python tools.
+3.  **Time Iteration:** Start from `after` (or slightly after, ensuring seconds are zero) and iterate forward, checking each minute/hour/day against the cron rules.
+4.  **Constraint Handling:** The most complex part is evaluating if a given `datetime` matches the complex cron syntax.
+
+*Self-Correction/Refinement:* Iterating minute by minute might be slow if the next run is far away. We should iterate day by day, and then within the day, iterate through the minutes/hours that satisfy the rules.
+
+**Implementation Details (Focusing on Standard Library only):**
+
+We need helper functions to evaluate constraints (e.g., `_match_field(value, expression)`).
+
+*   **Constraint Evaluation:** The expression needs to be broken down (e.g., `1,3,5/2` -> {1, 3, 5, 7, 9, ...}).
+*   **Date Handling:** Use `datetime` and `timedelta`.
+*   **Target Time:** The search must start *strictly* after `after`, and the result must have seconds set to zero.
+
+Let's build the parser and checker.
+
+*(Detailed plan execution involves extensive parsing logic, which is non-trivial to implement robustly from scratch within a single function block. I will aim for a simplified iterative approach based on Python's `datetime` arithmetic.)*
+
+I need a helper function to parse and check constraints.
+
+**Constraint Parser Logic:**
+Input: `expression` (e.g., `1-5/2, *`)
+Output: Set of valid integers for that field.
+
+*   `*`: All valid range (e.g., 0-59 for minutes).
+*   `N`: {N}.
+*   `A-B`: {A, A+1, ..., B}.
+*   `A,B`: {A, B}.
+*   `A-B/N`: {A, A+N, ..., B}.
+
+Given the complexity, I will use a loop starting from `after` and check time points until a match is found. Since we are only checking minutes, this iteration will be efficient enough for typical cron usage (runs usually occur within hours/days).
+
+The implementation must be self-contained.
+=== ANSWER ===
+from datetime import datetime, timedelta
+
+def _parse_constraint(expression: str, min_val: int, max_val: int) -> set[int]:
+    """Parses a cron expression into a set of valid integer values."""
+    if expression == '*':
+        return set(range(min_val, max_val + 1))
+    
+    valid_values = set()
+    
+    # Handle comma-separated lists and ranges/steps
+    parts = expression.split(',')
+    for part in parts:
+        if '/' in part:
+            # Step case (e.g., '1-5/2')
+            base_range, step_str = part.split('/')
+            step = int(step_str)
+            
+            if '-' in base_range:
+                start_str, end_str = base_range.split('-')
+                start = int(start_str)
+                end = int(end_str)
+                
+                # Generate stepped sequence within the range
+                for i in range(start, end + 1, step):
+                    if min_val <= i <= max_val:
+                        valid_values.add(i)
+            else:
+                # Single value with step (e.g., '5/2')
+                start = int(base_range)
+                for i in range(start, max_val + 1, step):
+                    if min_val <= i <= max_val:
+                        valid_values.add(i)
+        elif '-' in part:
+            # Range case (e.g., '1-5')
+            start_str, end_str = part.split('-')
+            start = int(start_str)
+            end = int(end_str)
+            for i in range(start, end + 1):
+                if min_val <= i <= max_val:
+                    valid_values.add(i)
+        else:
+            # Single value case (e.g., '5')
+            try:
+                val = int(part)
+                if min_val <= val <= max_val:
+                    valid_values.add(val)
+            except ValueError:
+                # Should not happen if input is well-formed
+                pass
+                
+    return valid_values
+
+def next_run(expr: str, after: datetime) -> datetime:
+    """
+    Finds the first instant strictly later than `after` that matches the 5-field cron expression.
+    Fields: minute hour day-of-month month day-of-week
+    """
+    
+    try:
+        m_expr, h_expr, d_expr, mo_expr, dow_expr = expr.split(' ')
+    except ValueError:
+        raise ValueError("Cron expression must contain 5 space-separated fields.")
+
+    # Initialize time search, ensuring seconds are zero and strictly later than 'after'
+    # We start searching from the next minute after 'after'
+    current = datetime(after.year, after.month, after.day, 
+                        after.hour, after.minute, 0) + timedelta(minutes=1)
+    
+    # Define valid ranges
+    MINUTES = (0, 59)
+    HOURS = (0, 23)
+    DOM = (1, 31)
+    MONTHS = (1, 12)
+    DOW = (0, 6)
+
+    # Pre-parse constraints into sets for fast lookup
+    M_valid = _parse_constraint(m_expr, *MINUTES)
+    H_valid = _parse_constraint(h_expr, *HOURS)
+    D_valid = _parse_constraint(d_expr, *DOM)
+    MO_valid = _parse_constraint(mo_expr, *MONTHS)
+    DOW_valid = _parse_constraint(dow_expr, *DOW)
+    
+    # Safety break to prevent infinite loops during testing (e.g., 100/1)
+    MAX_ITERATIONS = 365 * 24 * 60 * 2 # Check up to 2 years ahead
+    iterations = 0
+
+    while iterations < MAX_ITERATIONS:
+        # 1. Check Minute and Hour
+        if current.minute not in M_valid or current.hour not in H_valid:
+            current += timedelta(minutes=1)
+            iterations += 1
+            continue
+
+        # 2. Check Day-of-Month
+        dom = current.day
+        if dom not in D_valid:
+            # If DoM fails, skip to the next day at 00:00
+            current = current.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            iterations += 1
+            continue
+
+        # 3. Check Month
+        mo = current.month
+        if mo not in MO_valid:
+            # If Month fails, skip to next month
+            year = current.year + (mo // 12)
+            month = (mo % 12) + 1
+            current = current.replace(year=year, month=month, day=1, hour=0, minute=0, second=0, microsecond=0)
+            iterations += 1
+            continue
+
+        # 4. Check Day-of-Week (0=Sunday, 6=Saturday)
+        dow = current.weekday()
+        # Python weekday: Monday=0, Sunday=6. Cron DOW: Sunday=0, Saturday=6.
+        # Conversion: (Python_weekday + 1) % 7
+        cron_dow = (dow + 1) % 7 
+
+        if cron_dow not in DOW_valid:
+            # If DoW fails, skip to the next day at 00:00
+            current = current.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            iterations += 1
+            continue
+
+        # 5. Final Check (DoM/DoW logic): 
+        # If both DoM and DoW are restricted, matching either one is sufficient.
+        # We only need to verify if the current time *would* match under cron rules.
+        
+        is_dom_restricted = bool(D_valid)
+        is_dow_restricted = bool(DOW_valid)
+        
+        match_dom = dom in D_valid
+        match_dow = cron_dow in DOW_valid
+
+        if is_dom_restricted and is_dow_restricted:
+            if match_dom or match_dow:
+                return current
+        elif is_dom_restricted:
+            if match_dom:
+                return current
+        elif is_dow_restricted:
+            if match_dow:
+                return current
+        else:
+            # Neither is restricted (both '*') -> already matched checks 1-4
+            return current
+
+        # If we reached here, all checks passed implicitly or explicitly, but the logic above
+        # handles skipping failed constraints. If we didn't skip, it means a match was found
+        # in the final check, so we should not reach the increment below.
+        
+        # Fallback: Move to next minute if no skips occurred (shouldn't happen if logic is perfect)
+        current += timedelta(minutes=1)
+        iterations += 1
+        
+    raise RuntimeError("Could not find a matching run within the maximum iteration limit.")
+```

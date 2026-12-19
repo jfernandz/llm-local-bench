@@ -1,0 +1,34 @@
+=== REASONING ===
+Thinking Process:
+
+1.  **Goal:** Read `access.log`, count requests per IP, and print the top 3 IPs along with their counts (COUNT IP), sorted by count descending.
+2.  **Input Format:** `IP METHOD PATH STATUS` (one line per request).
+3.  **Tooling:** Bash utilities (awk, cut, sort, uniq, head).
+
+*   **Step 1: Extract IPs.**
+    *   The IP is the first field.
+    *   `cut -d ' ' -f 1 access.log` (assuming fields are space-separated).
+*   **Step 2: Count occurrences.**
+    *   Pipe the IPs to `sort | uniq -c`. This outputs `COUNT IP`.
+*   **Step 3: Sort by count (numeric, descending).**
+    *   Pipe the results to `sort -rn`.
+*   **Step 4: Get the top 3.**
+    *   Pipe the results to `head -n 3`.
+
+*   **Reviewing the required output format:** "COUNT IP", one per line. `uniq -c` naturally produces this format.
+
+*   **Drafting the script:**
+    ```bash
+    cut -d ' ' -f 1 access.log | sort | uniq -c | sort -rn | head -n 3
+    ```
+
+*   **Final Check:** Does this meet all constraints?
+    *   Reads `access.log` in the current directory. (Yes)
+    *   Prints the top 3 IPs by request count. (Yes, `head -n 3`)
+    *   Most frequent first. (Yes, `sort -rn`)
+    *   Format: "COUNT IP". (Yes, output of `uniq -c`)
+    *   Output must be *only* the bash script in a single code block. (Yes)
+=== ANSWER ===
+```bash
+cut -d ' ' -f 1 access.log | sort | uniq -c | sort -rn | head -n 3
+```

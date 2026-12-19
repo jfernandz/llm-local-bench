@@ -1,0 +1,179 @@
+=== REASONING ===
+
+=== ANSWER ===
+import re
+
+def evaluate(expr: str) -> float:
+    """
+    Evaluates an arithmetic expression with +, -, *, /, parentheses, decimal numbers, 
+    spaces and unary minus.
+    """
+
+    def tokenize(expression: str):
+        """Tokenizes the expression."""
+        # Regex to match numbers (including decimals), operators, parentheses, and unary minus contexts
+        # Unary minus handling: a minus sign is unary if it's at the start or follows '(', or follows another operator
+        tokens = []
+        i = 0
+        while i < len(expression):
+            char = expression[i]
+
+            if char.isspace():
+                i += 1
+                continue
+
+            # Numbers (integers or decimals)
+            if char.isdigit() or char == '.':
+                j = i
+                while j < len(expression) and (expression[j].isdigit() or expression[j] == '.'):
+                    j += 1
+                tokens.append(expression[i:j])
+                i = j
+                continue
+
+            # Operators and Parentheses
+            if char in "+-*/()":
+                # Check for unary minus specifically when it appears where a unary operation is expected
+                # A minus is unary if:
+                # 1. It's the first token.
+                # 2. It follows an opening parenthesis '('.
+                # 3. It follows another operator (+, -, *, /).
+                
+                is_unary = False
+                if char == '-':
+                    if not tokens:
+                        is_unary = True
+                    elif tokens[-1] in ['(', '+', '-', '*', '/']:
+                        is_unary = True
+                
+                if is_unary:
+                    # Treat unary minus as a special marker that signals a negative number to follow
+                    tokens.append('UNARY_MINUS')
+                else:
+                    tokens.append(char)
+                i += 1
+                continue
+            
+            # Invalid character
+            raise ValueError(f"Invalid character in expression: {char}")
+
+        return tokens
+
+    def shunting_yard(tokens: list) -> list:
+        """Converts infix tokens to Reverse Polish Notation (RPN)."""
+        output = []
+        op_stack = []
+        precedence = {'+': 1, '-': 1, '*': 2, '/': 2}
+
+        for token in tokens:
+            if isinstance(token, str) and token.replace('.', '', 1).isdigit():
+                # Number
+                output.append(float(token))
+            elif token in ('+', '-', '*', '/'):
+                # Operator
+                while (op_stack and op_stack[-1] != '(' and 
+                       precedence.get(op_stack[-1], 0) >= precedence[token]):
+                    output.append(op_stack.pop())
+                op_stack.append(token)
+            elif token == '(':
+                op_stack.append(token)
+            elif token == ')':
+                while op_stack and op_stack[-1] != '(':
+                    output.append(op_stack.pop())
+                if not op_stack or op_stack[-1] != '(':
+                    raise ValueError("Mismatched parentheses")
+                op_stack.pop()  # Pop '('
+            elif token == 'UNARY_MINUS':
+                # Treat unary minus as a high-precedence operator (like multiplication or higher)
+                # We use a temporary symbol for simplicity in evaluation later, but here we treat it as a left-associative operator with high precedence
+                op_stack.append('UNARY_MINUS')
+        
+        while op_stack:
+            if op_stack[-1] == '(':
+                raise ValueError("Mismatched parentheses")
+            output.append(op_stack.pop())
+        
+        return output
+
+    def evaluate_rpn(rpn_tokens: list) -> float:
+        """Evaluates the expression in RPN."""
+        stack = []
+        
+        for token in rpn_tokens:
+            if isinstance(token, float):
+                stack.append(token)
+            elif token in ('+', '-', '*', '/'):
+                if len(stack) < 2:
+                    raise ValueError("Invalid expression: insufficient operands")
+                right = stack.pop()
+                left = stack.pop()
+                if token == '+':
+                    stack.append(left + right)
+                elif token == '-':
+                    stack.append(left - right)
+                elif token == '*':
+                    stack.append(left * right)
+                elif token == '/':
+                    if right == 0:
+                        raise ValueError("Division by zero")
+                    stack.append(left / right)
+            elif token == 'UNARY_MINUS':
+                if len(stack) < 1:
+                    raise ValueError("Invalid expression: insufficient operands for unary minus")
+                operand = stack.pop()
+                stack.append(-operand)
+            else:
+                # Should not happen if tokenization and shunting yard are correct
+                raise ValueError(f"Unknown token in RPN: {token}")
+
+        if len(stack) != 1:
+            raise ValueError("Invalid expression: too many operands left")
+        
+        return stack[0]
+
+    try:
+        # 1. Tokenize
+        tokens = tokenize(expr)
+        
+        # 2. Shunting Yard
+        rpn = shunting_yard(tokens)
+        
+        # 3. Evaluate RPN
+        result = evaluate_rpn(rpn)
+        return result
+        
+    except ValueError as e:
+        # Re-raise caught ValueErrors as required
+        raise e
+    except Exception:
+        # Catch any unexpected errors during parsing/evaluation and treat them as invalid expressions
+        raise ValueError("Invalid expression")
+
+if __name__ == '__main__':
+    # Test cases
+    print(f"-(2+3)*-4 = {evaluate('-(2+3)*-4')}")  # Expected: -20.0
+    print(f"10 / 2 + 3 = {evaluate('10 / 2 + 3')}")  # Expected: 8.0
+    print(f"3.5 * (2 - 1.5) = {evaluate('3.5 * (2 - 1.5)')}") # Expected: 1.75
+    print(f"5 + -2 = {evaluate('5 + -2')}") # Expected: 3.0 (Note: '5 + -2' tokenizes to 5, +, UNARY_MINUS, 2)
+    print(f"-(2+3) = {evaluate('-(2+3)')}") # Expected: -5.0
+    
+    try:
+        evaluate("2 + (3")
+    except ValueError as e:
+        print(f"Error test (mismatched parens): {e}")
+        
+    try:
+        evaluate("10 / 0")
+    except ValueError as e:
+        print(f"Error test (division by zero): {e}")
+
+    try:
+        evaluate("1 $ 2")
+    except ValueError as e:
+        print(f"Error test (invalid char): {e}")
+        
+    try:
+        evaluate("2 + * 3")
+    except ValueError as e:
+        print(f"Error test (invalid operator sequence): {e}")
+```

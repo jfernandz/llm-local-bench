@@ -1,0 +1,119 @@
+=== REASONING ===
+Here's a thinking process to arrive at the solution:
+
+1.  **Understand the Goal:** Implement `topo_sort(deps)`, where `deps` maps a task to a list of its prerequisites. The output must be a valid topological ordering.
+2.  **Constraints:**
+    *   Handle cycles (raise `ValueError`).
+    *   Tie-breaking rule: If multiple tasks are ready, choose the alphabetically smallest one.
+    *   The input structure is unusual: `deps[A] = [B, C]` means A depends on B and C. (Standard topological sort often uses `adj[B] = [A]` meaning B points to A). We need to convert this to a graph structure (adjacency list, in-degrees).
+3.  **Graph Construction & Initial Setup:**
+    *   Identify all unique tasks. (Keys of `deps` + all items in the dependency lists).
+    *   Calculate in-degrees: For every task, count how many *other* tasks it depends on.
+    *   Build the Adjacency List (Graph): If A depends on B, B must precede A. The edge is $B \rightarrow A$. So, for $A$ depending on $B$, we add $A$ to $adj[B]$.
+
+    *Self-Correction on Input Interpretation:*
+    If `deps = {'TaskA': ['TaskB']}`, it means TaskA needs TaskB. The edge is $B \rightarrow A$.
+    *   All tasks: {TaskA, TaskB}
+    *   In-degree: $D[TaskA] = 1$, $D[TaskB] = 0$.
+    *   Adj: $Adj[TaskB] = [TaskA]$
+
+4.  **Topological Sort Algorithm (Kahn's Algorithm):**
+    *   Initialize a queue (or a priority queue, due to the tie-breaking rule) with all nodes having an in-degree of 0.
+    *   *Tie-breaker:* Since we must pick the alphabetically smallest, a min-heap (or sorting the ready set before selection) is necessary. A min-heap is most efficient.
+    *   While the heap is not empty:
+        *   Extract the minimum element (alphabetically smallest task $U$).
+        *   Add $U$ to the result list.
+        *   For every neighbor $V$ of $U$ (i.e., tasks that depend on $U$):
+            *   Decrement $D[V]$.
+            *   If $D[V] = 0$, add $V$ to the min-heap.
+5.  **Cycle Detection:**
+    *   If the length of the resulting list is less than the total number of tasks, a cycle exists. Raise `ValueError`.
+
+6.  **Implementation Details (Python):**
+    *   Use `collections.defaultdict` for graph and degrees.
+    *   Use `heapq` for the priority queue (ensuring alphabetical minimum extraction).
+
+**(Drafting the Code)**
+
+*   *Step 1 & 2:* Identify tasks, degrees, and build adj list.
+*   *Step 3:* Initialize min-heap with 0-degree nodes.
+*   *Step 4:* Loop, process, decrement degrees, add new 0-degree nodes.
+*   *Step 5:* Check length.
+
+(Reviewing the requirements: Single block of Python code. Function signature matches.)
+=== ANSWER ===
+import collections
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    """
+    Performs topological sorting based on dependencies.
+    Tie-breaker: Alphabetically smallest task is chosen first.
+    Raises ValueError if a cycle is detected.
+    """
+    
+    # 1. Identify all tasks
+    all_tasks = set(deps.keys())
+    for dependencies in deps.values():
+        all_tasks.update(dependencies)
+        
+    total_tasks = len(all_tasks)
+    
+    # 2. Initialize graph structures (Adjacency List and In-degrees)
+    adj = collections.defaultdict(list)
+    in_degree = {task: 0 for task in all_tasks}
+    
+    # 3. Build the graph: if A depends on B, edge is B -> A
+    for task, prerequisites in deps.items():
+        for prerequisite in prerequisites:
+            # Edge: prerequisite -> task
+            adj[prerequisite].append(task)
+            in_degree[task] += 1
+            
+    # 4. Initialize the priority queue (Min-Heap)
+    # Use a min-heap to automatically satisfy the alphabetical smallest rule
+    pq = []
+    for task in all_tasks:
+        if in_degree[task] == 0:
+            heapq.heappush(pq, task)
+            
+    # 5. Perform Kahn's Algorithm
+    sorted_order = []
+    
+    while pq:
+        # Always pick the alphabetically smallest available task
+        u = heapq.heappop(pq)
+        sorted_order.append(u)
+        
+        # Process neighbors (tasks that depend on u)
+        for v in adj[u]:
+            in_degree[v] -= 1
+            
+            # If a task now has no outstanding dependencies, it is ready
+            if in_degree[v] == 0:
+                heapq.heappush(pq, v)
+                
+    # 6. Cycle Detection
+    if len(sorted_order) != total_tasks:
+        raise ValueError("Cycle detected in dependencies.")
+        
+    return sorted_order
+
+# Example usage (optional testing, not part of the required output):
+# deps1 = {'A': ['B'], 'C': ['B', 'D'], 'E': ['D']}
+# print(topo_sort(deps1))  # Expected: B, D, A, C, E (or B, D, E, C, A depending on alphabetical preference for C vs E)
+# # B -> A, B -> C
+# # D -> C, D -> E
+# # Ready: B, D. Pick B.
+# # Ready: D. Pick D.
+# # Ready: A (from B), C (from B, D), E (from D). Pick A.
+# # Ready: C (from D), E (from D). Pick C.
+# # Ready: E. Pick E.
+# # Result: ['B', 'D', 'A', 'C', 'E'] 
+
+# deps_cycle = {'A': ['B'], 'B': ['A']}
+# try:
+#     topo_sort(deps_cycle)
+# except ValueError as e:
+#     print(e) # Cycle detected
+```

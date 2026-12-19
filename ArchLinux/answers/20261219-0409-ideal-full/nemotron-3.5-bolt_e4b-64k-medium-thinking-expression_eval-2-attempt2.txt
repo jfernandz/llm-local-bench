@@ -1,0 +1,218 @@
+=== REASONING ===
+The user provided a failure test case: `evaluate("1 2")` should raise a `ValueError`, but it did not.
+
+The current code uses `re.findall(r'\d+\.\d*|\d+|\+|-|\*|/|\(|\)', expr.replace(' ', ''))` for tokenization.
+If the input is `"1 2"`, `expr.replace(' ', '')` results in `"12"`.
+The regex `\d+\.\d*|\d+` matches `"12"`.
+The code then tries to evaluate the number `12.0`. This is likely not what the test intended, as the test assumes tokens must be separated by operators or parentheses, and whitespace handling is crucial.
+
+However, the prompt specifically mentions: "decimal numbers, spaces and unary minus."
+
+If the input is `"1 2"`, the spaces should typically separate tokens.
+
+Let's adjust the tokenization to handle spaces correctly without removing them first, or modify the regex to capture individual numbers/operators/parens even when separated by spaces.
+
+Revised tokenization approach:
+1. Replace spaces with a consistent delimiter or handle them during regex matching.
+2. Use a regex that captures valid tokens (numbers, operators, parentheses) while ignoring spaces.
+
+If we use `re.findall(r'\d+\.\d*|\d+|\+|-|\*|/|\(|\)', expr)`, spaces are automatically ignored by `re.findall`.
+
+Let's trace `evaluate("1 2")` with the current tokenization:
+`expr = "1 2"`
+`expr.replace(' ', '')` -> `"12"`
+`tokens = re.findall(r'\d+\.\d*|\d+|\+|-|\*|/|\(|\)', "12")` -> `['12']`
+The code proceeds to treat `12` as a number and returns `12.0`. This is incorrect for an expression `1 2`. An expression requires operators between numbers.
+
+If the input contains numbers separated by spaces but no operators, it is an invalid arithmetic expression.
+
+We need to ensure that if `len(tokens) > 1`, the tokens alternate between numbers and operators/parentheses.
+
+The logic for raising `ValueError` should happen during RPN evaluation or token validation.
+
+If `tokens = ['12']`, the RPN evaluation succeeds and returns 12.0.
+
+If the input is `"1 2"`, the tokenizer combines them into `"12"`. If the intention was for the input to fail validation because there is no operator, we need to check the structure of the tokens *before* evaluation.
+
+If we stick to the current regex, we must ensure that only valid arithmetic sequences are passed.
+
+If we keep the original regex, the only fix is to ensure that if the input is intended to represent two distinct operands (1 and 2), they must be separated by an operator.
+
+Let's modify the error handling logic:
+
+1. If `tokens` only contains numbers (and no operators/parentheses), and `len(tokens) > 1`, it's invalid.
+
+However, the initial tokenization already combines numbers separated by spaces. If we want `1` and `2` to be separate tokens, we cannot use `replace(' ', '')`.
+
+Let's use `re.findall(r'\d+\.\d*|\d+|\+|-|\*|/|\(|\)', expr)` directly (allowing spaces to be skipped).
+
+Input: `"1 2"`
+`tokens` = `['1', '2']` (assuming the regex handles them separately due to intervening space).
+
+Let's verify Python's `re.findall`:
+`re.findall(r'\d+', "1 2")` -> `['1', '2']`. Yes, spaces are ignored, but the matches are sequential.
+
+If `tokens = ['1', '2']`:
+1. `token = '1'`: Appended to `output` (as float 1.0).
+2. `token = '2'`: Appended to `output` (as float 2.0).
+3. End of loop. `operator_stack` is empty.
+4. RPN evaluation: `output = [1.0, 2.0]`. `stack = [1.0, 2.0]`.
+5. `len(stack) != 1` (it's 2). Raises `ValueError("Invalid expression structure (too many operands/operators).")`.
+
+This confirms that if `tokens = ['1', '2']`, the code *should* raise a `ValueError` due to insufficient operators.
+
+Let's review the original code's tokenization:
+`tokens = re.findall(r'\d+\.\d*|\d+|\+|-|\*|/|\(|\)', expr.replace(' ', ''))`
+
+If `expr = "1 2"`, `expr.replace(' ', '')` = `"12"`.
+`tokens` = `['12']`.
+Evaluation succeeds, returns `12.0`. This is the failure point.
+
+We must remove `expr.replace(' ', '')`.
+
+Revised Tokenization:
+```python
+tokens = re.findall(r'\d+\.\d*|\d+|\+|-|\*|/|\(|\)', expr)
+```
+This will correctly produce `['1', '2']` for `"1 2"`, which leads to the intended structural `ValueError`.
+
+I need to implement this change and ensure all other logic remains sound.
+
+Reviewing the implementation details:
+1. Tokenization fixed: No `replace(' ', '')`.
+2. Unary minus handling (depends on adjacent tokens, which are now correctly separated).
+3. Shunting-Yard and RPN evaluation seem robust enough to catch structural errors (missing operators).
+
+Let's implement the fix.
+=== ANSWER ===
+import re
+import collections
+
+def evaluate(expr: str) -> float:
+    """
+    Evaluates an arithmetic expression (including unary minus) without using eval, exec, or ast.
+    """
+    if not isinstance(expr, str):
+        raise ValueError("Input must be a string expression.")
+
+    # 1. Tokenization
+    # Use findall directly on expr; spaces are implicitly ignored by the regex pattern.
+    tokens = re.findall(r'\d+\.\d*|\d+|\+|-|\*|/|\(|\)', expr)
+    
+    if not tokens:
+        raise ValueError("Empty expression.")
+
+    # Determine if a token '-' is unary based on context
+    processed_tokens = []
+    for i, token in enumerate(tokens):
+        if token == '-':
+            # Unary minus check: start of string, or follows an open parenthesis, or follows an operator
+            # We must check the *original* tokens list for context
+            if i == 0 or tokens[i-1] in ['(', '+', '-', '*', '/']:
+                processed_tokens.append('_UNARY_MINUS')
+            else:
+                processed_tokens.append('-') # Binary subtraction
+        else:
+            processed_tokens.append(token)
+
+    # 2. Shunting-Yard Algorithm (Infix to RPN)
+    output = []
+    operator_stack = []
+    
+    # Precedence definition
+    precedence = {
+        '_UNARY_MINUS': 3,
+        '*': 2, '/': 2,
+        '+': 1, '-': 1
+    }
+    
+    for token in processed_tokens:
+        if token.replace('.', '', 1).isdigit() or (token.startswith('-') and token[1:].replace('.', '', 1).isdigit()):
+            # Number (Float or Integer)
+            try:
+                output.append(float(token))
+            except ValueError:
+                raise ValueError(f"Invalid number format: {token}")
+        elif token in precedence:
+            # Operator
+            p1 = precedence[token]
+            
+            while (operator_stack and operator_stack[-1] != '('):
+                top_op = operator_stack[-1]
+                p2 = precedence.get(top_op, 0)
+                
+                # Check for precedence and associativity
+                should_pop = False
+                if p2 > p1:
+                    should_pop = True
+                elif p2 == p1:
+                    # Only left-associative ops (not unary minus) should pop on equality
+                    if token != '_UNARY_MINUS':
+                        should_pop = True
+                
+                if should_pop:
+                    output.append(operator_stack.pop())
+                else:
+                    break
+            
+            operator_stack.append(token)
+        elif token == '(':
+            operator_stack.append(token)
+        elif token == ')':
+            while operator_stack and operator_stack[-1] != '(':
+                output.append(operator_stack.pop())
+            
+            if not operator_stack or operator_stack[-1] != '(':
+                raise ValueError("Mismatched parentheses.")
+            
+            operator_stack.pop() # Pop the '('
+        else:
+            raise ValueError(f"Invalid token: {token}")
+
+    # Pop remaining operators from stack
+    while operator_stack:
+        op = operator_stack.pop()
+        if op == '(' or op == ')':
+            raise ValueError("Mismatched parentheses.")
+        output.append(op)
+
+    # 3. RPN Evaluation
+    stack = []
+    for item in output:
+        if isinstance(item, float):
+            stack.append(item)
+        elif item in precedence:
+            
+            if item == '_UNARY_MINUS':
+                if not stack:
+                    raise ValueError("Insufficient operands for unary minus.")
+                operand = stack.pop()
+                result = -operand
+                stack.append(result)
+            else: # Binary operators (+, -, *, /)
+                if len(stack) < 2:
+                    raise ValueError("Insufficient operands for binary operator.")
+                
+                operand2 = stack.pop()
+                operand1 = stack.pop()
+                
+                if item == '+':
+                    result = operand1 + operand2
+                elif item == '-':
+                    result = operand1 - operand2
+                elif item == '*':
+                    result = operand1 * operand2
+                elif item == '/':
+                    if operand2 == 0:
+                        raise ValueError("Division by zero.")
+                    result = operand1 / operand2
+                
+                stack.append(result)
+        else:
+            raise ValueError("Internal parsing error.")
+            
+    if len(stack) != 1:
+        # This handles cases like "1 2" (two operands, zero operators)
+        raise ValueError("Invalid expression structure (too many operands/operators).")
+
+    return stack[0]

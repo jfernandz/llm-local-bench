@@ -1,0 +1,199 @@
+=== REASONING ===
+Here's a plan to create the bash script:
+1.  **Find all regular files** in the current directory recursively, excluding the script itself.
+2.  **Determine file content uniqueness**: Use a method (like `md5sum` or `sha256sum`) to get a hash for each file.
+3.  **Identify duplicates**: Group files by their hash.
+4.  **Filter**: Select only those groups that contain two or more files (i.e., duplicates exist).
+5.  **Output**: Print the relative path of every file belonging to these duplicate groups, one per line.
+
+Let's implement this using standard Unix tools (find, xargs, sort, uniq, awk).
+
+1.  `find . -type f -print0`: Find all regular files, null-separated.
+2.  `xargs -0 sha256sum`: Calculate the hash for each file. Output will be `HASH PATH`.
+3.  `sort`: Sort by hash, grouping identical hashes together.
+4.  `uniq -w 64`: Group lines based on the hash (assuming SHA256 is 64 chars). This makes adjacent identical hashes merge.
+5.  *Self-Correction*: Using `uniq` directly might be tricky if we want *all* paths belonging to a duplicate group, not just a summary. A better approach is to group the hash and then extract all paths associated with that hash.
+
+**Revised Strategy (Using AWK or loops for grouping):**
+
+1.  Get all file paths and their hashes:
+    `find . -type f ! -name "$(basename "$0")" -print0 | xargs -0 sha256sum`
+2.  Store these in an array/temporary file.
+3.  Sort the hashes.
+4.  Iterate through the sorted list, identifying blocks of identical hashes (size >= 2).
+5.  For each block, print all the associated paths.
+
+*Implementation using standard pipes (more robust):*
+
+```bash
+find . -type f ! -name "$(basename "$0")" -print0 | \
+    xargs -0 sha256sum | \
+    sort | \
+    awk '
+        BEGIN { current_hash = "" }
+        $1 == current_hash { count++ }
+        $1 != current_hash {
+            if (count >= 2) {
+                # The previous group was a duplicate, print all paths
+                # We need to store paths for the previous group
+                for (i = 1; i <= count_prev; i++) {
+                    print paths[i]
+                }
+            }
+            # Reset for the new group
+            current_hash = $1
+            count = 1
+            count_prev = 1
+            paths[1] = $2
+        }
+        {
+            count++
+            count_prev = count
+            paths[count] = $2
+        }
+        END {
+            if (count >= 2) {
+                # Handle the last group
+                for (i = 1; i <= count; i++) {
+                    print paths[i]
+                }
+            }
+        }
+    '
+```
+
+Wait, standard AWK implementation for tracking previous state requires careful handling of the `END` block. A simpler approach is to use `uniq` to identify duplicate hashes and then use a second pass or a temporary file to map the hashes back to paths.
+
+**Simpler and cleaner approach (using temp files/arrays):**
+
+1. Generate `HASH PATH` pairs.
+2. Sort them.
+3. Identify hashes that appear more than once.
+4. Filter the original list based on the identified hashes.
+
+```bash
+# 1. Generate hashes and paths
+HASH_LIST=$(find . -type f ! -name "$(basename "$0")" -print0 | xargs -0 sha256sum)
+
+# 2. Identify duplicate hashes
+DUPLICATE_HASHES=$(echo "$HASH_LIST" | sort | uniq -c | awk '$1 > 1 {print $2}')
+
+# 3. Filter original list using the hashes
+echo "$HASH_LIST" | while read H P; do
+    if echo "$DUPLICATE_HASHES" | grep -q "^$H$"; then
+        echo "$P"
+    fi
+done
+```
+This uses a loop, which might be slow, but it is very readable and robust.
+
+Let's combine this into a single script block, ensuring we handle the exclusion of the script itself correctly (`! -name "$(basename "$0")"`).
+
+Since the goal is just the script, I will use the robust piping approach as it avoids external loops and temporary files where possible.
+
+Refining the AWK approach for clarity (handling the groups):
+
+```bash
+find . -type f ! -name "$(basename "$0")" -print0 | xargs -0 sha256sum | sort | \
+awk '
+    # Store previous hash and the list of paths for that hash
+    ($1 != prev_hash) {
+        # If the previous group was a duplicate (count >= 2), print all its paths
+        if (count >= 2) {
+            for (i = 1; i <= num_prev; i++) {
+                print paths[i]
+            }
+        }
+        # Start new group
+        prev_hash = $1
+        count = 1
+        num_prev = 1
+        paths[1] = $2
+    }
+    # Current line processing
+    {
+        count++
+        num_prev = count
+        paths[count] = $2
+    }
+    END {
+        # Handle the last group
+        if (count >= 2) {
+            for (i = 1; i <= count; i++) {
+                print paths[i]
+            }
+        }
+    }
+'
+```
+This AWK script is complex but handles the state transition correctly. I will use this version as it is efficient and single-pass. (Note: `prev_hash` and `count` initialization is implicitly handled by the first condition check).
+
+Final check: The script needs to be self-contained and print only the paths.
+
+One minor adjustment for initialization in AWK: we need to ensure `prev_hash` is initialized to something that doesn't match any real hash.
+
+```bash
+find . -type f ! -name "$(basename "$0")" -print0 | xargs -0 sha256sum | sort | \
+awk '
+    BEGIN { prev_hash = "" }
+    $1 != prev_hash {
+        # Process previous group
+        if (count >= 2) {
+            for (i = 1; i <= num_prev; i++) {
+                print paths[i]
+            }
+        }
+        # Initialize new group state
+        prev_hash = $1
+        count = 1
+        num_prev = 1
+        paths[1] = $2
+    }
+    {
+        # Update current group state
+        count++
+        num_prev = count
+        paths[count] = $2
+    }
+    END {
+        # Process the final group
+        if (count >= 2) {
+            for (i = 1; i <= count; i++) {
+                print paths[i]
+            }
+        }
+    }
+'
+```
+=== ANSWER ===
+find . -type f ! -name "$(basename "$0")" -print0 | xargs -0 sha256sum | sort | \
+awk '
+    BEGIN { prev_hash = "" }
+    $1 != prev_hash {
+        # Process previous group: check if it was a duplicate
+        if (count >= 2) {
+            for (i = 1; i <= num_prev; i++) {
+                print paths[i]
+            }
+        }
+        # Initialize new group state
+        prev_hash = $1
+        count = 1
+        num_prev = 1
+        paths[1] = $2
+    }
+    {
+        # Update current group state
+        count++
+        num_prev = count
+        paths[count] = $2
+    }
+    END {
+        # Process the final group
+        if (count >= 2) {
+            for (i = 1; i <= count; i++) {
+                print paths[i]
+            }
+        }
+    }
+'

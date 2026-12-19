@@ -1,0 +1,40 @@
+=== REASONING ===
+Here's a plan to create the bash script:
+1.  Identify the target files: `backup-YYYY-MM-DD.tar` within the `backups/` directory.
+2.  Extract the dates for sorting.
+3.  Sort these dates (newest first).
+4.  Identify the files to keep (the top 3).
+5.  Identify the files to delete (all others).
+6.  Use `find` or `ls` combined with `sort` and `head` to achieve the list of files to delete, and then use `xargs rm` or a loop to perform the deletion.
+
+Let's refine the implementation using standard Unix tools.
+
+*   `ls backups/backup-*-*.tar`: Lists the relevant files.
+*   `sort -t- -k2,2 -k3,3`: Sorts them numerically by date (YYYY-MM-DD).
+*   We need the *most recent* three. If we sort in descending order (or sort ascending and take the tail), we can identify the keepers.
+
+**Step-by-step implementation using `find` and sorting:**
+
+1.  Find the files: `find backups/ -maxdepth 1 -type f -name 'backup-*-*.tar'`
+2.  Extract filenames and sort them chronologically (descending):
+    `ls -t backups/backup-*-*.tar` (This sorts by modification time, which might not match the date in the filename. We must rely on the filename structure.)
+3.  A better approach is using `sort` on the filenames:
+    `ls backups/backup-*-*.tar | sort -r` (Assuming the YYYY-MM-DD format ensures lexicographical sorting matches chronological order.)
+
+Let's test the sorting assumption:
+`backup-2023-10-01.tar` < `backup-2023-10-10.tar` (Lexicographically correct).
+If we sort descending (`sort -r`), the newest files come first.
+
+4.  Identify files to keep (top 3): `ls backups/backup-*-*.tar | sort -r | head -n 3`
+5.  Identify files to delete (all others): `ls backups/backup-*-*.tar | sort -r | tail -n +4`
+
+The final script should execute the deletion safely.
+
+```bash
+find backups -maxdepth 1 -type f -name 'backup-*.tar' | sort -r | tail -n +4 | xargs rm
+```
+(Using `find` and piping ensures we only deal with the correct file type and location, avoiding potential issues with `ls` output formatting.)
+
+This script finds all relevant files, sorts them newest first, takes the 4th file onwards (`tail -n +4`), and deletes them.
+=== ANSWER ===
+find backups -maxdepth 1 -type f -name 'backup-*.tar' | sort -r | tail -n +4 | xargs rm

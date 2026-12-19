@@ -99,7 +99,7 @@ The level is identical in every scenario, so that scenarios can be compared. How
 |Medium tasks (6) |no |3 repetitions, both modes, one retry
 |Tool calls (3) |yes |yes
 |Agent jobs (3) |once, without thinking |twice, both modes
-|Duration, three models, `ideal` |17 minutes measured (target: about 20) |hours, not measured; leave it overnight
+|Duration, three models, `ideal` |17 minutes measured (target: about 20) |5 hours 36 minutes measured; leave it overnight
 |===
 
 `--check` prints an estimate that gets better once each model has a saved run.
@@ -242,6 +242,47 @@ On Windows the free figure comes straight from the system and the Ollama one fro
 == Results
 
 The results of every saved run are in link:report.pdf[`report.pdf`]: one page per run, with a table that has one column per model, and the list of what each model got wrong. `python bench.py --summary` regenerates it.
+
+=== Full run
+
+Linux, 19 Dec 2026, `ideal`, `full`, 130 W charger, version 5.4 (`ArchLinux/20261219-0409-ideal-full`). It took 5 hours 36 minutes: 21 minutes for Nemotron, 3 hours 12 minutes for Gemma and 1 hour 59 minutes for Flint. Each cell shows the result without thinking / with thinking.
+
+[cols="3,2,2,2",options="header"]
+|===
+|Without / with thinking |Nemotron |Gemma |Flint
+|Grade |7.8 / 7.9 |7.9 / 8.5 |8.5 / 8.6
+|Quality (0-100) |78 / 82 |85 / 95 |87 / 93
+|Speed score (0-100) |100 / 70 |34 / 0 |74 / 28
+|Technical questions (39) |32 / 33 |36 / 38 |29 / 35
+|Bash scripts (6) |4 / 4 |4 / 5 |5 / 5
+|Simple functions (5) |5 / 5 |5 / 5 |4 / 5
+|Medium tasks with one retry (18) |10 / 11 |11 / 17 |17 / 18
+|Medium tasks at the first try (18) |8 / 8 |10 / 16 |17 / 17
+|Agent jobs (6) |5 / 6 |6 / 6 |6 / 6
+|Time spent on the tasks |0:05:33 / 0:12:44 |0:24:19 / 2:37:19 |0:24:05 / 1:26:52
+|===
+
+Measured once per model, whatever the thinking mode:
+
+[cols="3,2,2,2",options="header"]
+|===
+| |Nemotron |Gemma |Flint
+|Tool calls (3) |3 |3 |3
+|Recall in a 30k / 50k token prompt (3 facts each) |3 / 3 |3 / 3 |3 / 3
+|Sustained speed, median of 3 |79.4 tok/s |13.0 tok/s |38.8 tok/s
+|Reading a 12k / 30k / 50k token prompt |2,106 / 1,818 / 1,552 tok/s |546 / 493 / 443 tok/s |307 / 299 / 290 tok/s
+|RAM held by Ollama, highest |13.1 GB |14.2 GB |28.5 GB
+|Lowest free RAM |14.7 GB |14.4 GB |0.2 GB
+|===
+
+* *Thinking improves every model's quality, at a large cost in time.* Gemma gains most (85 to 95) but takes six and a half times longer; Flint goes from 87 to 93 in three and a half times the time; Nemotron barely changes (78 to 82).
+* *Medium coding tasks separate the models.* Flint passes 17 of 18 at the first try even without thinking; Gemma needs thinking to get there (10 without, 16 with); Nemotron stays at 8 either way.
+* *Technical questions*: Gemma is the most accurate in both modes (36 and 38 of 39). Flint without thinking is the weakest (29) and thinking fixes most of it (35).
+* *Best grade*: Flint, in both modes, because the medium tasks weigh in this level. Gemma with thinking matches it in quality but scores zero for speed: a medium task takes it about six minutes.
+* *Flint fills the memory with long prompts*: free RAM dropped to 0.2 GB during the 50k-token test, and its 30k-token prompt was reported as truncated. Nothing else can be open while it works with a long context.
+* Gemma's GPU drew 23.6 W of 35 W while working with the power cap active most of the time, so the run flagged its speeds as possibly throttled. The CPU reached 102-103 °C with every model.
+
+=== Quick runs
 
 Linux, 18 Dec 2026, `ideal`, `quick`, 130 W charger, without thinking. Two runs 25 minutes apart, with the same questions and tasks: `ArchLinux/20261218-2124-ideal-quick` (version 5.1) and `ArchLinux/20261218-2149-ideal-quick` (version 5.3). Each took about 17 minutes, 4 of them cool-down pauses. Each cell shows the first run / the second run.
 

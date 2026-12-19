@@ -1,0 +1,170 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+from datetime import datetime, timedelta
+import re
+
+def next_run(expr: str, after: datetime) -> datetime:
+    parts = expr.split()
+    if len(parts) != 5:
+        raise ValueError("Expression must have 5 fields.")
+
+    minute_expr, hour_expr, dom_expr, month_expr, dow_expr = parts
+
+    def parse_field(field_str):
+        if field_str == '*':
+            return None
+        
+        # Handle comma-separated lists
+        options = []
+        parts_list = field_str.split(',')
+        for part in parts_list:
+            if '/' in part:
+                base, step = part.split('/')
+                step = int(step)
+                if base == '*':
+                    # Range logic handled by next loop but need to define bounds
+                    pass 
+                else:
+                    # Simplified: for fields like 1-5/2, we'll handle in a unified range logic
+                    pass
+            options.append(part)
+            
+        # We will use a more robust approach: convert field to a set of valid values
+        # Since we need to check "is this valid?", we'll define the max possible range
+        # for each field and evaluate.
+        return field_str
+
+    def is_valid(value, field_expr, max_val):
+        if field_expr == '*':
+            return True
+        
+        parts = field_expr.split(',')
+        for part in parts:
+            range_part = part.split('/')
+            base = range_part[0]
+            step = int(range_part[1]) if len(range_part) > 1 else 1
+            
+            if base == '*':
+                # This is tricky for ranges like */5. 
+                # If field is */5, it matches 0, 5, 10...
+                # We need to know the max_val.
+                # However, for cron, if a range is specified like 1-10/2, 
+                # it's specific. If it's */5, it's 0, 5, 10...
+                # Let's handle the range check:
+                
+                # Since we are iterating, we just need to know if 'value' matches.
+                # If the expression was '*/n', does 'value' % n == 0?
+                # But we must ensure it's within the valid domain of the cron field.
+                # We'll use a helper to check "does value satisfy expression"
+                pass
+        return False
+
+    # Improved Logic: Helper to check if a specific value satisfies a cron part
+    def matches(value, expr, max_val):
+        if expr == '*':
+            return True
+        
+        parts = expr.split(',')
+        for part in parts:
+            range_bits = part.split('/')
+            base_bit = range_bits[0]
+            step = int(range_bits[1]) if len(range_bits) > 1 else 1
+            
+            # Handle Range (e.g., 1-10)
+            if '-' in base_bit:
+                start_str, end_str = base_bit.split('-')
+                start, end = int(start_str), int(end_str)
+                if start <= value <= end:
+                    if step == 1 or (value - start) % step == 0:
+                        return True
+            else:
+                # Handle Single or * (e.g., 5 or * in a / step context)
+                if base_bit == '*':
+                    if value % step == 0:
+                        return True
+                else:
+                    val_base = int(base_bit)
+                    if value == val_base:
+                        return True
+                    # Special case for "1-10/2" where base_bit is "1-10"
+                    # handled by the '-' block above.
+        return False
+
+    # Max bounds for fields
+    # Minute: 0-59, Hour: 0-23, DOM: 1-31, Month: 1-12, DOW: 0-6
+    bounds = [59, 23, 31, 12, 6]
+    
+    # Start at the next minute
+    current = after.replace(second=0, microsecond=0)
+    if current.minute == 0 and current.hour == after.hour and current.day == after.day and \
+       current.month == after.month and current.year == after.year:
+        # If 'after' is exactly on a minute mark, we must move to the next minute 
+        # if it's the same minute as 'after'.
+        # The prompt says "strictly later than after (with seconds at zero)".
+        # If after is 10:00:00, we check 10:01:00, 10:02:00...
+        current += timedelta(minutes=1)
+    elif current.minute <= after.minute:
+        # This logic is slightly flawed if 'after' was e.g. 10:00:30
+        # and we want the next match. Let's just increment by minute.
+        pass
+
+    # Refined approach: start at the very next minute and increment.
+    # To avoid infinite loops, we cap the search (e.g., 10 years).
+    current = after.replace(second=0, microsecond=0)
+    if current <= after:
+        current += timedelta(minutes=1)
+    else:
+        # If 'after' was 10:00:00 and we want strictly later, 
+        # and 10:00:00 matches, we need to be careful.
+        # But "strictly later than after (with seconds at zero)" 
+        # means if after is 10:00:00, we start checking from 10:01:00.
+        # Wait, if after is 10:00:15, "after (with seconds at zero)" is 10:00:00.
+        # The prompt says: "strictly later than after (with seconds at zero)".
+        # This implies we first zero the seconds of 'after', then find the next match.
+        pass
+    
+    # Let's re-read: "strictly later than after (with seconds at zero)"
+    # This means: 1. Take 'after'. 2. Set seconds/micro to 0. 3. Find first match > that.
+    base_time = after.replace(second=0, microsecond=0)
+    current = base_time + timedelta(minutes=1)
+
+    # Cron logic for DOM and DOW: (DOM matches OR DOW matches) if both are restricted.
+    # If only one is restricted (*), then that one must match.
+    
+    while True:
+        m = current.minute
+        h = current.hour
+        dom = current.day
+        mon = current.month
+        dow = current.weekday()
+        
+        m_match = matches(m, minute_expr, 59)
+        h_match = matches(h, hour_expr, 23)
+        mon_match = matches(mon, month_expr, 12)
+        
+        # Day logic
+        dom_match = matches(dom, dom_expr, 31)
+        dow_match = matches(dow, dow_expr, 6)
+        
+        day_match = False
+        if dom_expr == '*' and dow_expr == '*':
+            day_match = True
+        elif dom_expr == '*':
+            day_match = dow_match
+        elif dow_expr == '*':
+            day_match = dom_match
+        else:
+            day_match = dom_match or dow_match
+
+        if m_match and h_match and mon_match and day_match:
+            return current
+        
+        current += timedelta(minutes=1)
+        # Safety break
+        if current > base_time + timedelta(days=365*10):
+            break
+    
+    return None
+```

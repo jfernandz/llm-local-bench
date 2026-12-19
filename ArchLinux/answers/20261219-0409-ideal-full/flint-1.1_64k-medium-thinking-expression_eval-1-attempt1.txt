@@ -1,0 +1,586 @@
+=== REASONING ===
+We need to write a Python function evaluate(expr: str) -> float that evaluates an arithmetic expression with +, -, *, /, parentheses, decimal numbers, spaces, unary minus. Must respect precedence and left associativity. No eval/exec/ast. Raise ValueError on invalid.
+
+We need to implement a recursive descent parser or shunting-yard algorithm. Since we need to handle unary minus, and precedence, left associativity. The expression can contain +, -, *, /, parentheses, decimal numbers (like 3.14), spaces. Also unary minus can appear before a number, before a parenthesis, etc. Example: "-(2+3)*-4". So unary minus has higher precedence than binary? Usually unary minus has higher precedence than binary but lower than exponent? But we only have + - * /. Precedence: * and / higher than + and -. Unary minus? Typically unary minus has same precedence as unary plus? But we need to decide. Usually unary minus has higher precedence than binary plus/minus but lower than multiplication? Actually in math, unary minus binds tighter than binary operations: e.g., -2*3 = (-2)*3 = -6, not -(2*3) = -6 also same. For -2^2? No exponent. For -2+3 = (-2)+3 = 1. So unary minus applies to the immediate operand (number or parenthesized expression) before applying binary operators. So we can treat unary minus as a prefix operator with higher precedence than binary * and /? Actually consider -2*3: if unary minus has higher precedence, then -2*3 = (-2)*3 = -6. If unary minus had lower precedence, then - (2*3) = -6 also same. But for -2+3: (-2)+3=1 vs -(2+3)=-5. So we need unary minus to bind to the immediate term (number or parenthesis). So we can handle it as a unary operator that takes one operand (the primary). So in grammar:
+
+expression = term (('+'|'-') term)*
+term = factor (('*'|'/') factor)*
+factor = ('-'|'+') factor | primary? Actually unary plus/minus can be nested. Also parentheses.
+
+Better: define grammar:
+expr -> term { ('+'|'-') term }
+term -> factor { ('*'|'/') factor }
+factor -> ('-'|'+') factor | primary
+primary -> number | '(' expr ')'
+
+But we also need to consider unary minus before a parenthesis: "-(2+3)" works because factor can be '-' factor, then factor goes to primary which is '(' expr ')'.
+
+We need to parse and evaluate. We can implement a recursive descent parser with a token list. First, we need to tokenize: numbers (including decimals), operators + - * /, parentheses. Also we need to handle unary minus/plus. Since '-' can be unary or binary. We can decide based on context: if the previous token is an operator, '(', or start of expression, then '-' is unary. Similarly for '+'. But we can also implement grammar that handles unary as a factor.
+
+Simpler: use shunting-yard to convert to postfix and then evaluate, but we need to handle unary. Alternatively, implement recursive descent with a parser that tracks whether we are expecting a unary operator.
+
+We'll parse expression with a function parse_expression that parses terms. For unary, we can parse a factor that can start with '-' or '+'. Since unary minus has higher precedence than binary but lower than parentheses? Actually we can treat unary as part of factor.
+
+Let's design:
+
+Tokenization: we'll produce tokens: numbers (as float), operators '+', '-', '*', '/', '(', ')', and maybe unary minus/plus will be recognized as '-' or '+' but we need to know if it's unary. We'll handle it in parser: when parsing a factor, if we see '-' or '+', we parse a factor recursively (unary). But also we need to handle the case where '-' appears as binary between two terms: that's handled in expression parsing.
+
+So we'll implement a recursive descent parser with a current token index. We'll define functions:
+- parse_expression(): parse term, then while next token is '+' or '-', consume and parse term, apply operation.
+- parse_term(): parse factor, then while next token is '*' or '/', consume and parse factor, apply operation.
+- parse_factor(): if next token is '+' or '-', then consume, parse_factor() (unary), then apply unary operation. Else parse_primary().
+- parse_primary(): if next token is number, consume and return value. If '(' then consume, parse_expression, expect ')', consume and return value. Else error.
+
+This handles unary minus as part of factor. For example, "-(2+3)*-4": parse_expression -> parse_term -> parse_factor: sees '-', consumes, parse_factor recursively -> parse_primary sees '(' -> parse_expression -> 2+3, then ')', returns -5. So factor returns -5. Then term sees '*' and parse_factor: sees '-' -> unary - on 4 -> -4. Multiply: -5 * -4 = 20. Works.
+
+But we need to ensure that binary '-' is not mistaken for unary. In parse_expression, after parsing first term, if next token is '-' (binary), we parse next term. That '-' is not unary because it's between terms. So parse_expression will consume '-' as binary. The parser's parse_factor only handles unary when it's at the start of a factor (i.e., when expecting a factor). For example, "2-3": parse_expression: parse_term -> parse_factor -> parse_primary 2, then parse_expression sees '-' and consumes it as binary, then parse_term -> parse_factor -> parse_primary 3. So the '-' is binary. So the distinction is context: if a '-' appears where a factor is expected (i.e., at start or after an operator or '('), then it's unary.
+
+Our parse_factor is called when we expect a factor (i.e., at the start of a term or after an operator). So if we see '-' there, it's unary. That's correct.
+
+We need to handle invalid expressions: mismatched parentheses, unexpected tokens, etc.
+
+Also we need to handle decimal numbers: we'll tokenize by reading digits and '.'? We'll parse number as float. We can write a tokenizer that yields tokens: number (as string), operator, parentheses. We'll skip spaces.
+
+Implementation plan:
+
+Token class: type: 'num', 'op', 'lparen', 'rparen'? Or we can use a list of tokens with a value.
+
+We'll write a tokenizer function that scans the string:
+
+i=0, n=len(s)
+while i<n:
+  if s[i].isspace(): i+=1; continue
+  if s[i].isdigit() or s[i]=='.': parse number: we need to handle numbers like "3.14", ".5", "5."? Usually decimal numbers can have digits and at most one decimal point. We'll parse: start = i, if s[i]=='.' then i+=1, then while digit: i+=1. If s[i]=='.' then i+=1, then while digit: i+=1. But we need to ensure it's a valid number. We'll just collect characters until we hit non-digit or non-'.', but we need to handle multiple '.'? We'll just check: while i<n and (s[i].isdigit() or s[i]=='.'): i++. Then we have a substring, try float conversion, if fails raise ValueError.
+
+  else if s[i] in '+-*/': token op, i+=1
+  else if s[i]=='(': lparen
+  else if s[i]==')': rparen
+  else: raise ValueError
+
+We'll produce a list of tokens: each token is a tuple (type, value) where type: 'num', 'op', 'lparen', 'rparen'. For op, value is the operator char.
+
+Now parser:
+
+We'll have a class Parser with tokens, pos.
+
+Methods:
+- parse(): calls parse_expression, then check that all tokens consumed (pos == len(tokens)). If not, raise ValueError (e.g., extra tokens).
+
+- parse_expression(): parse_term, then while current token is op '+' or '-', consume, parse_term, apply operation.
+
+- parse_term(): parse_factor, then while current token is op '*' or '/', consume, parse_factor, apply operation.
+
+- parse_factor(): if current token is op '+' or '-', consume, then operand = parse_factor() (unary), then apply unary: for '-', negate; for '+', identity. If not, parse_primary().
+
+- parse_primary(): if current token is num: consume, return its value. If lparen: consume, parse_expression, expect rparen, consume, return value. Else raise ValueError.
+
+We need to be careful about the precedence of unary minus relative to binary. Our grammar has factor -> unary factor | primary. So unary is at the factor level, which is below term. So unary binds tighter than * and /. That means -2*3 = (-2)*3 = -6, which is correct. For -2+3, expression: term: factor: unary - on 2 -> -2, then plus 3 -> 1. Correct.
+
+Now we need to handle invalid cases: e.g., "2+", "2*3+", "(2+3", "2+3)", "2..3", "2+3 4", etc. We'll detect via parser: when we expect a primary/factor and see a token that doesn't fit, raise ValueError.
+
+Also we need to handle cases like "2*-3": expression: term: factor 2, then '*' op, then factor: '-' unary -> factor: primary 3 -> -3, multiply: 2 * -3 = -6. Good.
+
+Also "2/-3": similar.
+
+Edge: "2--3": expression: term: 2, then '-' binary? Actually after parsing 2, parse_expression sees '-' (op) as binary, consumes, then parse_term -> parse_factor -> sees '-' (unary) -> -3, so 2 - (-3) = 5? Actually 2 - -3 = 2 - (-3) = 5. That seems correct.
+
+We need to ensure that when we parse a binary '-' after a term, we don't confuse with unary. Since parse_expression will consume '-' as binary only if there is a term on the right? Actually parse_expression: after parse_term, we check if next token is '+' or '-'. If so, we consume it (as binary), then parse_term (which will parse a factor that may include unary minus). So "2-3": parse_expression: parse_term -> 2, next token '-', so consume '-', parse_term -> 3, result 2-3 = -1. For "2--3": parse_expression: parse_term -> 2, next '-', consume, parse_term -> parse_factor: sees '-' unary, consumes, parse_factor -> 3, so -3, so 2 - (-3) = 5. That's fine.
+
+Now we need to implement evaluation: when we have two operands and an operator, compute. For division, we need to handle division by zero? The problem says "raise ValueError if the expression is invalid." Division by zero is not invalid, but it will raise ZeroDivisionError. Should we catch and convert? Probably not, but maybe we should raise ValueError? The problem says "Raise ValueError if the expression is invalid." It doesn't say anything about division by zero. Usually we can let ZeroDivisionError propagate? But to be safe, we might catch ZeroDivisionError and raise ValueError? Or we can just let it propagate. I'll let it propagate because it's not invalid. But maybe the test expects ValueError for division by zero? Unclear. I'll just let it raise ZeroDivisionError.
+
+We'll need to parse numbers as float.
+
+Implementation details:
+
+Tokenization: we'll write a function tokenize(expr) -> list of tokens. Each token can be a tuple (type, value). For numbers, value is float. For operators, value is the char.
+
+Parser class:
+
+class Parser:
+    def __init__(self, tokens):
+        self.tokens = tokens
+        self.pos = 0
+
+    def peek(self):
+        if self.pos < len(self.tokens):
+            return self.tokens[self.pos]
+        else:
+            return None
+
+    def consume(self):
+        tok = self.peek()
+        if tok is None:
+            raise ValueError("Unexpected end of expression")
+        self.pos += 1
+        return tok
+
+    def match(self, type, value=None):
+        tok = self.peek()
+        if tok is None:
+            raise ValueError("Unexpected end of expression")
+        if tok[0] != type:
+            raise ValueError(f"Expected {type}, got {tok}")
+        if value is not None and tok[1] != value:
+            raise ValueError(f"Expected {value}, got {tok[1]}")
+        return self.consume()
+
+But we can just use peek and consume based on token.
+
+Let's design simpler:
+
+We'll have methods:
+- parse_expression: while current token is op '+' or '-', consume, parse_term, apply.
+But we need to ensure we parse the first term. So:
+
+def parse_expression(self):
+    value = self.parse_term()
+    while True:
+        tok = self.peek()
+        if tok and tok[0] == 'op' and tok[1] in ('+','-'):
+            self.consume()
+            rhs = self.parse_term()
+            if tok[1] == '+':
+                value = value + rhs
+            else:
+                value = value - rhs
+        else:
+            break
+    return value
+
+Similarly for parse_term.
+
+parse_factor: 
+def parse_factor(self):
+    tok = self.peek()
+    if tok and tok[0] == 'op' and tok[1] in ('+','-'):
+        op = self.consume()[1]
+        operand = self.parse_factor()  # unary
+        if op == '-':
+            return -operand
+        else:
+            return operand
+    else:
+        return self.parse_primary()
+
+parse_primary:
+def parse_primary(self):
+    tok = self.peek()
+    if tok is None:
+        raise ValueError("Unexpected end of expression")
+    if tok[0] == 'num':
+        self.consume()
+        return tok[1]
+    elif tok[0] == 'lparen':
+        self.consume()
+        val = self.parse_expression()
+        # expect rparen
+        if self.peek() is None or self.peek()[0] != 'rparen':
+            raise ValueError("Expected closing parenthesis")
+        self.consume()
+        return val
+    else:
+        raise ValueError(f"Unexpected token: {tok}")
+
+Now, after parsing, we need to check that all tokens consumed: in the main evaluate function, after creating parser and calling parse_expression, we check if parser.pos == len(parser.tokens). If not, raise ValueError.
+
+Also we need to handle cases where there are tokens after a complete expression, e.g., "2 3" or "2+3 4". Our parser will parse first expression and stop, leaving remaining tokens. We'll check.
+
+Now, we need to write tokenizer carefully.
+
+Let's write tokenize:
+
+def tokenize(s):
+    tokens = []
+    i = 0
+    n = len(s)
+    while i < n:
+        c = s[i]
+        if c.isspace():
+            i += 1
+            continue
+        if c.isdigit() or c == '.':
+            # parse number
+            start = i
+            # collect characters until space or operator or paren
+            while i < n and (s[i].isdigit() or s[i] == '.'):
+                i += 1
+            num_str = s[start:i]
+            # validate number: at most one '.', and at least one digit
+            # but we can just try float
+            try:
+                num_val = float(num_str)
+            except ValueError:
+                raise ValueError(f"Invalid number: {num_str}")
+            tokens.append(('num', num_val))
+        elif c in '+-*/':
+            tokens.append(('op', c))
+            i += 1
+        elif c == '(':
+            tokens.append(('lparen', c))
+            i += 1
+        elif c == ')':
+            tokens.append(('rparen', c))
+            i += 1
+        else:
+            raise ValueError(f"Invalid character: {c}")
+    return tokens
+
+But we need to ensure that a number like "1.2.3" will be caught: while loop will include all '.' and digits, so num_str = "1.2.3", float fails -> raise ValueError. Good.
+
+Also we need to handle unary minus before a parenthesis: "-(2+3)" tokenizes to op '-', lparen, ... That's fine.
+
+Potential issue: "2*-3" tokenizes: num 2, op '*', op '-', num 3. Parser: parse_expression -> parse_term -> parse_factor -> primary 2, then term sees '*' op, consume, parse_factor -> sees '-' op, unary, parse_factor -> primary 3, returns -3, so 2 * -3 = -6. Good.
+
+Now, we need to handle precedence: our grammar ensures * and / have higher precedence than + and - because parse_expression calls parse_term, and parse_term calls parse_factor.
+
+Left associativity: our loops process left to right, so "8/4/2" -> (8/4)/2 = 1.0. "8-4-2" -> (8-4)-2 = 2.
+
+Now, we need to write the evaluate function:
+
+def evaluate(expr: str) -> float:
+    tokens = tokenize(expr)
+    if not tokens:  # empty expression? maybe invalid
+        raise ValueError("Empty expression")
+    parser = Parser(tokens)
+    result = parser.parse_expression()
+    if parser.pos != len(tokens):
+        raise ValueError("Unexpected tokens after expression")
+    return result
+
+But we need to make sure parser.parse_expression consumes all tokens? Actually parse_expression stops when no more + or - at top level. So it might leave tokens that are not consumed. We check after.
+
+We need to implement the Parser class with methods.
+
+Let's write the code.
+
+We'll also need to handle cases like "2+3*4" -> 2 + (3*4) = 14. Good.
+
+Edge: "2*(3+4)" -> 2*7=14.
+
+Now, let's test with given example: "-(2+3)*-4" -> tokens: op '-', lparen, num 2, op '+', num 3, rparen, op '*', op '-', num 4. Parser:
+
+parse_expression -> parse_term -> parse_factor -> sees op '-' (unary) -> consume, parse_factor -> parse_primary: lparen -> consume, parse_expression -> parse_term -> parse_factor -> primary 2, then parse_expression sees '+' op, consume, parse_term -> primary 3, so 2+3=5, then expect rparen, consume, so primary returns 5. So factor returns -5. Then term: after factor -5, term loop sees op '*' -> consume, parse_factor -> sees '-' unary -> -4, so -5 * -4 = 20. Good.
+
+Potential issues: unary plus? " +2" should work.
+
+Also we need to handle negative numbers like "-2" -> unary minus on 2.
+
+Now, let's code carefully.
+
+I'll write the code in a single block.
+
+But before final, consider invalid expressions: "2+", parse_expression: parse_term -> 2, then sees '+' op, consume, parse_term -> parse_factor -> parse_primary: token is None? Actually after consuming '+', the next token might be None if expression ends. parse_term -> parse_factor -> parse_primary: peek returns None -> raise ValueError. Good.
+
+"2*3+" similar.
+
+"2*(3+4" -> parse_primary: lparen, consume, parse_expression -> 3+4, then expect rparen but end -> raise.
+
+"2+3)" -> parse_expression: parse_term -> 2, sees '+' consume, parse_term -> 3, result 5, then loop ends because next token is rparen? Actually after parsing term 3, the loop in parse_expression checks for + or - after that term; but after term 3, the next token is rparen, so loop ends. Then we check pos != len(tokens) -> pos is after rparen? Actually we consumed all? Let's trace: tokens: num2, op+, num3, rparen. After parse_expression, we have consumed num2, op+, num3. The rparen is left. Then parser.pos points to index of rparen? We need to check: parse_expression called parse_term (num2), then saw +, consumed, parse_term (num3), then loop again, peek is rparen, not + or -, break. So parser.pos is at index 3 (0-based) where token is rparen. Then we check pos != len(tokens) -> pos=3, len=4 -> raise ValueError. Good.
+
+Now, we need to ensure that our parser consumes the rparen correctly in primary. In parse_primary for lparen, we consume lparen, parse_expression, then we check for rparen and consume. That should consume it. So in the example "2*(3+4)", after parsing the inner expression, we consume rparen. So tokens all consumed.
+
+Now, about numbers: we need to parse decimal numbers correctly. We'll use float() but need to handle cases like "."? float(".") raises ValueError. Also "1."? float("1.") works -> 1.0. ".5" works -> 0.5. So that's fine.
+
+We also need to consider scientific notation? Not required.
+
+Now, let's write the code.
+
+We'll define tokenize as inner function or separate.
+
+We'll implement Parser class inside evaluate or as a nested class? For simplicity, we'll define a class Parser outside.
+
+But the final answer should be just the code. We'll write everything in one block.
+
+Let's draft:
+
+def evaluate(expr: str) -> float:
+    # tokenize
+    def tokenize(s):
+        tokens = []
+        i = 0
+        n = len(s)
+        while i < n:
+            c = s[i]
+            if c.isspace():
+                i += 1
+                continue
+            if c.isdigit() or c == '.':
+                start = i
+                while i < n and (s[i].isdigit() or s[i] == '.'):
+                    i += 1
+                num_str = s[start:i]
+                try:
+                    num_val = float(num_str)
+                except ValueError:
+                    raise ValueError(f"Invalid number: {num_str}")
+                tokens.append(('num', num_val))
+            elif c in '+-*/':
+                tokens.append(('op', c))
+                i += 1
+            elif c == '(':
+                tokens.append(('lparen', c))
+                i += 1
+            elif c == ')':
+                tokens.append(('rparen', c))
+                i += 1
+            else:
+                raise ValueError(f"Invalid character: {c}")
+        return tokens
+
+    tokens = tokenize(expr)
+    if not tokens:
+        raise ValueError("Empty expression")
+
+    class Parser:
+        def __init__(self, tokens):
+            self.tokens = tokens
+            self.pos = 0
+
+        def peek(self):
+            if self.pos < len(self.tokens):
+                return self.tokens[self.pos]
+            return None
+
+        def consume(self):
+            tok = self.peek()
+            if tok is None:
+                raise ValueError("Unexpected end of expression")
+            self.pos += 1
+            return tok
+
+        def parse_expression(self):
+            value = self.parse_term()
+            while True:
+                tok = self.peek()
+                if tok and tok[0] == 'op' and tok[1] in ('+', '-'):
+                    self.consume()
+                    rhs = self.parse_term()
+                    if tok[1] == '+':
+                        value = value + rhs
+                    else:
+                        value = value - rhs
+                else:
+                    break
+            return value
+
+        def parse_term(self):
+            value = self.parse_factor()
+            while True:
+                tok = self.peek()
+                if tok and tok[0] == 'op' and tok[1] in ('*', '/'):
+                    self.consume()
+                    rhs = self.parse_factor()
+                    if tok[1] == '*':
+                        value = value * rhs
+                    else:
+                        if rhs == 0:
+                            raise ZeroDivisionError("Division by zero")
+                        value = value / rhs
+                else:
+                    break
+            return value
+
+        def parse_factor(self):
+            tok = self.peek()
+            if tok and tok[0] == 'op' and tok[1] in ('+', '-'):
+                op = self.consume()[1]
+                operand = self.parse_factor()
+                if op == '-':
+                    return -operand
+                else:
+                    return operand
+            else:
+                return self.parse_primary()
+
+        def parse_primary(self):
+            tok = self.peek()
+            if tok is None:
+                raise ValueError("Unexpected end of expression")
+            if tok[0] == 'num':
+                self.consume()
+                return tok[1]
+            elif tok[0] == 'lparen':
+                self.consume()
+                val = self.parse_expression()
+                # expect rparen
+                if self.peek() is None or self.peek()[0] != 'rparen':
+                    raise ValueError("Expected closing parenthesis")
+                self.consume()
+                return val
+            else:
+                raise ValueError(f"Unexpected token: {tok}")
+
+    parser = Parser(tokens)
+    result = parser.parse_expression()
+    if parser.pos != len(tokens):
+        raise ValueError("Unexpected tokens after expression")
+    return result
+
+But we need to handle division by zero: we raised ZeroDivisionError. The problem says "Raise ValueError if the expression is invalid." Division by zero is not invalid, but maybe they expect ValueError? The problem statement doesn't specify. I'll keep ZeroDivisionError. If they want ValueError, we could catch and raise ValueError. But it's ambiguous. I'll keep as is.
+
+Also, we need to ensure that we raise ValueError for any syntax error. The code raises ValueError in many places. For division by zero, it's not a syntax error, so I'll let it propagate.
+
+We might need to check for invalid parentheses like ")2(" etc. The parser will catch.
+
+Now, let's test mentally:
+
+evaluate("2+3") -> tokens: num2, op+, num3. parse_expression: parse_term -> parse_factor -> primary 2, then loop sees op+ consume, parse_term -> parse_factor -> primary 3, value=5. Good.
+
+evaluate("2*3+4") -> term: factor 2, then *3 -> 6, then +4 -> 10.
+
+evaluate("(2+3)*4") -> primary lparen -> expr 2+3=5, rparen, then *4 -> 20.
+
+evaluate("-2+3") -> parse_expression: parse_term -> parse_factor -> sees op '-' unary, parse_factor -> primary 2, returns -2, then +3 -> 1.
+
+evaluate("2*-3") -> parse_term: factor 2, * op, parse_factor -> sees '-' unary, parse_factor -> 3 -> -3, multiply -> -6.
+
+Now, check for "2--3": tokens: num2, op-, op-, num3. parse_expression: parse_term -> 2, sees op '-' (binary) consume, parse_term -> parse_factor -> sees op '-' unary, consume, parse_factor -> 3 -> -3, so 2 - (-3) = 5. Works.
+
+Check for "2+-3": tokens: num2, op+, op-, num3. parse_expression: 2, sees + consume, parse_term -> parse_factor -> sees '-' unary -> -3, so 2 + (-3) = -1. That's correct.
+
+Now, potential bug: in parse_factor, we call parse_factor recursively for unary. That means unary minus can be applied to a factor that itself might be unary? e.g., "--2" -> parse_factor: sees '-' unary, consume, parse_factor -> sees '-' unary again, consume, parse_factor -> primary 2 -> -2, then outer negates -> 2? Actually "--2" should be -(-2) = 2. Our code: parse_factor sees '-', consume, operand = parse_factor(). parse_factor sees '-', consume, operand = parse_factor() -> primary 2 -> 2, so inner returns -2? Wait: first '-' (outer) -> operand = parse_factor() which returns -2 (since inner '-' negates 2). Then outer negates -2 -> 2. So correct.
+
+Now, we need to ensure that the tokenizer doesn't mis-handle negative numbers like "-2" as op '-' and num '2'. That's fine.
+
+One more thing: we need to handle the case where there is a unary minus before a parenthesis, like "-(2+3)". Our parse_factor sees '-' unary, consume, parse_factor -> parse_primary sees lparen, works.
+
+Now, check for "2*(3+4" -> parse_primary lparen, consume, parse_expression -> 3+4, then expect rparen but token None -> raise ValueError.
+
+Check for "2*3)" -> after parse_expression, we have leftover rparen, pos != len -> raise ValueError.
+
+Check for "2+3 4" -> tokens: num2, op+, num3, num4. parse_expression: parse_term -> 2, sees + consume, parse_term -> 3, result 5, then loop ends because next token is num4 (not op), so pos points to index 3 (num4), len=4 -> raise ValueError.
+
+All good.
+
+Now, we need to output only the code. I'll write the final code.
+
+But we need to be careful: the function signature is evaluate(expr: str) -> float. We'll include type hints.
+
+We'll also need to handle the case where the expression is just spaces? tokenize returns empty list -> we raise ValueError.
+
+Now, I'll produce the final answer.
+=== ANSWER ===
+```python
+def evaluate(expr: str) -> float:
+    # Tokenizer
+    def tokenize(s):
+        tokens = []
+        i = 0
+        n = len(s)
+        while i < n:
+            c = s[i]
+            if c.isspace():
+                i += 1
+                continue
+            if c.isdigit() or c == '.':
+                start = i
+                while i < n and (s[i].isdigit() or s[i] == '.'):
+                    i += 1
+                num_str = s[start:i]
+                try:
+                    num_val = float(num_str)
+                except ValueError:
+                    raise ValueError(f"Invalid number: {num_str}")
+                tokens.append(('num', num_val))
+            elif c in '+-*/':
+                tokens.append(('op', c))
+                i += 1
+            elif c == '(':
+                tokens.append(('lparen', c))
+                i += 1
+            elif c == ')':
+                tokens.append(('rparen', c))
+                i += 1
+            else:
+                raise ValueError(f"Invalid character: {c}")
+        return tokens
+
+    tokens = tokenize(expr)
+    if not tokens:
+        raise ValueError("Empty expression")
+
+    # Recursive descent parser
+    class Parser:
+        def __init__(self, tokens):
+            self.tokens = tokens
+            self.pos = 0
+
+        def peek(self):
+            if self.pos < len(self.tokens):
+                return self.tokens[self.pos]
+            return None
+
+        def consume(self):
+            tok = self.peek()
+            if tok is None:
+                raise ValueError("Unexpected end of expression")
+            self.pos += 1
+            return tok
+
+        def parse_expression(self):
+            value = self.parse_term()
+            while True:
+                tok = self.peek()
+                if tok and tok[0] == 'op' and tok[1] in ('+', '-'):
+                    self.consume()
+                    rhs = self.parse_term()
+                    if tok[1] == '+':
+                        value = value + rhs
+                    else:
+                        value = value - rhs
+                else:
+                    break
+            return value
+
+        def parse_term(self):
+            value = self.parse_factor()
+            while True:
+                tok = self.peek()
+                if tok and tok[0] == 'op' and tok[1] in ('*', '/'):
+                    self.consume()
+                    rhs = self.parse_factor()
+                    if tok[1] == '*':
+                        value = value * rhs
+                    else:
+                        if rhs == 0:
+                            raise ZeroDivisionError("Division by zero")
+                        value = value / rhs
+                else:
+                    break
+            return value
+
+        def parse_factor(self):
+            tok = self.peek()
+            if tok and tok[0] == 'op' and tok[1] in ('+', '-'):
+                op = self.consume()[1]
+                operand = self.parse_factor()
+                if op == '-':
+                    return -operand
+                else:
+                    return operand
+            else:
+                return self.parse_primary()
+
+        def parse_primary(self):
+            tok = self.peek()
+            if tok is None:
+                raise ValueError("Unexpected end of expression")
+            if tok[0] == 'num':
+                self.consume()
+                return tok[1]
+            elif tok[0] == 'lparen':
+                self.consume()
+                val = self.parse_expression()
+                if self.peek() is None or self.peek()[0] != 'rparen':
+                    raise ValueError("Expected closing parenthesis")
+                self.consume()
+                return val
+            else:
+                raise ValueError(f"Unexpected token: {tok}")
+
+    parser = Parser(tokens)
+    result = parser.parse_expression()
+    if parser.pos != len(tokens):
+        raise ValueError("Unexpected tokens after expression")
+    return result
+```

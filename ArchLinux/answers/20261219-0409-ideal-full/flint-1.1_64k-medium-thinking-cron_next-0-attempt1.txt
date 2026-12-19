@@ -1,0 +1,871 @@
+=== REASONING ===
+We need answer code only? Need write Python function. Need think carefully. Need produce final with code block only? User: "Return only the Python code in a single block." So final should be code block maybe no extra. Need implement next_run(expr: str, after: datetime) -> datetime. Need standard library.
+
+We need parse 5-field cron expression: minute hour day-of-month month day-of-week (0=Sunday ... 6=Saturday). Fields accept *, number, comma lists, ranges a-b and steps */n or a-b/n. If DOM and DOW both restricted, matching either is enough (as in cron). Need return first instant strictly later than `after` (with seconds at zero) that matches. Need interpret "strictly later than after (with seconds at zero)"? Ambiguous: after has datetime possibly with seconds/microseconds. Need find first instant later than after and with seconds at zero? "returns the first instant strictly later than after (with seconds at zero) that matches..." Means candidate times are aligned to minute (seconds at zero). Need return datetime with second=0 microsecond=0? likely. Need strictly later than after: if after has seconds/micro, next minute boundary may be later if after not minute boundary? Let's parse.
+
+Cron expressions match minutes. Instants with seconds at zero: all candidate datetimes have second=0 and microsecond=0. Need first such instant > after. If after is 2024-01-01 12:34:56, next candidate minute boundary > after is 12:35:00. If after is 12:34:00 exactly, strictly later than after means next candidate > 12:34:00, so next matching minute not at 12:34. Need handle.
+
+Need implement robust parser.
+
+Fields:
+- minute: 0-59
+- hour: 0-23
+- day-of-month: 1-31? Cron dom 1-31. Month 1-12.
+- month: 1-12.
+- day-of-week: 0-6, with 0=Sunday. But cron sometimes 7=Sunday? User says 0=Sunday ... 6=Saturday. So only 0-6.
+Each field accepts:
+  - `*`
+  - number
+  - comma lists
+  - ranges a-b
+  - steps */n or a-b/n
+Need parse. Also maybe `a/n`? They said steps */n or a-b/n. So no a/n. But maybe list can contain ranges and steps? "Each field accepts *, a number, comma lists, ranges a-b and steps */n or a-b/n." Means field can be comma-separated list of items where item is number, range, step? Need support common cron: `1,2,3`, `1-5`, `*/15`, `1-30/5`. Could also `1-5,*/10`? We can support.
+
+Need parse sets for each field. For DOM and DOW restricted semantics: In cron, if both DOM and DOW are restricted (not just `*`? or not wildcard?), then match if either field matches. Standard cron: if both fields are restricted (i.e., not `*`), then union. If one is `*`, use other only. Need determine "restricted" means field is not `*` (maybe also not step wildcard? `*/1`? It's restricted? Typically if DOM or DOW is `*` then the other restricts. If both are restricted, union. Need implement: For DOM field, if it matches all possible days? "restricted" maybe if field string not exactly `*`? Let's define: If DOM and DOW are both restricted (i.e., neither is `*`), then matching either one is enough. More precisely, standard cron: if both DOM and DOW are restricted (not `*`), then the command runs if either DOM or DOW matches. If one is `*`, then the other restricts. We need decide if field `*/1` is considered restricted? It's not `*`, but matches all. Usually "restricted" means not `*`? Could use if field is not `*` and not maybe starts with `*`? But `*/2` not all. For union semantics, if DOM=`*`, DOW=`1`, then only DOW. If DOM=`*`, DOW=`*`, all days. If DOM=`1`, DOW=`*`, only DOM. If DOM=`1`, DOW=`1`, union. If DOM=`*`, DOW=`*`, all. If DOM=`*/1`, DOW=`1`? DOM matches all days (if step 1) but field not `*`. Is DOM restricted? Hmm.
+
+Need implement likely: Determine if DOM field is "restricted" as not being a wildcard? Many cron implementations define restricted if the field is not `*` (literal). But `*/1` might be considered wildcard? Let's investigate typical: cron man: "If both fields are restricted (i.e., aren't *), the command will be run when either field matches the current time." So restricted means not `*`. So `*/1` is not `*` so restricted. But if DOM=`*/1` and DOW=`1`, then both restricted, union: DOM matches all days, so every day. That's weird. But maybe acceptable? We can be more precise: if field matches all possible values, then it's unrestricted? But standard says aren't *. Let's follow common: if field string != "*". However for parsing, `*/1` matches all values. But if one is wildcard all, union with other gives all. That's okay? If DOM=*/1 and DOW=1, union all days because DOM matches all. Then next_run ignores DOW. Is that expected? Probably edge.
+
+Need generate next matching datetime. Approach: parse sets. Then iterate minutes from after? Could be many years. Need efficient enough? We can implement scanning minute by minute from next minute boundary after after. But if cron has rare month/day, could be up to years. Minute-by-minute scanning for years ~ 500k minutes per year, fine maybe. Need robust for any. But could be large if no matches? Cron always has at least something? Could be Feb 30 impossible? But fields can create impossible? e.g., dom=31, month=2 -> no valid. Then infinite? We need maybe return None? Signature says -> datetime, so assume valid and eventually matches. But could be impossible due to dom=30, month=2? Actually Feb 30 never. Need maybe not worry. But we need avoid infinite if impossible. Could cap? Probably not.
+
+Better: implement next matching by checking candidate minute boundaries. We can start at the next minute boundary strictly after `after`, then increment by minute until matches. But if after is e.g., 12:34:56, next boundary is 12:35:00. If after is 12:34:00, next boundary strictly later is 12:35:00. So we can compute:
+```
+if after.second > 0 or after.microsecond > 0:
+    candidate = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+else:
+    candidate = after + timedelta(minutes=1)
+```
+Wait if after = 12:34:00, after.second=0, microsecond=0. Strictly later than after: candidate > after. The next minute boundary > after is 12:35:00. So yes add 1 minute. If after = 12:34:00.5, after.second=0, microsecond=500000; next boundary > after is 12:35:00? Actually 12:34:00 < after, not >. 12:35:00 > after. So add 1 minute from replace(second=0, microsecond=0) = 12:34:00 + 1 = 12:35:00. If after = 12:34:30, replace = 12:34:00 + 1 = 12:35:00. So formula: base = after.replace(second=0, microsecond=0); if after > base (i.e., after.second or microsecond >0), then start = base + 1 minute; else start = base + 1 minute? Actually if after == base (exactly minute boundary), need start = base + 1 minute. If after > base, start = base + 1 minute. In both cases start = base + 1 minute? Let's test: after=12:34:00 -> base=12:34:00, start=12:35:00 yes. after=12:34:30 -> base=12:34:00, start=12:35:00 yes. after=12:34:00.5 -> base=12:34:00, start=12:35:00 yes. So always start = base + 1 minute? Wait if after=12:34:59.9, base=12:34:00, start=12:35:00 > after yes. So yes start = (after.replace(second=0, microsecond=0) + timedelta(minutes=1)). This gives first minute boundary strictly greater than after? If after=12:34:00.000001, base=12:34:00, start=12:35:00 > after yes. If after=12:34:00 exactly, start=12:35:00 > after. So always next minute after truncation. That's correct because we need seconds at zero. So start = floor_to_minute(after) + 1 minute. That ensures candidate > after.
+
+Then we need find first t >= start such that minute in minutes set, hour in hours set, and day matching month/dom/dow semantics.
+
+Could iterate minute by minute:
+```
+t = start
+while True:
+    if t.minute in minutes and t.hour in hours and day_match(t):
+        return t
+    t += timedelta(minutes=1)
+```
+This is simple but could be slow for sparse (e.g., Feb 29 every 4 years ~ 2M minutes? Actually 4 years * 525k = 2.1M, fine). Could be 100 years? Maybe okay? Need maybe implement more efficient by jumping. But likely acceptable? Let's consider worst: cron `0 0 29 2 *` (Feb 29 at midnight). after 2024-03-01. Next is 2028-02-29 00:00. From 2024-03-01 to 2028-02-29 is ~2.1 million minutes. Python loop 2M is okay (maybe 0.2 sec? Actually 2M iterations with datetime arithmetic maybe ~1 sec). Could be if after year 1900 to 2100? Still ~100 years ~52M, maybe 10 sec. Could be okay? But we can do better.
+
+Need implement robust and efficient enough. We can generate candidate by checking day-level first, then hours/minutes. Since cron fields independent? Need find next datetime satisfying minute set, hour set, month set, and day rule. Could iterate over days from start date, then for each matching day, find earliest time (hour, minute) >= current time. But need handle start partial. Approach:
+
+- Parse sets: minutes set of ints, hours set, months set, dom set, dow set.
+- Determine day_match(dt): if month not in months: false. Then dom/dow logic.
+- Need find next date where month in months and day_match.
+- Then for that date, find next time (hour, minute) such that hour in hours and minute in minutes, and time >= start time if same date? Actually start is a datetime (minute boundary). We can search from start.
+
+Simpler: We can use a function to advance by day:
+```
+t = start
+while True:
+    # if month not match, advance to first day of next month at 00:00
+    # if day not match, advance to next day at 00:00
+    # if day matches, find time today >= t with hour/minute sets; if found return; else advance to next day 00:00
+```
+This is more efficient. Need handle day_match considering dom/dow union. Let's design.
+
+Given start is datetime (with second=0). We need find first datetime >= start? Actually start is first candidate boundary, so we need >= start. We can search.
+
+Function next_run:
+- parse fields.
+- start = floor_to_minute(after) + 1 minute (as above). But if after has seconds? We set start = floor_to_minute(after) + 1 minute. So start is a minute boundary (second=0). So we search t >= start.
+- We'll maintain current date? Use datetime.
+
+Pseudo:
+```
+def next_run(expr, after):
+    minute_set, hour_set, dom_set, month_set, dow_set, dom_restricted, dow_restricted = parse(expr)
+    start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    t = start
+    while True:
+        # Check month
+        if t.month not in month_set:
+            # advance to first day of next month at 00:00
+            if t.month == 12:
+                t = t.replace(year=t.year+1, month=1, day=1, hour=0, minute=0)
+            else:
+                t = t.replace(month=t.month+1, day=1, hour=0, minute=0)
+            continue
+        # Check day match
+        if not day_match(t):
+            # advance to next day at 00:00
+            t = (t + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+            continue
+        # Day matches. Need find time >= t on same day with hour in hours and minute in minutes.
+        # We can find earliest datetime today >= t.
+        # Since t may have hour/minute from start. We need check if there is a matching time.
+        # Approach: iterate hours sorted >= t.hour? For each hour in hour_set >= t.hour? Actually if current t is e.g., 10:30, and start time is 10:30. We need find smallest time h:m >= t where h in hour_set and m in minute_set.
+        # We can generate all combinations (h,m) with h in hour_set, m in minute_set. Need earliest >= t's time-of-day.
+        # Since hour_set and minute_set are sets. We can sort hours and minutes.
+        found = None
+        for h in sorted(hour_set):
+            if h < t.hour: continue
+            for m in sorted(minute_set):
+                if h == t.hour and m < t.minute: continue
+                # candidate = t.replace(hour=h, minute=m, second=0, microsecond=0)
+                # But if h > t.hour, any m works.
+                found = t.replace(hour=h, minute=m)
+                break
+            if found: break
+        if found:
+            return found
+        else:
+            # no time left today, advance to next day 00:00
+            t = (t + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+            continue
+```
+Need handle t after advancing to next day 00:00. Then t.hour=0, minute=0. For day matching, we check t.month and day. If day matches, we find time >= t (00:00). Good.
+
+But careful: When we advance to next day due to day not match, we set t to next day at 00:00. Then loop checks month and day again. If month not match, advance next month. Good.
+
+Need day_match(dt): returns true if month in month_set? We'll check month separately. day_match should check dom/dow union if both restricted, else the restricted one. Also need consider month? We'll check month before day_match. But day_match can just check dom/dow and maybe month? We'll structure.
+
+Define:
+```
+def day_matches(dt):
+    dom_ok = dt.day in dom_set
+    dow_ok = ((dt.weekday()+1) % 7) in dow_set? Need mapping.
+```
+Python weekday(): Monday=0 ... Sunday=6. Cron: Sunday=0, Monday=1, ..., Saturday=6. So cron_dow = (dt.weekday() + 1) % 7? Let's compute: Monday weekday=0 -> cron Monday=1, so +1 mod7=1. Tuesday 2 -> 2. Wednesday 3 ->3. Thursday 4 ->4. Friday 5 ->5. Saturday 6 ->6. Sunday weekday=6 -> (6+1)%7=0. Yes cron_dow = (dt.weekday() + 1) % 7.
+
+Day matching:
+- If dom_restricted and dow_restricted: return dom_ok or dow_ok.
+- Else if dom_restricted: return dom_ok.
+- Else if dow_restricted: return dow_ok.
+- Else: return True (both unrestricted).
+But what if one field is `*` but set contains all? We decided restricted = field string != "*". Need track. For parse, we can return dom_restricted = dom_expr != "*". Similarly dow. But what if dom_expr is `*/1`? restricted True. Could also check if set covers all? Standard says not "*". We'll use expr != "*". But maybe for union, if one is `*/1`, restricted True. Fine.
+
+Need parse field. Need implement robust parser for expressions like:
+- `*`
+- `*/n`
+- `a`
+- `a-b`
+- `a-b/n`
+- comma separated.
+
+We need produce set of ints. Also need know if field is restricted? For dom/dow only, but for minute/hour/month too maybe not. We can parse each field to set. For restricted, we can compare expr to "*" maybe. But also for minute/hour/month, we just use set.
+
+Parsing algorithm for a single field expression string:
+Split by comma. For each part:
+- If part == '*': add all values? For step? We'll handle.
+- If part starts with '*/': parse n, add range(min, max+1, n)
+- If '/' in part: must be range? Actually `a-b/n`. Split by '/', left, step. left is range `a-b`. parse range and step.
+- Else if '-' in part: range.
+- Else: single number.
+
+Need know min/max for each field:
+- minute: 0-59
+- hour: 0-23
+- dom: 1-31
+- month: 1-12
+- dow: 0-6
+
+We can write parse_field(expr, min_val, max_val) -> set.
+
+Pseudo:
+```
+def parse_field(expr, min_val, max_val):
+    values = set()
+    for part in expr.split(','):
+        if part == '*':
+            values.update(range(min_val, max_val+1))
+        elif part.startswith('*/'):
+            step = int(part[2:])
+            values.update(range(min_val, max_val+1, step))
+        elif '/' in part:
+            range_part, step_str = part.split('/')
+            step = int(step_str)
+            # range_part like a-b
+            a,b = map(int, range_part.split('-'))
+            values.update(range(a, b+1, step))
+        elif '-' in part:
+            a,b = map(int, part.split('-'))
+            values.update(range(a, b+1))
+        else:
+            values.add(int(part))
+    return values
+```
+Need handle `a-b/n` where n maybe 1. Also `*/n` where n could be 0? invalid. Assume valid.
+
+But note: For `a-b/n`, range with step. For `*/n`, min to max step n. For `a/n`? Not allowed.
+
+Also list can contain `*` and others? e.g., `*,5`? Probably not. But could. We'll just handle.
+
+Need parse expr into 5 fields: `expr.split()`? Since fields separated by whitespace. Use `expr.split()`.
+
+Need ensure dom/dow restricted flags: `dom_restricted = dom_expr != '*'`? But if dom_expr is `*/1`? restricted True. We'll do.
+
+Potential issue: If dom_expr is `*` and dow_expr is `*`, then day_match returns True. If dom_expr is `*` and dow_expr is `1`, day_match returns dow_ok. If dom_expr is `1` and dow_expr is `*`, day_match returns dom_ok. If both restricted, union. Good.
+
+Need consider month check: We check t.month in month_set. But if month_set is empty? invalid.
+
+Need efficient time-of-day search. We can precompute sorted hours and minutes. For a given t (which is at some hour/minute on a matching day), we need find smallest (h,m) in cartesian product of hour_set and minute_set such that (h,m) >= (t.hour, t.minute). Since hour_set and minute_set are independent. We can do:
+```
+for h in sorted(hours):
+    if h < t.hour: continue
+    if h > t.hour:
+        m = min(minutes)  # any minute works
+        return t.replace(hour=h, minute=m)
+    else: # h == t.hour
+        # need m >= t.minute
+        for m in sorted(minutes):
+            if m >= t.minute:
+                return t.replace(hour=h, minute=m)
+return None
+```
+Because if h > t.hour, smallest minute in minutes gives earliest. If h == t.hour, find smallest minute >= t.minute. If none, continue to next h > t.hour. This is O(len(hours)*len(minutes)) but small. Could precompute sorted list.
+
+Need be careful: t might have second=0, microsecond=0. t.hour and t.minute. We need candidate >= t. So if h > t.hour, any m is >= because hour greater. If h == t.hour, need m >= t.minute.
+
+Implement function find_time_on_day(t, hours_sorted, minutes_sorted):
+```
+def find_time(t, hours, minutes):
+    for h in hours:
+        if h < t.hour: continue
+        if h > t.hour:
+            return t.replace(hour=h, minute=minutes[0])
+        else: # h == t.hour
+            for m in minutes:
+                if m >= t.minute:
+                    return t.replace(hour=h, minute=m)
+            # if none, continue to next h (which will be > t.hour)
+    return None
+```
+But if h > t.hour, minutes[0] is min minute. This gives earliest time with that hour because all minutes in set, smallest minute. Good.
+
+If t is at e.g., 10:30, hours sorted [10,12], minutes [0,30]. h=10, need m>=30 -> 30. h=12 >10 -> min minute 0 -> 12:00. So 10:30 is earliest if 30 in minutes. If not, h=12:00. Correct.
+
+Need handle if t is exactly 10:00 and minutes [0,30], h=10, m>=0 -> 0 -> 10:00. Good.
+
+Now, the loop with t advancing: We need avoid infinite when day matches but no time left. We advance to next day 00:00. But note: if t is on a matching day and no time >= t, we set t = next day 00:00. Then loop will check month and day again. That's fine.
+
+Potential issue: When we advance to next day due to no time, we might skip the rest of current day. That's correct because no matching time >= t on that day. Next day start at 00:00.
+
+Need ensure when we advance to next month, we set day=1, hour=0, minute=0. Use:
+```
+def next_month_start(t):
+    if t.month == 12:
+        return t.replace(year=t.year+1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    else:
+        return t.replace(month=t.month+1, day=1, hour=0, minute=0, second=0, microsecond=0)
+```
+But t may have hour/minute from previous? We set all.
+
+Similarly next day:
+```
+def next_day_start(t):
+    t = t.replace(hour=0, minute=0, second=0, microsecond=0)
+    # then add one day
+    return (t + timedelta(days=1))
+```
+Actually if t is any time on current day, next day 00:00 is t.replace(hour=0, minute=0) + 1 day. So:
+```
+return t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+```
+
+Need parse sets and store. Let's design full code.
+
+Potential edge: day-of-week field may have values 0-6. If expr contains `7`? User says 0=Sunday...6=Saturday, so no 7. But some cron allow 7=Sunday. We'll ignore.
+
+Need maybe handle step on range with `a-b/n` where n can be > range length. range(a,b+1,n) works.
+
+Need handle comma list with spaces? expr.split() removes spaces between fields. Within field, no spaces. So fine.
+
+Let's write code.
+
+But before final, let's test mentally.
+
+Example: expr="0 12 * * *", after=2024-01-01 12:00:00. start=12:01? floor=12:00 +1 =12:01. t=12:01. month ok. day_match: dom * dow * -> true. find_time: h in hours {12}, t.hour=12, need m>=1? minutes {0}, none. So no time today. advance next day 00:00. Next day t=00:00. day ok. find_time: h=12>0 -> min minute 0 -> 12:00. return 2024-01-02 12:00:00. Correct, because after 12:00:00, next 12:00 is next day.
+
+Example: expr="0 12 * * *", after=2024-01-01 11:59:59. start=12:00? floor=11:59? Wait after=11:59:59, floor=11:59, +1=12:00. t=12:00. day ok. find_time: h=12, t.hour=12, need m>=0 -> min minute 0 -> 12:00. return 12:00:00. Is 12:00 > after? after=11:59:59, yes. Good.
+
+Example: expr="0 12 * * *", after=2024-01-01 12:00:00. start=12:01. t=12:01. no time today. next day 12:00. Good.
+
+Example: expr="0 0 29 2 *", after=2024-03-01. start=2024-03-01 00:01? Actually after 2024-03-01 00:00? Let's say after=2024-03-01 00:00:00. start=00:01. t=00:01. month 3 not in {2}. advance next month: t=2024-04-01 00:00. month 4 not in {2}. advance next month: t=2024-05-01. ... until t=2025-02-01? Wait month check: t.month in {2}? when t=2025-02-01, yes. day_match: dom set {29}, dow unrestricted? dom_restricted True, dow_restricted False -> dom_ok = day in {29}. t.day=1 not ok. advance next day until t=2025-02-29? If 2025 not leap, no. Eventually t=2028-02-01, day 1 not ok, advance until 2028-02-29? Actually day loop: when t=2028-02-01, day not ok, we advance next day each time, so t becomes Feb 2,3,...29. On Feb 29, day ok. Then find_time: hours {0}, t.hour? When we advanced to next day, we set t to 00:00 each time. So on Feb 29 t=00:00. find_time: h=0, t.hour=0, need m>=0 -> min minute 0 -> 00:00. return 2028-02-29 00:00:00. Correct.
+
+Need consider day-of-week: expr="0 12 * * 1" (Mondays). after=2024-01-01 (Monday). start=12:01? Actually after=2024-01-01 00:00:00. start=00:01. t=00:01. month ok. day_match: dom unrestricted? dom_expr="*" -> dom_restricted False. dow_expr="1" -> dow_restricted True. dow_ok = cron_dow=1? Monday yes. So day ok. find_time: hours {12}, t.hour=0, h=12>0 -> min minute 0 -> 12:00. return 2024-01-01 12:00:00. Correct.
+
+Now, parse restricted flags. Need store dom_restricted = dom_expr != '*'. But what if dom_expr is `*/1`? restricted True. That's fine.
+
+Potential bug: In day_match, if both dom and dow are restricted, we return dom_ok or dow_ok. But we also need month check separately. We'll check month before day_match. That's fine.
+
+Need consider if dom_set or dow_set empty? invalid.
+
+Let's write parse_field robustly. Need handle `*` in list? For example `1,*`? Not standard but could. Our parser: part == '*' adds all. So set union.
+
+Implementation details:
+
+```
+def parse_field(expr, min_val, max_val):
+    values = set()
+    for part in expr.split(','):
+        if part == '*':
+            values.update(range(min_val, max_val+1))
+        elif part.startswith('*/'):
+            step = int(part[2:])
+            values.update(range(min_val, max_val+1, step))
+        elif '/' in part:
+            range_part, step_str = part.split('/')
+            step = int(step_str)
+            if '-' in range_part:
+                a,b = map(int, range_part.split('-'))
+            else:
+                # maybe single number? but spec says a-b/n, so not.
+                # but we can handle a/n? Actually not needed.
+                a = int(range_part)
+                b = max_val
+            values.update(range(a, b+1, step))
+        elif '-' in part:
+            a,b = map(int, part.split('-'))
+            values.update(range(a, b+1))
+        else:
+            values.add(int(part))
+    return values
+```
+But for `a-b/n`, range_part is `a-b`. For `*/n`, we handle. For `a/n` not spec. Could ignore.
+
+Need ensure step >0.
+
+Now parse cron:
+```
+fields = expr.split()
+if len(fields) != 5: raise ValueError
+minute_expr, hour_expr, dom_expr, month_expr, dow_expr = fields
+minutes = parse_field(minute_expr, 0, 59)
+hours = parse_field(hour_expr, 0, 23)
+doms = parse_field(dom_expr, 1, 31)
+months = parse_field(month_expr, 1, 12)
+dows = parse_field(dow_expr, 0, 6)
+dom_restricted = dom_expr != '*'
+dow_restricted = dow_expr != '*'
+```
+But note: If dom_expr is `*` then dom_restricted False. If dom_expr is `*/1`, dom_restricted True. We'll use.
+
+Now day_match function:
+```
+def day_match(dt):
+    dom_ok = dt.day in doms
+    cron_dow = (dt.weekday() + 1) % 7
+    dow_ok = cron_dow in dows
+    if dom_restricted and dow_restricted:
+        return dom_ok or dow_ok
+    elif dom_restricted:
+        return dom_ok
+    elif dow_restricted:
+        return dow_ok
+    else:
+        return True
+```
+But we already check month separately. If month not in months, we skip day_match. So day_match doesn't need month.
+
+Need check if dom_set might contain values outside 1-31? parse ensures.
+
+Now next_run implementation. Let's write carefully.
+
+```
+def next_run(expr: str, after: datetime) -> datetime:
+    from datetime import datetime, timedelta
+    # parse...
+    start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    t = start
+    # Precompute sorted hours and minutes for find_time
+    sorted_hours = sorted(hours)
+    sorted_minutes = sorted(minutes)
+    while True:
+        if t.month not in months:
+            # advance to first of next month
+            if t.month == 12:
+                t = t.replace(year=t.year+1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            else:
+                t = t.replace(month=t.month+1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            continue
+        if not day_match(t):
+            # advance to next day 00:00
+            t = t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            continue
+        # day matches, try to find time >= t
+        # find earliest (h,m) in hours x minutes with h:m >= t.hour:t.minute
+        found = None
+        for h in sorted_hours:
+            if h < t.hour:
+                continue
+            if h > t.hour:
+                # any minute works, choose smallest
+                found = t.replace(hour=h, minute=sorted_minutes[0], second=0, microsecond=0)
+                break
+            else: # h == t.hour
+                # find smallest minute >= t.minute
+                for m in sorted_minutes:
+                    if m >= t.minute:
+                        found = t.replace(hour=h, minute=m, second=0, microsecond=0)
+                        break
+                if found:
+                    break
+                # else continue to next h (which will be > t.hour)
+        if found:
+            return found
+        # no time left today, advance to next day 00:00
+        t = t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+```
+
+Need check the find_time logic: If h > t.hour, we choose min minute. But what if h > t.hour but there is no minute? minute set nonempty. Good.
+If h == t.hour and no minute >= t.minute, we continue to next h. The next h will be > t.hour (since sorted). Then found with min minute. That's correct because any time with hour > t.hour is > t. So the earliest is next hour with smallest minute.
+
+But there is a subtle bug: Suppose t.hour=10, t.minute=30. sorted_hours = [10,12], sorted_minutes=[0,30]. h=10, no minute >=30? if 30 exists, found 10:30. If 30 not exists, h=12 >10, found 12:00. That's correct because 12:00 > 10:30. Good.
+
+Need ensure when h > t.hour, we use t.replace(hour=h, minute=sorted_minutes[0]). But what if t has hour/h and we want to preserve date. t is on a matching day. t.replace with new hour/minute, second=0. The date remains. That's fine.
+
+Potential issue: When we advance to next day due to no time, we set t = next day 00:00. Then loop checks month and day. If day matches, we try find_time with t.hour=0, minute=0. It will find earliest hour in sorted_hours >=0, i.e., min hour, and min minute. So correct.
+
+Need consider if t is at 23:59 and no time, advance next day. Fine.
+
+Potential performance: The while loop advances day by day when day doesn't match. Could be many days if month not match? We jump months. If day doesn't match, we advance one day at a time. Could be many days for e.g., dom=31, month=*; after Jan 31, next Feb 31 invalid, we advance day by day until Mar 31? Actually for dom=31, day_match requires day=31. After Jan 31, next day Feb 1, day not ok, advance day by day until Mar 31. That's ~59 days. Fine. For Feb 29, ~4 years ~1460 days. Fine. For month not match, jump months. So okay.
+
+But there is a possible infinite loop if no matching day ever (e.g., dom=30, month=2). Then we would advance day by day forever. But spec assumes valid? Could add a guard? Not necessary.
+
+Need test with dom/dow union. Example: expr="0 0 1 * 1" (dom=1, dow=Monday). Both restricted. After 2024-01-01 (Monday, dom=1). start=00:01? Actually after=2024-01-01 00:00:00. start=00:01. t=00:01. month ok. day_match: dom_ok (day=1) true, dow_ok Monday true -> true. find_time: hours {0}, t.hour=0, minute? t.minute=1, sorted_minutes [0], need m>=1? none. So no time today. advance next day. Next day t=00:00 next day. day_match: dom_ok false (day=2), dow_ok false (Tuesday) -> false. advance until Monday Jan 8? Actually next Monday after Jan 1 is Jan 8. On Jan 8, day_match: dom_ok false, dow_ok true -> true. find_time: h=0, t.hour=0, minute=0 -> find min minute 0 -> 00:00. return Jan 8 00:00. But correct cron union: should run on Jan 1 at 00:00? But after is Jan 1 00:00:00, strictly later, so next run could be Jan 8 (Monday) because Jan 1 00:00 is not > after. If after=2023-12-31 23:59:59, start=2024-01-01 00:00, then Jan 1 00:00 would be > after, and day_match true, find_time: t=00:00, h=0, minute=0 -> found 00:00, return Jan 1 00:00. That's correct.
+
+Need handle after with seconds: after=2024-01-01 00:00:30. floor=00:00, start=00:01. So Jan 1 00:00 not considered. Good.
+
+Now, parse step `*/n`: For minute `*/15`, values 0,15,30,45. For hour `*/2`: 0,2,4,...22. For dom `*/5`: 1,6,11,16,21,26,31? range(1,32,5) -> 1,6,11,16,21,26,31. That's typical? Cron `*/5` in dom means every 5 days starting at 1? Actually standard cron `*/5` in dom means every 5 days? Usually step with wildcard means starting at min, so 1,6,11,... yes. For month `*/3`: 1,4,7,10. Good.
+
+Need consider range `a-b/n`: e.g., `1-10/2` -> 1,3,5,7,9. Our range(a,b+1,step) works.
+
+Need consider comma list with range and step: e.g., `1-5,10-20/2`. Our parser handles.
+
+Potential issue: parse_field for part like `*/n` when n=1: values all. Then dom_restricted maybe true if expr != '*'. That's fine.
+
+Need ensure datetime import. We'll include `from datetime import datetime, timedelta` at top? User wants code only. We can include imports inside function or top. Since function signature uses datetime type, need import. We'll put imports at top of code block. But user said "Write in Python the function next_run..." Return only Python code in a single block. So code block can contain imports and function. We'll write:
+
+```
+from datetime import datetime, timedelta
+
+def next_run(expr: str, after: datetime) -> datetime:
+    ...
+```
+
+Need be careful: The function signature in prompt uses `expr: str, after: datetime` but `datetime` is class from datetime module. If we import `datetime` class, then type hint `datetime` works. But if we do `from datetime import datetime, timedelta`, then `datetime` is the class, so annotation `after: datetime` is fine. Yes.
+
+Let's write full code. Need ensure no syntax errors.
+
+Let's draft code:
+
+```
+from datetime import datetime, timedelta
+
+def next_run(expr: str, after: datetime) -> datetime:
+    def parse_field(expr, min_val, max_val):
+        values = set()
+        for part in expr.split(','):
+            if part == '*':
+                values.update(range(min_val, max_val + 1))
+            elif part.startswith('*/'):
+                step = int(part[2:])
+                values.update(range(min_val, max_val + 1, step))
+            elif '/' in part:
+                range_part, step_str = part.split('/')
+                step = int(step_str)
+                if '-' in range_part:
+                    a, b = map(int, range_part.split('-'))
+                else:
+                    a = int(range_part)
+                    b = max_val
+                values.update(range(a, b + 1, step))
+            elif '-' in part:
+                a, b = map(int, part.split('-'))
+                values.update(range(a, b + 1))
+            else:
+                values.add(int(part))
+        return values
+
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("Cron expression must have 5 fields")
+    minute_expr, hour_expr, dom_expr, month_expr, dow_expr = fields
+
+    minutes = parse_field(minute_expr, 0, 59)
+    hours = parse_field(hour_expr, 0, 23)
+    doms = parse_field(dom_expr, 1, 31)
+    months = parse_field(month_expr, 1, 12)
+    dows = parse_field(dow_expr, 0, 6)
+
+    dom_restricted = dom_expr != '*'
+    dow_restricted = dow_expr != '*'
+
+    def day_match(dt):
+        dom_ok = dt.day in doms
+        cron_dow = (dt.weekday() + 1) % 7
+        dow_ok = cron_dow in dows
+        if dom_restricted and dow_restricted:
+            return dom_ok or dow_ok
+        if dom_restricted:
+            return dom_ok
+        if dow_restricted:
+            return dow_ok
+        return True
+
+    sorted_hours = sorted(hours)
+    sorted_minutes = sorted(minutes)
+
+    # first candidate minute boundary strictly after `after`
+    start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    t = start
+
+    while True:
+        if t.month not in months:
+            if t.month == 12:
+                t = t.replace(year=t.year + 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            else:
+                t = t.replace(month=t.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            continue
+
+        if not day_match(t):
+            # advance to next day at 00:00
+            t = t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            continue
+
+        # day matches, find earliest time on this day not before t
+        found = None
+        for h in sorted_hours:
+            if h < t.hour:
+                continue
+            if h > t.hour:
+                found = t.replace(hour=h, minute=sorted_minutes[0], second=0, microsecond=0)
+                break
+            else:
+                # h == t.hour
+                for m in sorted_minutes:
+                    if m >= t.minute:
+                        found = t.replace(hour=h, minute=m, second=0, microsecond=0)
+                        break
+                if found:
+                    break
+                # no minute in this hour works; try next hour (> t.hour)
+        if found is not None:
+            return found
+
+        # no time left today; move to next day at 00:00
+        t = t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+```
+
+Need check the find_time loop: If h > t.hour, we break after found. But what if h > t.hour but there is an earlier h == t.hour that had no minute? We continue loop. For h > t.hour, we set found and break. That's correct because any h > t.hour gives time > t. The earliest such h is the next hour > t.hour. But we also need to consider if there is h == t.hour with no minute >= t.minute, then next h > t.hour. So the loop: for h in sorted_hours: if h < t.hour continue; if h > t.hour: found = ... break; else (h==t.hour): check minutes; if found break; else continue. This works. However, if h > t.hour, we don't check if sorted_minutes[0] maybe? It's fine.
+
+Potential bug: If h > t.hour, we choose min minute. But what if there is no hour > t.hour? Then loop ends without found. That's correct.
+
+Need consider if t.hour is not in sorted_hours. Then the first h > t.hour will be found. That's fine: earliest hour > t.hour. If t.hour is in sorted_hours but no minute >= t.minute, then next h > t.hour found. Good.
+
+Need consider if t.hour is in sorted_hours and there is minute >= t.minute, found. Good.
+
+Need ensure `found = t.replace(hour=h, minute=sorted_minutes[0], second=0, microsecond=0)` works if t has hour maybe not h? replace sets hour=h. The date remains. Fine.
+
+Potential issue: When we advance to next day due to no time, we set t to next day 00:00. Then loop checks month and day. If day matches, find_time with t.hour=0, t.minute=0. It will find earliest hour in sorted_hours (>=0) and min minute. Good.
+
+Need test with expr="0 12 * * *", after=2024-01-01 12:00:00. start=12:01. t=12:01. month ok. day ok. find_time: sorted_hours=[12], t.hour=12, h=12, check minutes [0], m>=1? no. no found. advance next day 00:00. t=next day 00:00. day ok. find_time: h=12 >0 -> found 12:00. return next day 12:00. Good.
+
+Test with expr="0 12 * * *", after=2024-01-01 11:00:00. start=11:01? Actually floor=11:00, +1=11:01. t=11:01. month ok. day ok. find_time: h=12 > t.hour=11 -> found 12:00. return 12:00 same day. Is 12:00 > after? after=11:00, yes. Good.
+
+Test with expr="0 12 * * *", after=2024-01-01 12:30:00. start=12:31. t=12:31. find_time: h=12, t.hour=12, minute need >=31, none. no found. advance next day. next day 12:00. Good.
+
+Need consider month jump: expr="0 0 1 1 *", after=2024-01-01 00:00:00. start=00:01. t=00:01. month 1 in months. day_match: dom=1, dow unrestricted -> dom_ok true. find_time: h=0, t.hour=0, minute need >=1? minutes [0], none. no found. advance next day. t=Jan2 00:00. month ok. day_match: dom_ok false. advance until Feb1? Actually day_match false until next month? It will advance day by day until Feb1? Wait day_match requires dom=1. For Feb1, dom_ok true. But month must be 1. So it will advance day by day from Jan2 to Jan31, then Feb1? On Feb1, month check: t.month=2 not in {1} -> advance to Mar1? Actually when t=Feb1 00:00, month check fails, so it jumps to next month (Mar1). So it skips Feb. It will eventually reach Jan1 next year? Let's see: after Jan1 00:01, t=Jan1 00:01, no time, advance to Jan2 00:00. Then t=Jan2, day_match false, advance day by day to Jan31? Actually day_match false until Feb1? But month check will fail on Feb1, so jump to Mar1. It will never find because month=1 only. It will jump month by month until next Jan. That's fine. But it will advance day by day within January until Feb1? Wait from Jan2 to Jan31, day_match false for all except Jan? dom=1 only, so day_match false. It will advance day by day: Jan2, Jan3,... Jan31, then Feb1. That's 30 iterations. Then Feb1 month fails, jump to Mar1. So it wastes. Could optimize day_match to skip to next matching day, but not necessary. However, if dom=31, month=* it will advance day by day across months until next 31st. That's fine.
+
+Potential infinite loop if month set doesn't include current and next? It will jump months until month matches.
+
+Need consider if dom and dow both restricted, union. Example expr="0 0 1 * 1", after=2024-01-01 00:00:00. start=00:01. t=00:01. month ok. day_match: dom_ok true (day=1), dow_ok? Monday yes. true. find_time: h=0, minute need >=1? none. no found. advance next day. t=Jan2 00:00. day_match: dom_ok false, dow_ok false (Tuesday) -> false. advance day by day until Jan8 (Monday). On Jan8, day_match: dom_ok false, dow_ok true -> true. find_time: h=0, t.hour=0, minute need >=0? minutes [0] -> found 00:00. return Jan8 00:00. But correct next after Jan1 00:00:00 should be Jan8 00:00 (since Jan1 00:00 not >). Yes.
+
+If after=2023-12-31 23:59:59, start=2024-01-01 00:00. t=00:00. day_match true. find_time: h=0, t.hour=0, minute need >=0 -> found 00:00. return Jan1 00:00. Good.
+
+Need ensure `day_match` uses `doms` and `dows` sets. For dow, cron_dow calculation: Monday=1. Let's verify: 2024-01-01 is Monday. dt.weekday()=0. (0+1)%7=1. dows={1}. correct. Sunday: weekday=6 -> (6+1)%7=0. correct.
+
+Potential issue: `parse_field` for `a-b/n` when a > b? invalid.
+
+Need maybe handle `expr` with extra spaces? `expr.split()` handles.
+
+Need maybe handle if after is not datetime? assume.
+
+Now, let's think about the phrase "returns the first instant strictly later than `after` (with seconds at zero) that matches a 5-field cron expression". Could also mean: The returned datetime should have seconds at zero, and must be strictly later than `after`. Our start calculation ensures returned datetime > after. But what if `after` is e.g., 12:00:30, and next matching minute is 12:00? 12:00 is not > after (12:00:30). So we correctly start at 12:01. Good.
+
+What if `after` is 12:00:00, and matching minute is 12:00? 12:00 is not strictly later, so we skip to next. Our start = floor(after)+1 = 12:01, so we skip 12:00. Good.
+
+Need check if `after` has microseconds, floor replace(second=0, microsecond=0) gives 12:00:00. start=12:01. So if after=12:00:00.5, start=12:01. The next minute boundary > after is 12:01. Correct.
+
+Now, potential bug: In the while loop, when we advance to next month, we set t = t.replace(month=t.month+1, day=1, ...). But if t.month == 12, we use year+1, month=1. That's fine. However, if t is already at e.g., 2024-01-31 23:59, and month not in months, we jump to 2024-02-01 00:00. Good.
+
+Need consider if t.month not in months and t is e.g., 2024-01-15. We set to 2024-02-01. That's first day of next month. Good.
+
+Need consider if t is at 2024-01-31 23:59 and we advance next day due to day not match: t = t.replace(hour=0, minute=0) + 1 day = 2024-02-01 00:00. Good.
+
+Potential issue: In day_match, if dom_restricted and dow_restricted, we return dom_ok or dow_ok. But what if dom_ok is false and dow_ok is false? Then false. That's correct union.
+
+Need maybe precompute sets for hours/minutes sorted. Already.
+
+Let's test with a complex expression: `*/15 0-23/2 * * 1-5` etc. But code likely fine.
+
+Need consider if `minutes` or `hours` empty? invalid.
+
+Now, maybe we should handle the case where day matches but no time because t is at e.g., 23:59 and the only hour is 0. Then found None, advance next day. That's fine.
+
+Potential performance improvement: When day_match is false, we advance one day at a time. Could be slow for dom=31, month=2 (impossible) but okay. For dom=29, month=2, it will advance day by day for 4 years (1460 iterations) per leap? Actually after Feb 29, next is 4 years later. It will advance day by day from Mar 1 to next Feb 29? Wait if month set {2}, dom set {29}. After Feb 29 2024, t=Mar1 00:00. month not in {2} -> jump to Apr1, then May1... until Feb1 2025? Actually month check: t.month not in {2} so it jumps month by month: Mar1 -> Apr1 -> ... -> Feb1 2025. Then day_match requires day=29; from Feb1 to Feb28, it advances day by day? day_match false for all days except 29. So it will advance day by day from Feb1 to Feb29? If 2025 not leap, Feb29 doesn't exist. It will advance to Mar1. Then month not in {2} jump. So it may skip. For leap year, it will advance day by day from Feb1 to Feb29 (28 days). So fine.
+
+But there is a subtle bug: When day_match is false, we advance to next day at 00:00. If t is at e.g., Feb1 00:00, and we advance day by day, it will check day_match for each day. For dom=29, it will check Feb1, Feb2,... until Feb29. That's okay. But if t is at Jan31 00:00 and next matching day is Feb29, it will advance day by day from Jan31 to Feb29? Actually it will check Jan31 (false), Feb1 (false), ... Feb29 (true). That's 29 iterations. Fine.
+
+Could we jump to next day when day doesn't match? We could jump to next day at 00:00. That's what we do. It's fine.
+
+Need ensure no infinite loop if day_match never true due to invalid combination. But assume valid.
+
+Now, let's think about the parse of restricted flags. We set dom_restricted = dom_expr != '*'. But what if dom_expr is `*` and dow_expr is `*`? Then day_match returns True. Good.
+What if dom_expr is `*/1` and dow_expr is `*`? dom_restricted True, dow_restricted False. day_match returns dom_ok. dom set from `*/1` is all days 1-31. So dom_ok always true. That's fine.
+What if dom_expr is `*/1` and dow_expr is `1`? Both restricted (since dom_expr != '*', dow_expr != '*'). Union: dom_ok always true, so day always true. That's per standard (both restricted => either). Could be unexpected but acceptable.
+
+Need maybe consider if field expression is empty? Not.
+
+Now, let's write final code cleanly. Need include only code block? The user says "Return only the Python code in a single block." So final should be a code block. We can put ```python ... ```. They said "in a single block" meaning code block. I'll output just the code block.
+
+Before final, let's double-check syntax and logic with a small mental run.
+
+Full code:
+
+```
+from datetime import datetime, timedelta
+
+def next_run(expr: str, after: datetime) -> datetime:
+    def parse_field(expr, min_val, max_val):
+        values = set()
+        for part in expr.split(','):
+            if part == '*':
+                values.update(range(min_val, max_val + 1))
+            elif part.startswith('*/'):
+                step = int(part[2:])
+                values.update(range(min_val, max_val + 1, step))
+            elif '/' in part:
+                range_part, step_str = part.split('/')
+                step = int(step_str)
+                if '-' in range_part:
+                    a, b = map(int, range_part.split('-'))
+                else:
+                    a = int(range_part)
+                    b = max_val
+                values.update(range(a, b + 1, step))
+            elif '-' in part:
+                a, b = map(int, part.split('-'))
+                values.update(range(a, b + 1))
+            else:
+                values.add(int(part))
+        return values
+
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("Cron expression must have 5 fields")
+    minute_expr, hour_expr, dom_expr, month_expr, dow_expr = fields
+
+    minutes = parse_field(minute_expr, 0, 59)
+    hours = parse_field(hour_expr, 0, 23)
+    doms = parse_field(dom_expr, 1, 31)
+    months = parse_field(month_expr, 1, 12)
+    dows = parse_field(dow_expr, 0, 6)
+
+    dom_restricted = dom_expr != '*'
+    dow_restricted = dow_expr != '*'
+
+    def day_match(dt):
+        dom_ok = dt.day in doms
+        cron_dow = (dt.weekday() + 1) % 7
+        dow_ok = cron_dow in dows
+        if dom_restricted and dow_restricted:
+            return dom_ok or dow_ok
+        if dom_restricted:
+            return dom_ok
+        if dow_restricted:
+            return dow_ok
+        return True
+
+    sorted_hours = sorted(hours)
+    sorted_minutes = sorted(minutes)
+
+    start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    t = start
+
+    while True:
+        if t.month not in months:
+            if t.month == 12:
+                t = t.replace(year=t.year + 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            else:
+                t = t.replace(month=t.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            continue
+
+        if not day_match(t):
+            t = t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            continue
+
+        found = None
+        for h in sorted_hours:
+            if h < t.hour:
+                continue
+            if h > t.hour:
+                found = t.replace(hour=h, minute=sorted_minutes[0], second=0, microsecond=0)
+                break
+            else:
+                for m in sorted_minutes:
+                    if m >= t.minute:
+                        found = t.replace(hour=h, minute=m, second=0, microsecond=0)
+                        break
+                if found:
+                    break
+        if found is not None:
+            return found
+
+        t = t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+```
+
+Need check: In the find_time loop, if h > t.hour, we set found and break. But what if there is no h > t.hour? loop ends. That's fine. However, there is a subtle bug: Suppose t.hour=10, sorted_hours=[10,12]. h=10, check minutes. If no minute >= t.minute, we continue to h=12. h=12 > t.hour, found = t.replace(hour=12, minute=sorted_minutes[0]). That's correct. But if t.hour=10 and sorted_hours=[10,11], h=10 no minute, h=11 >10 -> found 11:min. Good.
+
+What if t.hour=10 and sorted_hours=[10] only. h=10 no minute, loop ends, found None. Then advance next day. Good.
+
+Need consider if t.minute is e.g., 30, sorted_minutes=[0,15,30]. h=10, m=30 >=30 -> found 10:30. Good.
+
+Potential issue: When h > t.hour, we use sorted_minutes[0]. But what if sorted_minutes is empty? Not possible.
+
+Need consider if t is at 10:30 and h=11 >10, found 11:0. That is >10:30. Good.
+
+Now, is there any case where the earliest time on a matching day is before t but we skip? We only consider h >= t.hour. If h < t.hour, we skip. That's correct because those times are earlier in the day. If all hours are before t.hour, then no time left. Good.
+
+Need test with after=2024-01-01 12:30:00, expr="0 12 * * *". start=12:31. t=12:31. day ok. find_time: sorted_hours=[12], t.hour=12, h=12, minutes [0], m>=31? no. found None. advance next day. next day t=00:00. find_time: h=12 >0 -> found 12:00. return next day 12:00. Correct.
+
+What if expr="30 12 * * *", after=2024-01-01 12:00:00. start=12:01. t=12:01. day ok. find_time: h=12, t.hour=12, minutes [30], m>=1? 30>=1 yes -> found 12:30. Return 12:30 > after. Correct.
+
+What if expr="0 12 * * *", after=2024-01-01 12:00:00. start=12:01. t=12:01. find_time: h=12, minutes [0], m>=1? no. advance next day. next day 12:00. Correct.
+
+Need consider if after has seconds but we set start = floor +1. For after=12:00:30, floor=12:00, start=12:01. t=12:01. If expr matches 12:00 only, skip to next day 12:00. That's correct because 12:00 < after.
+
+Now, potential bug: In month jump, if t.month not in months, we jump to next month first day. But if t is e.g., 2024-01-15 and months={2}, we jump to 2024-02-01. Good. If t is 2024-01-31 and months={2}, jump to 2024-02-01. Good.
+
+Need consider if t is at 2024-01-31 23:59 and we advance next day due to day not match: t = t.replace(hour=0, minute=0) + 1 day = 2024-02-01 00:00. Good.
+
+Potential issue: In the while loop, after we find a matching day and no time, we advance to next day at 00:00. But if the day was the last day of month, next day might be next month. That's fine.
+
+Now, let's think about the possibility that the cron expression has day-of-week and day-of-month both restricted, and the union causes a day to match even if the month doesn't? We check month first. That's correct: month must always match. In cron, month is separate; if month doesn't match, no run regardless of dom/dow. So order: check month, then day. Good.
+
+Need maybe check if day_match should also consider month? No.
+
+Now, could there be a case where t.month in months, day_match true, but find_time returns a time that is before t because we used t.replace with hour=h and minute=m but h and m could be such that the resulting time is < t? We ensure h >= t.hour and if h == t.hour, m >= t.minute. So no.
+
+Need maybe ensure t has second=0 and microsecond=0. Our t is always set to replace with second=0, microsecond=0 in all advances. The initial start has second=0, microsecond=0 because we used replace. So t.second=0, t.microsecond=0. So comparing t.minute is fine.
+
+Now, let's consider if the cron expression has no hours? invalid.
+
+Potential improvement: We could precompute sorted_hours and sorted_minutes outside loop. We do.
+
+Need maybe handle if `after` is not timezone aware? Not relevant.
+
+Now, I'll produce final code block. But before, let's double-check the parse_field for `*/n`: if part = `*/15`, part.startswith('*/') true. step = int(part[2:]) = 15. range(0,60,15) -> 0,15,30,45. Good.
+For `1-5/2`: part contains '/' -> range_part='1-5', step_str='2'. '-' in range_part -> a=1,b=5. range(1,6,2) -> 1,3,5. Good.
+For `1,2,3`: split by comma, each part no '/', no '-', so add int. Good.
+For `1-5,10`: parts: '1-5' -> range 1-5; '10' -> add. Good.
+For `*` -> add all.
+For `*/1` -> range all.
+For `5-5` -> range 5-5 -> {5}. Good.
+For `5` -> add 5.
+
+Potential issue: In parse_field, if part is something like `1-5-7` invalid.
+
+Need maybe handle `expr` with tabs? split() handles.
+
+Now, I'll output code block.
+=== ANSWER ===
+```python
+from datetime import datetime, timedelta
+
+def next_run(expr: str, after: datetime) -> datetime:
+    def parse_field(expr, min_val, max_val):
+        values = set()
+        for part in expr.split(','):
+            if part == '*':
+                values.update(range(min_val, max_val + 1))
+            elif part.startswith('*/'):
+                step = int(part[2:])
+                values.update(range(min_val, max_val + 1, step))
+            elif '/' in part:
+                range_part, step_str = part.split('/')
+                step = int(step_str)
+                if '-' in range_part:
+                    a, b = map(int, range_part.split('-'))
+                else:
+                    a = int(range_part)
+                    b = max_val
+                values.update(range(a, b + 1, step))
+            elif '-' in part:
+                a, b = map(int, part.split('-'))
+                values.update(range(a, b + 1))
+            else:
+                values.add(int(part))
+        return values
+
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("Cron expression must have 5 fields")
+    minute_expr, hour_expr, dom_expr, month_expr, dow_expr = fields
+
+    minutes = parse_field(minute_expr, 0, 59)
+    hours = parse_field(hour_expr, 0, 23)
+    doms = parse_field(dom_expr, 1, 31)
+    months = parse_field(month_expr, 1, 12)
+    dows = parse_field(dow_expr, 0, 6)
+
+    dom_restricted = dom_expr != '*'
+    dow_restricted = dow_expr != '*'
+
+    def day_match(dt):
+        dom_ok = dt.day in doms
+        cron_dow = (dt.weekday() + 1) % 7
+        dow_ok = cron_dow in dows
+
+        if dom_restricted and dow_restricted:
+            return dom_ok or dow_ok
+        if dom_restricted:
+            return dom_ok
+        if dow_restricted:
+            return dow_ok
+        return True
+
+    sorted_hours = sorted(hours)
+    sorted_minutes = sorted(minutes)
+
+    start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    t = start
+
+    while True:
+        if t.month not in months:
+            if t.month == 12:
+                t = t.replace(year=t.year + 1, month=1, day=1,
+                               hour=0, minute=0, second=0, microsecond=0)
+            else:
+                t = t.replace(month=t.month + 1, day=1,
+                               hour=0, minute=0, second=0, microsecond=0)
+            continue
+
+        if not day_match(t):
+            t = t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            continue
+
+        found = None
+        for h in sorted_hours:
+            if h < t.hour:
+                continue
+            if h > t.hour:
+                found = t.replace(hour=h, minute=sorted_minutes[0],
+                                   second=0, microsecond=0)
+                break
+            else:
+                for m in sorted_minutes:
+                    if m >= t.minute:
+                        found = t.replace(hour=h, minute=m,
+                                           second=0, microsecond=0)
+                        break
+                if found:
+                    break
+
+        if found is not None:
+            return found
+
+        t = t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+```

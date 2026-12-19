@@ -1,0 +1,218 @@
+=== REASONING ===
+We need answer only Python code block, class LRUCache with get and put O(1), no functools/OrderedDict. Need design using dict and doubly linked list or custom doubly linked list with hashmap. Need return only code. Need ensure get and put count as use. Capacity exceeded evict LRU. We can implement using dict mapping key to node, and head/tail sentinel. Since no imports? We can use collections? The prompt says Do not use functools or OrderedDict. It doesn't forbid collections but likely better avoid imports entirely? We can implement custom Node class or use dict + doubly linked list via objects. Need O(1). We can use a dict for key->node, and maintain doubly linked list with head/tail sentinels. But Python class definitions inside? We can define Node class outside or nested. Need code only. Let's craft.
+
+Approach: 
+class Node:
+    __slots__ = ('key','value','prev','next')
+    def __init__(self,key,value):
+        self.key=key; self.value=value; self.prev=None; self.next=None
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity=capacity
+        self.cache={}
+        self.head=Node(None,None)
+        self.tail=Node(None,None)
+        self.head.next=self.tail
+        self.tail.prev=self.head
+        # or use dummy head and tail.
+
+    def _add_to_head(self, node):
+        # insert after head
+        node.prev=self.head
+        node.next=self.head.next
+        self.head.next.prev=node
+        self.head.next=node
+
+    def _remove_node(self,node):
+        prev=node.prev
+        nxt=node.next
+        prev.next=nxt
+        nxt.prev=prev
+
+    def _move_to_head(self,node):
+        self._remove_node(node)
+        self._add_to_head(node)
+
+    def _pop_tail(self):
+        # remove node before tail
+        node=self.tail.prev
+        self._remove_node(node)
+        return node
+
+    def get(self,key):
+        if key not in self.cache: return -1
+        node=self.cache[key]
+        self._move_to_head(node)
+        return node.value
+
+    def put(self,key,value):
+        if key in self.cache:
+            node=self.cache[key]
+            node.value=value
+            self._move_to_head(node)
+        else:
+            if len(self.cache) >= self.capacity:
+                # evict LRU (tail.prev)
+                lru=self.tail.prev
+                self._remove_node(lru)
+                del self.cache[lru.key]
+            node=Node(key,value)
+            self.cache[key]=node
+            self._add_to_head(node)
+
+Need handle capacity maybe 0? Usually capacity positive. If capacity 0, put should not store? We can ignore. Could add if capacity <=0: return? Not specified. We'll assume >0.
+
+Need ensure head and tail sentinels not in cache. When evicting, tail.prev could be head? If cache empty and capacity exceeded? Not happen if capacity >0. But if capacity=0 and put, len(cache)>=0 true, tail.prev=head, removing head? Bad. But likely capacity >0. Could handle capacity <=0 by no put. We can add check in put: if self.capacity <=0: return. But then get returns -1. Good.
+
+Also we need only code in single block. No explanations. Ensure syntax correct.
+
+Let's test mentally:
+init head=Node(None,None), tail=Node(None,None); head.next=tail; tail.prev=head.
+_add_to_head: node.prev=head; node.next=head.next; head.next.prev=node; head.next=node.
+_remove_node: prev=node.prev; nxt=node.next; prev.next=nxt; nxt.prev=prev.
+_move_to_head: remove then add to head.
+_pop_tail not used maybe.
+put new: if capacity full: lru=tail.prev; _remove_node(lru); del cache[lru.key]; then node new; add head; cache[key]=node.
+get: move to head.
+
+Potential issue: When key exists and we update value, we move to head. That's correct: put counts as use.
+
+Need ensure Node class defined at module level. That's okay. Could also define nested inside LRUCache to avoid global? But code block can include class Node. The prompt: "Write in Python the class LRUCache(capacity) with methods..." So we can include helper class. The answer should be only code.
+
+Need maybe use __slots__ to reduce memory. Fine.
+
+Let's produce final code block. Ensure no extra text.
+
+But need double-check O(1): dict get, linked list operations O(1). Yes.
+
+Potential alternative: use two dicts? But this is fine.
+
+Let's craft final code:
+
+```python
+class Node:
+    __slots__ = ('key', 'value', 'prev', 'next')
+    def __init__(self, key=None, value=None):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache = {}
+        self.head = Node()
+        self.tail = Node()
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    def _add_to_head(self, node):
+        node.prev = self.head
+        node.next = self.head.next
+        self.head.next.prev = node
+        self.head.next = node
+
+    def _remove_node(self, node):
+        prev = node.prev
+        nxt = node.next
+        prev.next = nxt
+        nxt.prev = prev
+
+    def _move_to_head(self, node):
+        self._remove_node(node)
+        self._add_to_head(node)
+
+    def get(self, key):
+        if key not in self.cache:
+            return -1
+        node = self.cache[key]
+        self._move_to_head(node)
+        return node.value
+
+    def put(self, key, value):
+        if self.capacity <= 0:
+            return
+        if key in self.cache:
+            node = self.cache[key]
+            node.value = value
+            self._move_to_head(node)
+        else:
+            if len(self.cache) >= self.capacity:
+                lru = self.tail.prev
+                self._remove_node(lru)
+                del self.cache[lru.key]
+            node = Node(key, value)
+            self.cache[key] = node
+            self._add_to_head(node)
+```
+
+Check _add_to_head when head.next is tail: head.next.prev = node -> tail.prev = node; then head.next = node. Works.
+_remove_node for lru: prev = tail.prev? Actually lru.prev maybe some node; nxt = tail. prev.next = tail; tail.prev = prev. Works.
+
+Potential bug: In _remove_node, if node is head? We never remove head. For lru, it's not head unless capacity 0. Good.
+
+Now final.
+=== ANSWER ===
+```python
+class Node:
+    __slots__ = ('key', 'value', 'prev', 'next')
+
+    def __init__(self, key=None, value=None):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache = {}
+        self.head = Node()
+        self.tail = Node()
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    def _add_to_head(self, node):
+        node.prev = self.head
+        node.next = self.head.next
+        self.head.next.prev = node
+        self.head.next = node
+
+    def _remove_node(self, node):
+        prev = node.prev
+        nxt = node.next
+        prev.next = nxt
+        nxt.prev = prev
+
+    def _move_to_head(self, node):
+        self._remove_node(node)
+        self._add_to_head(node)
+
+    def get(self, key):
+        if key not in self.cache:
+            return -1
+        node = self.cache[key]
+        self._move_to_head(node)
+        return node.value
+
+    def put(self, key, value):
+        if self.capacity <= 0:
+            return
+
+        if key in self.cache:
+            node = self.cache[key]
+            node.value = value
+            self._move_to_head(node)
+        else:
+            if len(self.cache) >= self.capacity:
+                lru = self.tail.prev
+                self._remove_node(lru)
+                del self.cache[lru.key]
+
+            node = Node(key, value)
+            self.cache[key] = node
+            self._add_to_head(node)
+```

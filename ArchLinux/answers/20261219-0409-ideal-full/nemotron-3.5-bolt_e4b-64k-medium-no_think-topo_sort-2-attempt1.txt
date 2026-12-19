@@ -1,0 +1,65 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    """
+    Performs a topological sort on tasks based on dependencies.
+
+    Args:
+        deps: A dictionary where keys are tasks and values are lists of tasks
+              they depend on.
+
+    Returns:
+        A list of tasks in a valid order.
+
+    Raises:
+        ValueError: If there is a cycle in the dependencies.
+    """
+    # 1. Identify all unique tasks
+    tasks = set(deps.keys())
+    for dependencies in deps.values():
+        tasks.update(dependencies)
+
+    # 2. Build adjacency list (what tasks depend on this task) and in-degree
+    # adj[u] = list of tasks that depend on u
+    adj = {task: [] for task in tasks}
+    in_degree = {task: 0 for task in tasks}
+
+    # Populate adj and in_degree based on deps
+    for task, dependencies in deps.items():
+        for dep in dependencies:
+            # dep -> task (dep must come before task)
+            adj[dep].append(task)
+            in_degree[task] += 1
+
+    # 3. Initialize priority queue (min-heap) with tasks having in_degree 0
+    # The heap ensures we always pick the alphabetically smallest available task.
+    pq = []
+    for task in tasks:
+        if in_degree[task] == 0:
+            heapq.heappush(pq, task)
+
+    # 4. Perform Kahn's algorithm using the priority queue
+    sorted_order = []
+    while pq:
+        # Get the alphabetically smallest available task
+        u = heapq.heappop(pq)
+        sorted_order.append(u)
+
+        # Process neighbors (tasks that depend on u)
+        # Iterate over tasks v that depend on u
+        for v in adj[u]:
+            in_degree[v] -= 1
+            # If v is now ready, add it to the priority queue
+            if in_degree[v] == 0:
+                heapq.heappush(pq, v)
+
+    # 5. Cycle detection
+    if len(sorted_order) != len(tasks):
+        raise ValueError("Cycle detected in dependencies")
+
+    return sorted_order
+```

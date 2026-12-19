@@ -1,0 +1,34 @@
+=== REASONING ===
+
+=== ANSWER ===
+def parse_duration(s):
+    total_seconds = 0
+    units = {'d': 86400, 'h': 3600, 'm': 60, 's': 1}
+    
+    for unit, multiplier in units.items():
+        while unit in s:
+            # Find where the number preceding the unit starts
+            start_index = s.rfind(unit)
+            if start_index == -1:
+                break
+            
+            # Extract the number preceding the unit
+            num_str = s[:start_index].rstrip('hmsd').split()[-1] if s[:start_index].rstrip('hmsd') else ""
+            
+            # A simpler way to find the number preceding the unit, assuming it's always contiguous
+            number_part = ""
+            i = start_index - 1
+            while i >= 0 and s[i].isdigit():
+                number_part = s[i] + number_part
+                i -= 1
+            
+            if number_part:
+                value = int(number_part)
+                total_seconds += value * multiplier
+                # Remove the matched part from the string to prevent double counting
+                s = s[:start_index - len(number_part)] + s[start_index + len(unit):]
+            else:
+                # If no number precedes, break to avoid infinite loops if format is unexpected
+                break
+                
+    return total_seconds

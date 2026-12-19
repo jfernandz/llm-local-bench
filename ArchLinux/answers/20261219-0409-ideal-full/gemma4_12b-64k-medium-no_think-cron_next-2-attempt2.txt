@@ -1,0 +1,85 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+from datetime import datetime, timedelta
+
+def next_run(expr: str, after: datetime) -> datetime:
+    parts = expr.split()
+    if len(parts) != 5:
+        raise ValueError("Expression must have 5 fields.")
+
+    minute_expr, hour_expr, dom_expr, month_expr, dow_expr = parts
+
+    def matches(value, field_expr, max_val):
+        if field_expr == '*':
+            return True
+        
+        parts_list = field_expr.split(',')
+        for part in parts_list:
+            range_bits = part.split('/')
+            base_bit = range_bits[0]
+            step = int(range_bits[1]) if len(range_bits) > 1 else 1
+            
+            if '-' in base_bit:
+                start_str, end_str = base_bit.split('-')
+                start, end = int(start_str), int(end_str)
+                if start <= value <= end:
+                    if (value - start) % step == 0:
+                        return True
+            else:
+                if base_bit == '*':
+                    if value % step == 0:
+                        return True
+                else:
+                    if value == int(base_bit):
+                        return True
+        return False
+
+    # "strictly later than after (with seconds at zero)"
+    # This means we take the 'after' input, zero out seconds/micros, 
+    # and find the next match strictly greater than that.
+    base_time = after.replace(second=0, microsecond=0)
+    current = base_time + timedelta(minutes=1)
+
+    # A reasonable limit to prevent infinite loops if no match exists
+    max_search_limit = base_time + timedelta(days=365 * 5)
+
+    while current <= max_search_limit:
+        m = current.minute
+        h = current.hour
+        dom = current.day
+        mon = current.month
+        dow = current.weekday() # 0=Monday, 6=Sunday. 
+        # Standard cron: 0=Sunday, 1=Monday... 6=Saturday.
+        # Python weekday(): 0=Monday, 6=Sunday.
+        # We must adjust Python's weekday to match Cron's 0=Sunday.
+        dow_cron = (dow + 1) % 7 
+
+        m_match = matches(m, minute_expr, 59)
+        h_match = matches(h, hour_expr, 23)
+        mon_match = matches(mon, month_expr, 12)
+        
+        # Day logic: "if day-of-month and day-of-week are both restricted, 
+        # matching either one is enough (as in cron)".
+        # In cron, "restricted" means not '*'.
+        dom_match = matches(dom, dom_expr, 31)
+        dow_match = matches(dow_cron, dow_expr, 6)
+        
+        day_match = False
+        if dom_expr == '*' and dow_expr == '*':
+            day_match = True
+        elif dom_expr == '*':
+            day_match = dow_match
+        elif dow_expr == '*':
+            day_match = dom_match
+        else:
+            day_match = dom_match or dow_match
+
+        if m_match and h_match and mon_match and day_match:
+            return current
+        
+        current += timedelta(minutes=1)
+    
+    return None
+```

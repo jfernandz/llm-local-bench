@@ -1,0 +1,137 @@
+=== REASONING ===
+Here's a plan to implement `LRUCache` with O(1) time complexity for `get` and `put`, without using `functools` or `OrderedDict`:
+
+1.  **Data Structures:**
+    *   A `dict` (hash map) to store `key -> (value, node)`. This allows O(1) lookup of the key.
+    *   A `doubly linked list` (DLL) to maintain the order of usage (MRU at one end, LRU at the other).
+
+2.  **Node Structure:** A simple class or tuple representation for the DLL nodes, holding `key`, `value`, `prev`, and `next`.
+
+3.  **DLL Management:** We need dummy head and tail nodes for easy insertion and removal (avoiding edge case checks).
+
+4.  **Operations:**
+    *   `_remove(node)`: Removes a node from the list (O(1)).
+    *   `_add_to_mru(node)`: Adds a node right after the head (O(1)).
+    *   `get(key)`:
+        *   Check the dictionary.
+        *   If found, retrieve the node.
+        *   Move the node to the MRU position (`_remove`, then `_add_to_mru`).
+        *   Return value.
+        *   If not found, return -1.
+    *   `put(key, value)`:
+        *   If key exists: Update value, move existing node to MRU.
+        *   If key is new:
+            *   Create a new node.
+            *   Add to dictionary.
+            *   Add to MRU position.
+            *   Check capacity: If capacity is exceeded, remove the LRU node (the one before the tail) and delete it from the dictionary.
+
+Let's implement the necessary classes.
+=== ANSWER ===
+class Node:
+    """Represents a node in the doubly linked list."""
+    def __init__(self, key=None, value=None):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+class LRUCache:
+    """
+    Implements an LRU Cache using a dictionary and a doubly linked list 
+    for O(1) get and put operations.
+    """
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache = {}  # key -> Node
+        
+        # Initialize dummy head and tail nodes
+        # Head.next is MRU, Tail.prev is LRU
+        self.head = Node()
+        self.tail = Node()
+        
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    # --- Helper Methods for DLL Management ---
+
+    def _remove_node(self, node: Node):
+        """Removes a node from the list."""
+        prev_node = node.prev
+        next_node = node.next
+        
+        prev_node.next = next_node
+        next_node.prev = prev_node
+
+    def _add_to_mru(self, node: Node):
+        """Adds a node right after the head (MRU position)."""
+        # Link the new node between head and head.next (MRU)
+        node.prev = self.head
+        node.next = self.head.next
+        
+        self.head.next.prev = node
+        self.head.next = node
+
+    # --- Public API ---
+
+    def get(self, key: int) -> int:
+        """
+        Retrieves the value corresponding to the key. 
+        Updates usage order (moves to MRU).
+        Returns -1 if key is not found.
+        O(1).
+        """
+        if key not in self.cache:
+            return -1
+        
+        node = self.cache[key]
+        
+        # 1. Update usage: Move node to MRU
+        self._remove_node(node)
+        self._add_to_mru(node)
+        
+        return node.value
+
+    def put(self, key: int, value: int) -> None:
+        """
+        Inserts or updates a key-value pair. 
+        O(1).
+        """
+        if key in self.cache:
+            # Case 1: Key exists (Update and update usage)
+            node = self.cache[key]
+            node.value = value
+            
+            # Update usage: Move node to MRU
+            self._remove_node(node)
+            self._add_to_mru(node)
+            return
+
+        # Case 2: New key
+        new_node = Node(key, value)
+        self.cache[key] = new_node
+        self._add_to_mru(new_node)
+
+        # Check capacity and evict LRU if necessary
+        if len(self.cache) > self.capacity:
+            # LRU node is the one right before the tail
+            lru_node = self.tail.prev
+            
+            # Remove from DLL
+            self._remove_node(lru_node)
+            
+            # Remove from cache dictionary
+            del self.cache[lru_node.key]
+            
+# Example Usage (Optional testing):
+# cache = LRUCache(2)
+# cache.put(1, 1)
+# cache.put(2, 2)
+# print(cache.get(1))  # 1 (1 becomes MRU)
+# cache.put(3, 3)      # Capacity exceeded, 2 (LRU) is evicted
+# print(cache.get(2))  # -1
+# print(cache.get(3))  # 3
+# print(cache.get(1))  # 1 (1 becomes MRU)
+# cache.put(4, 4)      # Capacity exceeded, 2 is evicted (wait, 2 was already evicted, 3 is LRU now)
+# print(cache.get(3))  # 3 
+```

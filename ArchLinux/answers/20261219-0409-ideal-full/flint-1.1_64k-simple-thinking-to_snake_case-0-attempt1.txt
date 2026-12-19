@@ -1,0 +1,107 @@
+=== REASONING ===
+We need to write a Python function `to_snake_case(s)` that converts camelCase or PascalCase names to snake_case, treating acronyms as a single word. For example: "HTTPServerError" -> "http_server_error". Also "myVariableName" -> "my_variable_name". The function should return only the code, no explanation. We need to handle cases where the input might be all lowercase already? Probably just process as needed. We need to define the logic: insert underscore before uppercase letters that are not at the start, and also when an uppercase letter follows a lowercase letter? Actually typical algorithm: iterate through characters, if current is uppercase and (next is lowercase or previous is lowercase?) We need to treat acronyms as single word: so "HTTP" becomes "http" not "h_t_t_p". The example: "HTTPServerError" -> "http_server_error". So we see that "HTTP" is treated as one word: we need to lower all uppercase letters, and insert underscore before a sequence of uppercase letters that is followed by a lowercase letter, or before an uppercase that follows a lowercase? Let's think.
+
+Standard conversion: For camelCase/PascalCase, we want to insert underscore before each uppercase letter that is not the first character, but we need to handle consecutive uppercase letters as part of the same word if they are all uppercase and then a lowercase follows? Actually "HTTP" is all uppercase, then "Server" starts with uppercase, so "HTTPServer" becomes "http_server"? But the example: "HTTPServerError" -> "http_server_error". So we see that "HTTP" becomes "http", then "Server" becomes "server", then "Error" becomes "error". So the boundary is between uppercase letter and uppercase letter? Actually "HTTP" ends with "P" (uppercase), then "S" (uppercase) so no boundary? But we have "HTTPServer": after "HTTP" there is "S" uppercase, so we need to split between "P" and "S"? Actually we want "http_server". So we need to split before the first uppercase of a sequence that is followed by lowercase? Let's analyze.
+
+Standard approach: we iterate through the string, and when we see an uppercase letter, we check if it should start a new word. Usually, we insert underscore if the current character is uppercase and the previous character is lowercase, or if the current is uppercase and the next is lowercase? Let's derive.
+
+We can treat each word as: either a sequence of lowercase letters, or a sequence of uppercase letters possibly followed by lowercase letters (like "HTTPServer" could be considered "HTTP" + "Server"? Actually "Server" starts with uppercase S, but "HTTP" is all uppercase. The typical rule: insert underscore before an uppercase letter if it is not the first character and either the previous character is lowercase or the next character is lowercase. Or more specifically: we insert underscore before an uppercase letter if it is not the first, and (the previous is lowercase OR the next is lowercase). But for "HTTP", the letters H,T,T,P are all uppercase; there is no lowercase before or after? Actually after P comes S (uppercase) but S is uppercase, next after S is e (lowercase) so S will be start of a new word? Let's test.
+
+Better to use a regex or algorithm that finds transitions: a transition from lowercase to uppercase -> underscore; from uppercase to lowercase? Actually "HTTPServerError": transitions:
+- H (start) - T (uppercase) - T - P - S - e (lowercase after S). So we have uppercase sequence "HTTPS"? Actually "HTTPS" then "erver"? No.
+
+Let's step through with a common algorithm: we insert underscore before an uppercase letter if it is not the first character and either the previous character is lowercase or the next character is lowercase. But we need to treat acronyms as one word: so "HTTP" should be all lowercase without underscores, so no underscore between H and T, T and T, T and P. So we don't want to split between uppercase letters that are consecutive and form an acronym. The rule: if we have an uppercase letter, and the previous is uppercase and the next is uppercase, then we are in the middle of an acronym, so no underscore. If we have an uppercase letter, and the previous is lowercase or the next is lowercase, then we might need a boundary. Actually, the typical rule: insert underscore before an uppercase letter if it is not the first, and (the previous is lowercase or the next is lowercase). For "HTTPServer", at 'S', previous is 'P' (uppercase), next is 'e' (lowercase) so next is lowercase, so we would insert underscore before 'S', giving "HTTP_Server". Then after we lower all, we get "http_server". That's correct: we split before the 'S' because after it we have lowercase 'e'. So the boundary is between the acronym and the next word. Also for "ServerError", at 'E', previous is 'r' (lowercase), next is 'r' (lowercase?) Actually "ServerError": S e r v e r E r r o r. At 'E', previous is 'r' (lowercase), so we insert underscore before E: "Server_Error". Good.
+
+So algorithm: for each character at index i, if it's uppercase, and i>0 and (s[i-1].islower() or s[i+1].islower() if i+1<len(s)), then insert underscore before. But careful: we need to check if i>0, and (prev is lowercase OR next is lowercase). However, for "HTTPServer", at 'S' (i=4? Actually H=0,T=1,T=2,P=3,S=4,e=5? Wait "HTTPServer": H(0), T(1), T(2), P(3), S(4), e(5)... At i=4 (S), prev is P (uppercase), next is e (lowercase) => condition true, so underscore before S. That's good. For "MyVariable", at 'V'? Actually "MyVariable": M(0), y(1), V(2), a... at V, prev is y (lowercase) => underscore before V. That's good. For "already_snake", all lowercase, no uppercase, so no underscores.
+
+But what about "XMLHttpRequest"? That would be tricky. Usually we want "xml_http_request"? Actually "XMLHttpRequest" could be considered as "XML" + "Http" + "Request"? The standard conversion often yields "xml_http_request". Let's test: X(0), M(1), L(2), H(3), t(4), t(5), p(6), R(7), e(8)... At H (i=3), prev is L (uppercase), next is t (lowercase) => condition true, so underscore before H -> "XML_HttpRequest"? Actually we get "XML_HttpRequest" then later R? At R (i=7), prev is p (lowercase) => underscore before R -> "XML_Http_Request". Lowercasing gives "xml_http_request". That seems correct. So our condition works.
+
+But we need to also handle cases where the string might already have underscores? The function should probably just process the given string assuming it's camelCase/PascalCase without underscores. If there are underscores, maybe we leave them? The problem says "converts camelCase or PascalCase names to snake_case", so we assume input is in those formats. We'll just process characters.
+
+Implementation: iterate over indices, build a result list. For each i, char = s[i]. If char.isupper() and i>0 and (s[i-1].islower() or (i+1<len(s) and s[i+1].islower())): append '_'. Then append char.lower(). Finally join.
+
+But careful: we need to ensure that we don't add underscore at the beginning (i>0). Also we need to handle consecutive uppercase where they are part of acronym: e.g., "HTTP" - at i=1 (T), prev is H (uppercase) and next is T (uppercase) => condition false (prev not lower, next not lower) so no underscore. At i=2 (T), prev is T (uppercase), next is P (uppercase) => false. At i=3 (P), prev is T (uppercase), next? after P maybe end or next is lowercase? For "HTTP" alone, next is end, so condition (i+1<len and s[i+1].islower()) false, prev not lower => no underscore. So good.
+
+Edge case: single letter uppercase? "A" -> "a". No underscore.
+
+Also need to handle cases where there is an uppercase letter at the end, e.g., "HTTP" -> "http". At i=3 (P), prev is T (uppercase), next not exist, so condition (i+1<len) false, prev not lower => no underscore.
+
+So the algorithm seems fine.
+
+But we need to also consider that the input might be all lowercase, then no changes.
+
+We'll implement the function.
+
+We need to return only the code. So we'll write a Python function.
+
+Let's write code:
+
+def to_snake_case(s):
+    result = []
+    for i, char in enumerate(s):
+        if char.isupper():
+            if i > 0 and (s[i-1].islower() or (i+1 < len(s) and s[i+1].islower())):
+                result.append('_')
+            result.append(char.lower())
+        else:
+            result.append(char)
+    return ''.join(result)
+
+But wait, what about characters that are not letters? Probably not in input. But we can handle them.
+
+Test with examples:
+- "HTTPServerError": 
+i=0 H: upper, i>0 false -> no underscore, append 'h'
+i=1 T: upper, i>0 true, prev H is upper? s[0]='H' is upper, next? s[2]='T' upper, so condition (prev.islower() false, next.islower() false) -> no underscore, append 't'
+i=2 T: prev T upper, next T upper -> no underscore, 't'
+i=3 P: prev T upper, next S upper -> no underscore, 'p'
+i=4 S: prev P upper, next e (lowercase) -> condition true -> append '_' then 's'
+i=5 e: lower -> 'e'
+i=6 r: lower -> 'r'
+i=7 v: lower -> 'v'
+i=8 e: lower -> 'e'
+i=9 r: lower -> 'r'
+i=10 E: upper, i>0, prev r (lower) -> condition true -> '_' then 'e'
+... gives "http_server_error" after lowercasing? Actually we got "http_server_error" because we appended '_' before S and E. That yields "http_server_error". Good.
+
+Another test: "myVariableName" -> my_variable_name.
+i=0 m lower -> m
+i=1 y -> y
+i=2 V upper, i>0, prev y lower -> '_' then 'v' -> my_v
+i=3 a lower -> a
+i=4 r -> r
+i=5 i -> i
+i=6 a -> a
+i=7 b -> b
+i=8 l -> l
+i=9 e -> e
+i=10 N upper, prev e lower -> '_' then 'n' -> ... name -> my_variable_name? Actually we get "my_variable_name". Good.
+
+Edge: "already_snake" -> no uppercase, so unchanged.
+
+We need to ensure we handle the case where the string might have underscores already? Not required but could be passed. We'll just treat as is.
+
+But the problem says "converts camelCase or PascalCase names to snake_case", so we can assume input is only letters. We'll write robust code.
+
+We should also consider that the input might be empty.
+
+Let's produce final code.
+
+We'll also consider that the input might have leading uppercase, e.g., "CamelCase" -> "camel_case". Works.
+
+Thus, the function is ready.
+
+We'll output only the code.
+=== ANSWER ===
+```python
+def to_snake_case(s):
+    result = []
+    for i, char in enumerate(s):
+        if char.isupper():
+            if i > 0 and (s[i-1].islower() or (i+1 < len(s) and s[i+1].islower())):
+                result.append('_')
+            result.append(char.lower())
+        else:
+            result.append(char)
+    return ''.join(result)
+```

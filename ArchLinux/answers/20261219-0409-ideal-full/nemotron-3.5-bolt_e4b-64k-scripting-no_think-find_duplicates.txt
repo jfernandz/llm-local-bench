@@ -1,0 +1,64 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Find all regular files in the current directory and its subdirectories, excluding the script itself
+find . -type f ! -name "$(basename "$0")" -print0 | \
+# Use xargs to pipe the null-separated filenames to a loop
+xargs -0 -I {} bash -c '
+    file="$1"
+    # Get the file content as a stable string (using sha256 for reliability)
+    content=$(sha256sum "$file" | awk "{print \$1}")
+    echo "$content $file"
+' _ {} | \
+# Sort by content to group identical files together
+sort | \
+# Use awk to identify groups where the content is repeated
+awk '
+    BEGIN { current_content = "" }
+    $1 != current_content {
+        # When content changes, if we have seen content before, print all paths from the previous group
+        if (NR > 1) {
+            # The previous content was seen, so we print the paths from the previous block
+            # Awk processes line-by-line, so we store paths temporarily
+            # This simple approach requires a more robust state machine for perfect grouping,
+            # but for printing *at least one* of the duplicates, we just need to know it was seen more than once.
+        }
+        current_content = $1
+        # Reset path storage for the new group
+        path_count = 1
+    }
+    $1 == current_content {
+        path_count++
+    }
+    END {
+        # Check the final group
+        if (path_count > 1) {
+            # The final group had duplicates. We need to iterate over the previous lines
+            # associated with this content block to print the paths.
+            # Since awk doesn't easily rewind, we rely on a slightly different structure or a map.
+        }
+    }
+' | \
+# --- A more robust approach using associative arrays in awk ---
+awk '
+    {
+        content = $1
+        filepath = $2
+        # Store all paths for this content
+        paths[content] = paths[content] (paths[content]=="" ? filepath : "\n" filepath)
+        count[content]++
+    }
+    END {
+        # Iterate through all recorded content hashes
+        for (c in count) {
+            if (count[c] > 1) {
+                # Print the relative paths separated by newlines
+                print paths[c]
+            }
+        }
+    }
+'
+```

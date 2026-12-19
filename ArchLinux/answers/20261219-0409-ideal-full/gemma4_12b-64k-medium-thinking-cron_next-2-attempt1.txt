@@ -1,0 +1,774 @@
+=== REASONING ===
+*   Function signature: `next_run(expr: str, after: datetime) -> datetime`.
+    *   Input: `expr` (cron string: `min hour dom month dow`), `after` (datetime object).
+    *   Output: The first datetime strictly later than `after` (with seconds/microseconds set to 0) that matches the cron expression.
+    *   Cron expression syntax:
+        *   `*`: any value.
+        *   `n`: specific value.
+        *   `n,m`: comma-separated list.
+        *   `n-m`: range.
+        *   `*/n`: step (every n).
+        *   `n-m/n`: range with step.
+    *   Special Rule: If both Day-of-Month (DOM) and Day-of-Week (DOW) are specified (not `*`), the expression matches if *either* is true.
+    *   Constraints: Only standard library.
+
+    *   The date/time space is finite and repetitive.
+    *   Range of searching:
+        *   The next run could be within the same day, same month, same year, or any year in the future.
+        *   Since it's cron, it's most efficient to check current minute, then current hour, then current day, etc., but a simple "check every minute" loop is too slow.
+        *   Instead, we can iterate through minutes, hours, days, months, and years to find the next occurrence.
+    *   Wait, a better way:
+        1.  Start from `after` (strip seconds/microseconds).
+        2.  Iterate starting from the current minute.
+        3.  If the current minute doesn't match, move to the next minute.
+        4.  If the current hour doesn't match, move to the next hour.
+        5.  If the current day doesn't match, move to the next day.
+        6.  ...and so on.
+
+    Actually, the standard way to solve this correctly is to evaluate the cron expression against a datetime object. Since the range of possible values is limited (60 minutes, 24 hours, 31 days, 12 months, 7 days), we can iterate.
+
+    Wait, "strictly later than `after`".
+    Let's refine the check:
+    A datetime `dt` matches `expr` if:
+    1.  `min` matches.
+    2.  `hour` matches.
+    3.  `month` matches.
+    4.  `dow` matches OR `dom` matches (if both are specified).
+        *   Wait, the standard cron rule is: "If both are specified, it matches if either is true."
+        *   If only `dom` is specified, it matches `dom`.
+        *   If only `dow` is specified, it matches `dow`.
+        *   If neither is specified (both are `*`), it matches both.
+
+    1.  Parse the expression into 5 parts.
+    2.  Convert each part into a "matcher" function or a set of valid values.
+    3.  Start with the `after` datetime. Set its seconds and microseconds to 0.
+    4.  Increment the time by one minute at a time? No, that's too slow.
+    5.  Iterate by minute, then hour, then day, then month, then year.
+
+    Let's refine the "matching" logic:
+    - `min`: [0, 59]
+    - `hour`: [0, 23]
+    - `dom`: [1, 31] (subject to month length)
+    - `month`: [1, 12]
+    - `dow`: [0, 6]
+
+    *Cron Match Logic*:
+    A cron expression `min hour dom month dow` matches a date if:
+    - `min` matches.
+    - `hour` matches.
+    - `month` matches.
+    - If `dom` is `*` and `dow` is `*`, then anything.
+    - If `dom` is `*` and `dow` is not `*`, then `dow` must match.
+    - If `dom` is not `*` and `dow` is `*`, then `dom` must match.
+    - If `dom` is not `*` and `dow` is not `*`, then `dom` OR `dow` must match.
+
+    *Wait*, I need to be careful with `dom` and `dow`.
+    Standard cron: "If both day-of-month and day-of-week are specified, the job will run when either matches."
+    Meaning:
+    - `* * 1 * *` matches every Monday.
+    - `* * * * 1` matches every Monday.
+    - `* * 1 * 1` matches every day that is the 1st of the month OR a Monday.
+
+    *Algorithm to find next*:
+    Since we need the *first* strictly later instant:
+    1.  Current `dt = after`. Set `dt.second = 0`, `dt.microsecond = 0`.
+    2.  Increment `dt` by 1 minute.
+    3.  Check if `dt` matches.
+    4.  If not, what's the next jump?
+        - If `min` doesn't match, jump to the next valid `min` in the current hour.
+        - If `hour` doesn't match, jump to the next valid `hour` in the current day.
+        - If `day` doesn't match, jump to the next valid `day` in the current month.
+        - If `month` doesn't match, jump to the next valid `month`.
+        - If `year` doesn't match (if applicable, but cron usually doesn't have year, so just move forward).
+
+    Actually, a simpler way to jump:
+    Loop through minutes (0-59), hours (0-23), days (1-31), months (1-12), years (incrementing infinitely). This is still a bit complex because of leap years and month lengths.
+
+    Let's try a "greedy" jump:
+    1.  Start at `dt = after + 1 minute` (or just `after` and increment immediately).
+    2.  Check `min`. If it doesn't match, set `dt` to the next valid `min` in the current hour.
+    3.  Check `hour`. If it doesn't match, set `dt` to the next valid `hour` in the current day.
+    4.  Check `dom/dow`. If they don't match, set `dt` to the next valid `dom/dow` in the current month.
+    5.  Check `month`. If it doesn't match, set `dt` to the next valid `month`.
+    6.  If a jump moves the date into a new month/year, restart the check from the minute.
+
+    Wait, the "jump" logic is tricky because `dom` depends on the `month`.
+
+    *Better approach*:
+    Since there are only 1440 minutes in a day, and 365 days in a year (approx), we can iterate:
+    1. Start with `dt = after`.
+    2. If `dt.second > 0` or `dt.microsecond > 0`, `dt` is already "after" the 00 second mark, but we start searching from the next minute.
+    3. Let `current_dt = after`. If `current_dt` matches, we need the *next* one. So we start by adding 1 minute to `after`.
+    4. Actually, just add 1 minute to `after` if `after` has 0 seconds/micros. No, the prompt says "strictly later than `after` (with seconds at zero)".
+    5. Let `dt = after`.
+       If `dt.second > 0` or `dt.microsecond > 0`:
+         `dt = dt.replace(second=0, microsecond=0)` (this is the start point of the "seconds at zero" floor).
+       If `dt` matches cron:
+         Wait, "strictly later than `after`".
+         If `after` is `10:00:00`, and `10:00:00` matches, the next one is the next match.
+         If `after` is `10:00:01`, and `10:00:00` matches, the next one is the next match.
+         So:
+         `dt = after`
+         `dt = dt.replace(second=0, microsecond=0)`
+         If `dt` is equal to `after` (meaning `after` was already at 00 seconds) AND `dt` matches, we must move to the next minute.
+         Wait, simpler:
+         `dt = after`
+         `dt = dt.replace(second=0, microsecond=0)`
+         If `dt == after`:
+            `dt = dt + 1 minute`
+         (Now `dt` is the first possible candidate).
+    6. Loop:
+       - Check if `dt` matches.
+       - If it matches, return `dt`.
+       - If not:
+         - If `min` doesn't match: `dt` = next valid `min` in current hour.
+         - Else if `hour` doesn't match: `dt` = next valid `hour` in current day.
+         - Else if `dom/dow` doesn't match: `dt` = next valid `dom` in current month.
+         - Else if `month` doesn't match: `dt` = next valid `month` in current year.
+         - Else: `dt` = `dt + 1 year`.
+
+    *Refining the jump logic*:
+    To avoid complicated jumps, we can just increment by minute, but that's slow. Let's do jumps.
+    Actually, the most robust way is:
+    1.  Parse expr into `min_list, hour_list, dom_list, month_list, dow_list`.
+    2.  A value like `*/5` becomes `{0, 5, 10, ...}`.
+    3.  A value like `1-10/2` becomes `{1, 3, 5, 7, 9}`.
+    4.  `dt = after.replace(second=0, microsecond=0)`
+    5.  If `dt == after`: `dt += 1 minute`.
+    6.  Loop:
+        - Check `min`:
+          If `dt.minute` not in `min_list`:
+            `dt = dt.replace(minute = min_list_next_after_current_min)`
+            If `dt.minute` becomes invalid (e.g. 60), `dt` increment hour and reset minute.
+        - Check `hour`:
+          If `dt.hour` not in `hour_list`:
+            `dt = dt.replace(hour = hour_list_next_after_current_hour)`
+            If `dt.hour` becomes invalid (e.g. 24), `dt` increment day and reset hour.
+        - Check `month`:
+          If `dt.month` not in `month_list`:
+            `dt = dt.replace(month = month_list_next_after_current_month)`
+            If `dt.month` becomes invalid (e.g. 13), `dt` increment year and reset month.
+        - Check `dom/dow`:
+          This is the tricky one.
+          `matches_dom = dt.day in dom_list`
+          `matches_dow = dt.weekday() in dow_list`
+          `is_match = (dom_list == '*' and dow_list == '*') or (dom_list == '*' and matches_dow) or (matches_dom and dow_list == '*') or (matches_dom or matches_dow)`
+          Wait, the standard cron rule is:
+          `matches = (dom_list == '*' and dow_list == '*') or (dom_list == '*' and matches_dow) or (matches_dom and dow_list == '*') or (matches_dom or matches_dow)`
+          Actually, the logic "If both are specified, match either" means:
+          If `dom_list` is `*` AND `dow_list` is `*`, it's always true.
+          If `dom_list` is `*` AND `dow_list` is NOT `*`, it's true if `matches_dow`.
+          If `dom_list` is NOT `*` AND `dow_list` is `*`, it's true if `matches_dom`.
+          If `dom_list` is NOT `*` AND `dow_list` is NOT `*`, it's true if `matches_dom` OR `matches_dow`.
+
+    Wait, let's simplify:
+    `is_dom_star = (dom_list == '*')`
+    `is_dow_star = (dow_list == '*')`
+    `matches_dom = dt.day in dom_list`
+    `matches_dow = dt.weekday() in dow_list`
+    `match = False`
+    `if is_dom_star and is_dow_star: match = True`
+    `elif is_dom_star: match = matches_dow`
+    `elif is_dow_star: match = matches_dom`
+    `else: match = matches_dom or matches_dow`
+
+    If `match` is false:
+    We need to jump to the next `dt`.
+    Since `dom` and `dow` are tied to the day, and the next day might be the next `dom` or `dow`.
+    The safest jump for `dom/dow` is just `dt += 1 day`.
+
+    *Let's refine the jumping logic to be simpler and correct:*
+    1.  Start `dt = after.replace(second=0, microsecond=0)`.
+    2.  If `dt == after`: `dt += 1 minute`.
+    3.  Loop:
+        - If `dt.minute` not in `min_list`:
+          `dt = dt.replace(minute = min_list_next_after_current_min)`
+          If `dt.minute` is invalid or `dt.minute` <= `dt.minute` (handle rollover):
+            `dt += 1 hour`
+            ... this is getting messy.
+
+    *Let's use a simpler approach for the jump*:
+    - If `min` doesn't match: `dt = dt + 1 minute`.
+    - If `min` matches but `hour` doesn't match: `dt = dt + 1 hour`.
+    - If `min` and `hour` match but `month` doesn't: `dt = dt + 1 month`.
+    - If `min`, `hour`, `month` match but `dom/dow` doesn't: `dt = dt + 1 day`.
+    - *Crucially*, after any jump, we must re-check from the beginning.
+    - To avoid infinite loops and ensure progress:
+      - If `min` doesn't match: `dt = dt + 1 minute`
+      - If `min` matches, `hour` doesn't: `dt = dt + 1 hour`
+      - If `min` matches, `hour` matches, `month` doesn't: `dt = dt + 1 month`
+      - If `min`, `hour`, `month` match, but `dom/dow` doesn't: `dt = dt + 1 day`
+
+    Wait, this is still slightly flawed. If `dt` is `10:00` and `min` matches but `hour` doesn't match, `dt = dt + 1 hour` will make it `11:00`. But what if `min` matches at `11:00`? We need to check `min` again.
+
+    Let's use a simpler loop that jumps as much as possible:
+    ```python
+    dt = after.replace(second=0, microsecond=0)
+    if dt == after:
+        dt += timedelta(minutes=1)
+
+    while True:
+        if dt.minute not in min_list:
+            dt += timedelta(minutes=1)
+            continue
+        if dt.hour not in hour_list:
+            dt += timedelta(hours=1)
+            continue
+        if dt.month not in month_list:
+            dt += timedelta(months=1) # Wait, timedelta doesn't support months
+            # Use a helper to add months
+            continue
+        if not matches_dom_dow(dt, dom_list, dow_list):
+            dt += timedelta(days=1)
+            continue
+        return dt
+    ```
+    How to add months? `dt.replace(month = dt.month + 1)`? Need to handle year rollover and 31-day months.
+    A safer way to add months:
+    ```python
+    def add_months(dt, months):
+        month = dt.month - 1 + months
+        year = dt.year + month // 12
+        month = month % 12 + 1
+        day = min(dt.day, [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month-1]) # Roughly
+        # This is still slightly wrong for leap years.
+    ```
+    Actually, the simplest way to "increment" is just `dt += timedelta(days=1)` and let the loop continue. The only "slow" part is the `min` and `hour`.
+
+    Revised Jump Logic:
+    1.  `dt = after.replace(second=0, microsecond=0)`
+    2.  If `dt == after`, `dt += timedelta(minutes=1)`
+    3.  `while True`:
+        - `if dt.minute not in min_list`:
+            - `dt += timedelta(minutes=1)`
+            - `continue`
+        - `if dt.hour not in hour_list`:
+            - `dt += timedelta(hours=1)`
+            - `continue`
+        - `if dt.month not in month_list`:
+            - `dt += timedelta(days=32)` (This is safe, it will jump to next month)
+            - `continue`
+        - `if not matches_dom_dow(dt)`:
+            - `dt += timedelta(days=1)`
+            - `continue`
+        - `return dt`
+
+    Wait, `dt += timedelta(days=32)` might skip a month if the next month is only 30 days away.
+    Actually, we can just do `dt += timedelta(days=1)` for everything and it will eventually find it.
+    Is `dt += timedelta(days=1)` too slow?
+    Max iterations: 60 mins * 24 hours * 31 days * 12 months = 525,600.
+    This is very small for Python. A simple loop checking each minute would take 0.1 seconds.
+
+    Wait, the instruction says "Return only the Python code in a single block."
+    Let's use the "check each minute" approach, but optimized by jumping.
+
+    *Optimized Jump Logic*:
+    ```python
+    dt = after.replace(second=0, microsecond=0)
+    if dt == after:
+        dt += timedelta(minutes=1)
+
+    while True:
+        if dt.minute not in min_list:
+            dt += timedelta(minutes=1)
+        elif dt.hour not in hour_list:
+            dt += timedelta(hours=1)
+        elif dt.month not in month_list:
+            # Jump to first day of next month
+            # But actually dt += timedelta(days=32) is slightly risky.
+            # Let's just use dt += timedelta(days=1)
+            dt += timedelta(days=1)
+        elif not matches_dom_dow(dt):
+            dt += timedelta(days=1)
+        else:
+            return dt
+    ```
+    Wait, if `dt.month` is not in `month_list`, `dt += timedelta(days=1)` is correct. It will eventually reach a valid month.
+    If `dt.hour` is not in `hour_list`, `dt += timedelta(hours=1)` is correct.
+    If `dt.minute` is not in `min_list`, `dt += timedelta(minutes=1)` is correct.
+    This loop will always progress.
+
+    -   `*`
+    -   `1-5`
+    -   `1,3,5`
+    -   `*/15`
+    -   `1-10/2`
+
+    Parsing `min`, `hour`, `dom`, `month`, `dow`:
+    ```python
+    def parse_cron_field(field, max_val):
+        if field == '*':
+            return set(range(max_val + 1))
+        parts = field.split(',')
+        valid_values = set()
+        for part in parts:
+            if '/' in part:
+                range_part, step = part.split('/')
+                step = int(step)
+                if range_part == '*':
+                    valid_values.update(range(0, max_val + 1, step))
+                else:
+                    start, end = map(int, range_part.split('-'))
+                    for i in range(start, end + 1, step):
+                        valid_values.add(i)
+            elif '-' in part:
+                start, end = map(int, part.split('-'))
+                valid_values.update(range(start, end + 1))
+            else:
+                valid_values.add(int(part))
+        return valid_values
+    ```
+    *Wait*, cron fields:
+    -   Minute: 0-59
+    -   Hour: 0-23
+    -   DOM: 1-31
+    -   Month: 1-12
+    -   DOW: 0-6
+
+    `parse_cron_field` needs to know the max value:
+    - Minute: 59
+    - Hour: 23
+    - DOM: 31
+    - Month: 12
+    - DOW: 6
+
+    *Actually*, the DOM range is 1-31. So if we pass `max_val=31`, `range(0, 32)` includes 0. But cron DOM starts at 1.
+    Let's adjust: `parse_cron_field(field, min_val, max_val)`.
+    Minute: 0-59
+    Hour: 0-23
+    DOM: 1-31
+    Month: 1-12
+    DOW: 0-6
+
+    Let's re-check the logic:
+    `matches_dom_dow(dt, dom_list, dow_list)`:
+    ```python
+    is_dom_star = '*' in dom_list # No, the list itself will contain '*' or we check the input
+    ```
+    Better:
+    Keep the original strings to check for `*`.
+    ```python
+    def matches(dt, min_list, hour_list, dom_list, month_list, dow_list, 
+                dom_str, dow_str):
+        if dt.minute not in min_list: return False
+        if dt.hour not in hour_list: return False
+        if dt.month not in month_list: return False
+        
+        # Special cron rule for DOM and DOW
+        is_dom_star = (dom_str == '*')
+        is_dow_star = (dow_str == '*')
+        
+        matches_dom = dt.day in dom_list
+        matches_dow = dt.weekday() in dow_list
+        
+        if is_dom_star and is_dow_star:
+            return True
+        if is_dom_star:
+            return matches_dow
+        if is_dow_star:
+            return matches_dom
+        return matches_dom or matches_dow
+    ```
+
+    - `after` input: `datetime` object.
+    - Standard library: `datetime`, `timedelta`.
+    - Result: `dt` with seconds/micros at zero.
+
+    Wait, `parse_cron_field` for `dom` and `dow`:
+    The `dom` and `dow` fields are slightly different because `*` means "any valid day".
+    Wait, the input `dom` might be `1-15` and `dow` might be `1,3,5`.
+    If `dom` is `1-15` and `dow` is `1,3,5`, the match is `dt.day in [1..15] OR dt.weekday() in [1,3,5]`.
+
+    Wait, let's re-verify the cron rule:
+    "If both day-of-month and day-of-week are specified, the job will run when either matches."
+    "Specified" means "not *".
+    Example: `0 0 1 * 1` -> Matches every 1st of the month OR every Monday.
+    Example: `0 0 * * 1` -> Matches every Monday.
+    Example: `0 0 * * *` -> Matches every day.
+
+    So the logic is:
+    - If `dom_str == '*'` and `dow_str == '*'`: Match if `min`, `hour`, `month` match.
+    - If `dom_str != '*'` and `dow_str == '*'`: Match if `min`, `hour`, `month` match AND `dom` matches.
+    - If `dom_str == '*'` and `dow_str != '*'`: Match if `min`, `hour`, `month` match AND `dow` matches.
+    - If `dom_str != '*'` and `dow_str != '*'`: Match if `min`, `hour`, `month` match AND (`dom` matches OR `dow` matches).
+
+    This is exactly what I wrote above.
+
+    - `10-20/2` -> `10, 12, 14, 16, 18, 20`
+    - `*/5` -> `0, 5, 10, ...`
+    - `1,2,3` -> `1, 2, 3`
+
+    One detail: `dt.day` is 1-31. `dt.weekday()` is 0-6.
+    The `parse_cron_field` should handle the `*` check before converting the field into a set of integers.
+
+    Let's refine `parse_cron_field`:
+    ```python
+    def parse_cron_field(field, min_val, max_val):
+        if field == '*':
+            return set(range(min_val, max_val + 1))
+        
+        values = set()
+        parts = field.split(',')
+        for part in parts:
+            if '/' in part:
+                range_part, step = part.split('/')
+                step = int(step)
+                if range_part == '*':
+                    values.update(range(min_val, max_val + 1, step))
+                else:
+                    start, end = map(int, range_part.split('-'))
+                    values.update(range(start, end + 1, step))
+            elif '-' in part:
+                start, end = map(int, part.split('-'))
+                values.update(range(start, end + 1))
+            else:
+                values.add(int(part))
+        return values
+    ```
+
+    Wait, `dt += timedelta(days=1)` for a month jump is safe.
+    Let's do a quick test:
+    `after` = Jan 31st, 2023, 10:00:00.
+    Next `dt` = Feb 1st, 2023, 10:00:00.
+    If `month` is not in `month_list`, `dt += timedelta(days=1)` will eventually hit Feb 1st.
+
+    One more check: "strictly later than `after` (with seconds at zero)".
+    If `after` = 10:00:05.
+    `dt = after.replace(second=0, microsecond=0)` -> 10:00:00.
+    `dt` is 10:00:00. Is it strictly later than 10:00:05? No.
+    So we need `dt = 10:00:00`.
+    Since `10:00:00` is NOT strictly later than `10:00:05`, we must move to the next candidate.
+    Wait, the logic should be:
+    1.  `dt = after.replace(second=0, microsecond=0)`
+    2.  `if dt <= after: dt += timedelta(minutes=1)`
+        Wait, this is slightly wrong because `dt` could be `10:00:00` and `after` could be `10:00:01`. In that case, `dt` is not strictly later, so we move to `10:01:00`.
+        But if `after` is `09:59:59`, `dt` is `09:59:00`. It's not strictly later, so move to `09:59:00`? No, `dt` should be `09:59:00`, but `09:59:00` is not later than `09:59:59`.
+        Let's simplify:
+        `dt = after.replace(second=0, microsecond=0)`
+        `if dt <= after: dt += timedelta(minutes=1)`
+        Wait, what if `after` is `10:00:00`?
+        `dt` becomes `10:00:00`.
+        `dt <= after` is true.
+        `dt` becomes `10:01:00`.
+        This seems correct. If `after` is `09:59:59`, `dt` is `09:59:00`. `dt <= after` is true. `dt` becomes `09:59:00` + 1 min = `10:00:00`. Correct.
+
+    -   Cron expression: `min hour dom month dow`
+    -   Standard library: `datetime`, `timedelta`.
+
+    *Parsing Note*: `dom_str` and `dow_str` are needed for the `*` logic.
+
+    Wait, `datetime.weekday()` returns 0 for Monday and 6 for Sunday.
+    The prompt says `0=Sunday ... 6=Saturday`.
+    So I need to adjust the DOW.
+    Cron DOW: 0=Sunday, 1=Monday, 2=Tuesday, 3=Wednesday, 4=Thursday, 5=Friday, 6=Saturday.
+    Python `weekday()`: 0=Monday, 1=Tuesday, 2=Wednesday, 3=Thursday, 4=Friday, 5=Saturday, 6=Sunday.
+
+    Conversion:
+    Python `dt.weekday()`:
+    - Monday (0) -> Cron (1)
+    - Tuesday (1) -> Cron (2)
+    - Wednesday (2) -> Cron (3)
+    - Thursday (3) -> Cron (4)
+    - Friday (4) -> Cron (5)
+    - Saturday (5) -> Cron (6)
+    - Sunday (6) -> Cron (0)
+
+    So `cron_dow = (dt.weekday() + 1) % 7`.
+    Let's check:
+    - Monday: (0+1)%7 = 1. Correct.
+    - Saturday: (5+1)%7 = 6. Correct.
+    - Sunday: (6+1)%7 = 0. Correct.
+
+    Wait, does cron DOM start at 1? Yes, 1-31.
+    Month starts at 1? Yes, 1-12.
+    Minutes? 0-59.
+    Hours? 0-23.
+
+    Final check on the "either" logic:
+    If `dom_str` is `*` and `dow_str` is `*` -> matches any day.
+    If `dom_str` is `*` and `dow_str` is `1,3,5` -> matches if `dow` in `[1,3,5]`.
+    If `dom_str` is `1-15` and `dow_str` is `*` -> matches if `dom` in `[1..15]`.
+    If `dom_str` is `1-15` and `dow_str` is `1,3,5` -> matches if `dom` in `[1..15]` OR `dow` in `[1,3,5]`.
+
+    One edge case: `dom_str` is `*` and `dow_str` is `*`. My logic says `matches_dom or matches_dow` would be `True or True = True`.
+    Actually, the logic should be:
+    ```python
+    if dom_str == '*' and dow_str == '*':
+        match = True
+    elif dom_str == '*':
+        match = (dt.weekday_cron in dow_list)
+    elif dow_str == '*':
+        match = (dt.day in dom_list)
+    else:
+        match = (dt.day in dom_list) or (dt.weekday_cron in dow_list)
+    ```
+    This is correct.
+
+    Wait, what if the cron expression is `* * 1 * *`?
+    `dom_str` is `1`, `dow_str` is `*`.
+    My code: `elif dow_str == '*': match = (dt.day in dom_list)`.
+    `dt.day` is checked against `[1]`. Correct.
+
+    Wait, one small detail: `parse_cron_field` for `dom` should be `1-31`. If the user provides `32`, it should be handled? The prompt says `a-b` and `*/n`. Standard cron only goes up to 31 for DOM.
+
+    - Use `datetime` and `timedelta`.
+    - Parse expression into 5 parts.
+    - Define the `parse_cron_field` helper.
+    - Define the loop.
+
+    *Wait*, `dt.month` is 1-indexed. `range(1, 13)` is correct.
+    `dt.day` is 1-indexed. `range(1, 32)` is correct.
+
+    ```python
+    from datetime import datetime, timedelta
+
+    def next_run(expr: str, after: datetime) -> datetime:
+        fields = expr.split()
+        min_str, hour_str, dom_str, month_str, dow_str = fields
+        
+        def parse_field(field_str, min_val, max_val):
+            if field_str == '*':
+                return set(range(min_val, max_val + 1))
+            values = set()
+            parts = field_str.split(',')
+            for part in parts:
+                if '/' in part:
+                    range_part, step_part = part.split('/')
+                    step = int(step_part)
+                    if range_part == '*':
+                        values.update(range(min_val, max_val + 1, step))
+                    else:
+                        start, end = map(int, range_part.split('-'))
+                        values.update(range(start, end + 1, step))
+                elif '-' in part:
+                    start, end = map(int, part.split('-'))
+                    values.update(range(start, end + 1))
+                else:
+                    values.add(int(part))
+            return values
+
+        min_list = parse_field(min_str, 0, 59)
+        hour_list = parse_field(hour_str, 0, 23)
+        dom_list = parse_field(dom_str, 1, 31)
+        month_list = parse_field(month_str, 1, 12)
+        dow_list = parse_field(dow_str, 0, 6)
+
+        # Start searching
+        dt = after.replace(second=0, microsecond=0)
+        if dt <= after:
+            dt += timedelta(minutes=1)
+        
+        while True:
+            # Cron logic: 
+            # If both DOM and DOW are specified (not *), match either.
+            # If only one is specified, match that one.
+            # If neither is specified, match both (always true).
+            
+            # Check minute
+            if dt.minute not in min_list:
+                dt += timedelta(minutes=1)
+                continue
+            
+            # Check hour
+            if dt.hour not in hour_list:
+                dt += timedelta(hours=1)
+                continue
+                
+            # Check month
+            if dt.month not in month_list:
+                # Jump to next month
+                # To avoid complexity, just jump 1 day and let the loop progress
+                # However, jumping 32 days is faster.
+                # But wait, adding 1 day is always safe and eventually reaches the next month.
+                dt += timedelta(days=1)
+                continue
+            
+            # Check DOM / DOW
+            # dt.weekday() is 0=Mon...6=Sun. 
+            # Cron DOW is 0=Sun...6=Sat.
+            # conversion: (dt.weekday() + 1) % 7
+            dt_dow = (dt.weekday() + 1) % 7
+            
+            is_dom_star = (dom_str == '*')
+            is_dow_star = (dow_str == '*')
+            
+            match = False
+            if is_dom_star and is_dow_star:
+                match = True
+            elif is_dom_star:
+                match = (dt_dow in dow_list)
+            elif is_dow_star:
+                match = (dt.day in dom_list)
+            else:
+                match = (dt.day in dom_list) or (dt_dow in dow_list)
+            
+            if not match:
+                dt += timedelta(days=1)
+                continue
+            
+            return dt
+    ```
+
+    Wait, `dt += timedelta(hours=1)` might not be the most efficient if the next `hour` is much later, but it is *correct*.
+    Actually, if `dt.hour` is 10 and `hour_list` is `{15, 16}`, `dt += timedelta(hours=1)` will eventually reach 15.
+    This is correct and simple.
+
+    Is there any risk of infinite loop?
+    - `min` jump: `dt` always increases.
+    - `hour` jump: `dt` always increases.
+    - `month` jump: `dt` always increases.
+    - `dom/dow` jump: `dt` always increases.
+    The only way to loop infinitely is if the `while` loop never hits a `return`. But since `dt` always increases, it must eventually hit a valid time or exceed any reasonable bounds.
+
+    One detail: `parse_field` for `dom_str` when `dom_str` is `*`.
+    `dom_list` will be `{1, 2, ..., 31}`.
+    `is_dom_star` is `True`.
+    This works.
+
+    One more check on `dom_str == '*'`:
+    The condition `is_dom_star = (dom_str == '*')` is correct because the user input `*` is what defines it as "not restricted".
+
+    Wait, what if the input is `min hour dom month dow`?
+    The prompt says "5-field cron expression: minute hour day-of-month month day-of-week".
+    So `expr.split()` will give 5 parts.
+
+    Wait, one more check on the logic:
+    If `dom_str` is `1` and `dow_str` is `*`.
+    `is_dom_star` is `False`.
+    `is_dow_star` is `True`.
+    `match = (dt.day in dom_list)`
+    `dt.day in [1]`? Yes, if it's the 1st.
+    Correct.
+
+    If `dom_str` is `1` and `dow_str` is `1`.
+    `is_dom_star` is `False`.
+    `is_dow_star` is `False`.
+    `match = (dt.day in dom_list) or (dt_dow in dow_list)`
+    Match if day is 1st OR it's a Monday. Correct.
+
+    ```python
+    dt = after.replace(second=0, microsecond=0)
+    if dt <= after:
+        dt += timedelta(minutes=1)
+    ```
+    Example: `after` = `10:00:00`.
+    `dt` = `10:00:00`.
+    `dt <= after` is true.
+    `dt` = `10:01:00`. (Strictly later).
+    Example: `after` = `10:00:01`.
+    `dt` = `10:00:00`.
+    `dt <= after` is true.
+    `dt` = `10:01:00`. (Strictly later).
+    Example: `after` = `09:59:59`.
+    `dt` = `09:59:00`.
+    `dt <= after` is true.
+    `dt` = `09:59:00` + 1 min = `10:00:00`. (Strictly later).
+    Wait, `09:59:59` is `after`. `10:00:00` is strictly later.
+    Example: `after` = `10:00:00`.
+    `dt` = `10:00:00`.
+    Wait, if `after` is `10:00:00`, and the cron matches `10:00:00`, the next run is `10:00:00`? No, "strictly later than `after`".
+    So if `after` is `10:00:00`, the next match must be at least `10:00:01`.
+    My logic:
+    `dt = 10:00:00`
+    `dt <= 10:00:00` is true.
+    `dt = 10:01:00`.
+    Wait, what if the next match is `10:01:00`? It returns `10:01:00`. Correct.
+    What if the next match is `10:00:00`? It's not strictly later than `10:00:00`, so `dt` becomes `10:01:00`.
+    So it will skip `10:00:00`. This is correct.
+
+    Wait, one more: `after` = `09:59:59`.
+    `dt` = `09:59:00`.
+    `dt <= 09:59:59` is true.
+    `dt` = `10:00:00`.
+    If `10:00:00` matches cron, it returns `10:00:00`.
+    Is `10:00:00` strictly later than `09:59:59`? Yes.
+    So the logic holds.
+=== ANSWER ===
+```python
+from datetime import datetime, timedelta
+
+def next_run(expr: str, after: datetime) -> datetime:
+    """
+    Returns the first instant strictly later than `after` (with seconds at zero) 
+    that matches a 5-field cron expression.
+    """
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("Cron expression must have 5 fields.")
+    
+    min_str, hour_str, dom_str, month_str, dow_str = fields
+
+    def parse_field(field_str, min_val, max_val):
+        if field_str == '*':
+            return set(range(min_val, max_val + 1))
+        
+        values = set()
+        parts = field_str.split(',')
+        for part in parts:
+            if '/' in part:
+                range_part, step_part = part.split('/')
+                step = int(step_part)
+                if range_part == '*':
+                    values.update(range(min_val, max_val + 1, step))
+                else:
+                    start, end = map(int, range_part.split('-'))
+                    values.update(range(start, end + 1, step))
+            elif '-' in part:
+                start, end = map(int, part.split('-'))
+                values.update(range(start, end + 1))
+            else:
+                values.add(int(part))
+        return values
+
+    min_list = parse_field(min_str, 0, 59)
+    hour_list = parse_field(hour_str, 0, 23)
+    dom_list = parse_field(dom_str, 1, 31)
+    month_list = parse_field(month_str, 1, 12)
+    dow_list = parse_field(dow_str, 0, 6)
+
+    # Standardize 'after' to the floor of the current second
+    # then ensure we start searching from a point strictly later than 'after'.
+    dt = after.replace(second=0, microsecond=0)
+    if dt <= after:
+        dt += timedelta(minutes=1)
+    
+    while True:
+        # Check basic fields
+        if dt.minute not in min_list:
+            dt += timedelta(minutes=1)
+            continue
+        
+        if dt.hour not in hour_list:
+            dt += timedelta(hours=1)
+            continue
+            
+        if dt.month not in month_list:
+            # Jumping by 1 day is safe as it will eventually hit the next valid month
+            dt += timedelta(days=1)
+            continue
+        
+        # Cron Day-of-Month / Day-of-Week logic:
+        # If both are restricted (not *), matching either is enough.
+        # If only one is restricted, that one must match.
+        # If neither is restricted, it matches.
+        dt_dow = (dt.weekday() + 1) % 7  # Python 0=Mon..6=Sun -> Cron 0=Sun..6=Sat
+        
+        is_dom_star = (dom_str == '*')
+        is_dow_star = (dow_str == '*')
+        
+        match = False
+        if is_dom_star and is_dow_star:
+            match = True
+        elif is_dom_star:
+            match = (dt_dow in dow_list)
+        elif is_dow_star:
+            match = (dt.day in dom_list)
+        else:
+            match = (dt.day in dom_list) or (dt_dow in dow_list)
+            
+        if not match:
+            dt += timedelta(days=1)
+            continue
+        
+        return dt
+```

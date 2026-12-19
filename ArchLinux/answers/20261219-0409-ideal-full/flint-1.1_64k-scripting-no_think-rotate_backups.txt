@@ -1,0 +1,18 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+shopt -s nullglob
+files=(backups/backup-*.tar)
+# Keep only the three most recent by date
+if [ ${#files[@]} -gt 3 ]; then
+    # Sort by date portion (YYYY-MM-DD) descending, keep first 3
+    newest=$(printf '%s\n' "${files[@]}" | sort -r | head -n 3)
+    for f in "${files[@]}"; do
+        if [[ " $newest " != *" $f "* ]]; then
+            rm -f "$f"
+        fi
+    done
+fi
+```

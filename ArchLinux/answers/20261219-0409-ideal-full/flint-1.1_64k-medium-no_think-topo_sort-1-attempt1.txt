@@ -1,0 +1,190 @@
+=== REASONING ===
+
+=== ANSWER ===
+We need to write a Python function topo_sort that takes a dict mapping task to list of dependencies (tasks it depends on). Dependencies may not appear as keys, meaning some tasks might be mentioned only as dependencies and not have their own entry. We need to return all tasks in a valid topological order, with the tie-breaking rule: among tasks that are available (i.e., all dependencies satisfied), pick the alphabetically smallest.
+
+Also raise ValueError if there is a cycle.
+
+We need to produce only the Python code in a single block.
+
+We'll implement using Kahn's algorithm (BFS) or DFS. Since we need lexicographically smallest order at each step, we can use a min-heap to always pop the smallest available task.
+
+Steps:
+1. Determine the set of all tasks: keys + any dependencies (values). Because dependencies might not be keys.
+2. Build adjacency: for each task, we need to know its dependencies (predecessors). Actually, the task depends on those tasks, so those are prerequisites. So we need to ensure that for each task, all its dependencies are done before it. We can represent edges from dependency to task (i.e., task depends on dep). So we need indegree for each task: number of dependencies (unique? probably count duplicates? We'll treat as set to avoid duplicate counting, but since it's list, could have duplicates; we can deduplicate by converting to set or count unique? Typically dependencies are unique, but to be safe, we can use set for each task to avoid duplicate indegree counting. The problem says "list of tasks it depends on", could have duplicates? Probably not, but we can handle by using set for uniqueness.
+3. We'll collect all tasks: from keys and from values.
+4. For each task, we compute its dependency set: deps[task] might be missing, so default to empty set.
+5. Compute indegree: for each task, indegree[task] = number of unique dependencies that are in the set of all tasks? Actually, if a dependency is not in all_tasks (i.e., it's not defined anywhere?), but it's a dependency of some task, then it must be included. So all dependencies are tasks as well. So we can just take all tasks as union of keys and all values.
+6. We'll create adjacency: for each task t, for each dep in deps[t] (unique), add edge dep -> t (i.e., t depends on dep, so dep must come before t). So adjacency[dep].append(t). Also indegree[t]++.
+7. Then we initialize min-heap with tasks that have indegree 0.
+8. While heap not empty: pop smallest, add to result, for each neighbor (tasks that depend on it), decrement indegree, if becomes 0, push to heap.
+9. If result length != number of tasks, then cycle -> raise ValueError.
+
+We must handle tasks that are not keys: they might have dependencies? But if they are not keys, they have no dependencies (since deps dict doesn't have them). So they are just tasks with no dependencies.
+
+Edge case: if a task has dependencies that are not defined anywhere? But we collect all tasks from values, so those dependencies are tasks. So they are in all_tasks.
+
+Implementation details:
+- Use set to collect all tasks.
+- For each task in all_tasks, get deps_set = set(deps.get(task, [])).
+- For indegree, we need to count unique deps for each task.
+- For adjacency, we need to map dep -> list of tasks that depend on it. We can create adjacency dict with lists.
+
+We'll also ensure we don't add duplicates to adjacency (since a task may have same dep multiple times, but we deduplicate deps_set, so each dep appears once per task, so no duplicates in adjacency).
+
+Now, code.
+
+We'll write function topo_sort(deps: dict[str, list[str]]) -> list[str].
+
+We'll import heapq.
+
+Potential pitfalls: tasks not in deps keys but appear as values: they are in all_tasks. Their indegree is 0.
+
+Implementation:
+
+def topo_sort(deps):
+    import heapq
+    # collect all tasks
+    tasks = set(deps.keys())
+    for dep_list in deps.values():
+        for d in dep_list:
+            tasks.add(d)
+    # build indegree and adjacency
+    indegree = {task: 0 for task in tasks}
+    adj = {task: [] for task in tasks}
+    # for each task, compute deps set
+    for task in tasks:
+        # get deps for task (if not present, empty)
+        dep_list = deps.get(task, [])
+        # deduplicate
+        unique_deps = set(dep_list)
+        for dep in unique_deps:
+            # edge dep -> task
+            adj[dep].append(task)
+            indegree[task] += 1
+    # initialize heap with indegree 0
+    heap = [task for task in tasks if indegree[task] == 0]
+    heapq.heapify(heap)
+    result = []
+    while heap:
+        node = heapq.heappop(heap)
+        result.append(node)
+        for neighbor in adj[node]:
+            indegree[neighbor] -= 1
+            if indegree[neighbor] == 0:
+                heapq.heappush(heap, neighbor)
+    if len(result) != len(tasks):
+        raise ValueError("Cycle detected")
+    return result
+
+We should check if any task might not have indegree entry? All tasks have indegree initialized.
+
+Potential issue: if a task appears as a dependency but not as a key, and it has no dependencies, indegree 0. That's fine.
+
+We also need to ensure that we don't add a task to heap multiple times. Since we only push when indegree becomes 0, and we only push each once because we only decrement when we process a node and after decrement, if indegree becomes 0 we push. But if a task has multiple dependencies, it will become 0 only after all dependencies are processed. So no duplicates.
+
+Edge case: self-dependency? If a task lists itself as a dependency, that's a cycle. Our algorithm: indegree will count self as a dep, but it will never become 0 because we never process it? Actually, self-dependency: for task t, dep list includes t. Then we add edge t->t, indegree[t]++ (from 0 to 1). When we pop nodes with indegree 0, t won't be there. So result length less than tasks -> cycle. Good.
+
+We need to ensure that if a task has no dependencies but is not in keys, it's indegree 0 and will be in heap.
+
+Let's test with simple example: deps = {"a": ["b"], "b": []} -> tasks = {"a","b"}; for a, unique deps = {"b"} => indegree[a]=1, adj[b].append(a). b indegree 0. heap starts with b. pop b, result [b], then decrement indegree[a] to 0, push a, pop a -> result [b,a]. Good.
+
+What about deps = {"a": ["b","c"], "b": ["c"]}? tasks: a,b,c. c indegree 0? Actually, c has no deps (since it's not a key). So indegree[c]=0. b depends on c => indegree[b]=1. a depends on b,c => indegree[a]=2. adj: c->b, c->a, b->a. Start heap: c (indegree 0). pop c, then neighbors b and a? b indegree 0? b had indegree 1, after c processed, b indegree becomes 0 -> push b. a indegree after c processed: from 2 to 1. heap now [b]. pop b, then neighbor a: indegree a becomes 0 -> push a. pop a. order: c,b,a. That is valid: c before b, c before a, b before a. Alphabetically smallest at each step: available initially only c (since b and a have dependencies). So c, then b, then a.
+
+We need to ensure that we pick smallest among available. With heap it's correct.
+
+Now, produce the code only.
+
+We'll write:
+
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    # collect all tasks
+    tasks = set(deps.keys())
+    for dep_list in deps.values():
+        for d in dep_list:
+            tasks.add(d)
+    
+    # indegree and adjacency
+    indegree = {task: 0 for task in tasks}
+    adj = {task: [] for task in tasks}
+    
+    for task in tasks:
+        dep_list = deps.get(task, [])
+        # deduplicate dependencies
+        unique_deps = set(dep_list)
+        for dep in unique_deps:
+            adj[dep].append(task)
+            indegree[task] += 1
+    
+    # min-heap of tasks with indegree 0
+    heap = [task for task in tasks if indegree[task] == 0]
+    heapq.heapify(heap)
+    result = []
+    
+    while heap:
+        node = heapq.heappop(heap)
+        result.append(node)
+        for neighbor in adj[node]:
+            indegree[neighbor] -= 1
+            if indegree[neighbor] == 0:
+                heapq.heappush(heap, neighbor)
+    
+    if len(result) != len(tasks):
+        raise ValueError("Cycle detected")
+    
+    return result
+```
+
+We should consider if tasks may include duplicates in dep_list. Using set handles it.
+
+We must ensure that we don't add duplicate edges: if a task has same dep multiple times, unique_deps ensures only once.
+
+Edge case: a task might have a dependency that is not in tasks? But we added all deps to tasks, so it's fine.
+
+Now, the answer should be only the code block. We'll output that.
+
+But we need to ensure we follow the instruction: "Return only the Python code in a single block." So we output the code block.
+
+I'll produce the code.</think>```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    # Collect all tasks (keys + any dependency mentioned)
+    tasks = set(deps.keys())
+    for dep_list in deps.values():
+        for d in dep_list:
+            tasks.add(d)
+
+    # Initialize indegree and adjacency
+    indegree = {task: 0 for task in tasks}
+    adj = {task: [] for task in tasks}
+
+    # Build graph: for each task, its unique dependencies
+    for task in tasks:
+        dep_list = deps.get(task, [])
+        unique_deps = set(dep_list)  # deduplicate
+        for dep in unique_deps:
+            adj[dep].append(task)
+            indegree[task] += 1
+
+    # Min-heap of tasks with indegree 0
+    heap = [task for task in tasks if indegree[task] == 0]
+    heapq.heapify(heap)
+    result = []
+
+    while heap:
+        node = heapq.heappop(heap)
+        result.append(node)
+        for neighbor in adj[node]:
+            indegree[neighbor] -= 1
+            if indegree[neighbor] == 0:
+                heapq.heappush(heap, neighbor)
+
+    if len(result) != len(tasks):
+        raise ValueError("Cycle detected")
+
+    return result
+```

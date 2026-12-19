@@ -1,0 +1,3840 @@
+{
+ "run": "20261219-0409-ideal-full",
+ "env": {
+  "date": "2026-12-19 04:09",
+  "system": "Linux-7.3.9-arch1-1-x86_64-with-glibc2.44",
+  "python": "3.14.10",
+  "bench_version": "5.4",
+  "ollama": "0.40.23",
+  "opencode": "opencode v2.6.3",
+  "scenario": "ideal",
+  "level": "full",
+  "watts_declared": 130,
+  "thermal_profile_declared": null,
+  "plugged_in": true,
+  "battery_pct": 100,
+  "ram_free_gb": 27.7,
+  "apps_gb": {},
+  "gpu": "NVIDIA RTX 2000 Ada Generation Laptop GPU",
+  "gpu_limit_w": 35.0,
+  "gpu_limit_max_w": 45.0,
+  "gpu_memory_mb": 8188.0,
+  "sections": [
+   "agent",
+   "context",
+   "medium",
+   "scripting",
+   "simple",
+   "speed",
+   "technical",
+   "tools"
+  ],
+  "sandbox": "bwrap",
+  "thinking_modes": true,
+  "reps": 3,
+  "reps_simple": 1,
+  "reps_speed": 3,
+  "reps_agent": 2,
+  "timeout_s": 900,
+  "smoke": false
+ },
+ "warnings": [],
+ "models": {
+  "nemotron-3.5-bolt:e4b-64k": {
+   "warnings": [],
+   "reps": 3,
+   "load_s": 7.5,
+   "loaded_size_gb": 1.1,
+   "on_gpu_gb": 1.1,
+   "gpu_pct": 100,
+   "model_context": 65536,
+   "ram_before_gb": 27.7,
+   "ram_loaded_gb": 23.8,
+   "ollama_ram_gb": 4.4,
+   "speed": {
+    "burst_tok_s": 75.1,
+    "bursts": [
+     77.4,
+     75.1,
+     74.9
+    ],
+    "sustained_tok_s": 79.4,
+    "sustained_min": 76.8,
+    "sustained_max": 81.6,
+    "sustained_start_tok_s": 79.3,
+    "sustained_end_tok_s": 77.2,
+    "sustained": [
+     {
+      "tok_s": 81.6,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 85.6,
+      "end": 77.2
+     },
+     {
+      "tok_s": 76.8,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 79.3,
+      "end": 74.0
+     },
+     {
+      "tok_s": 79.4,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 78.5,
+      "end": 80.0
+     }
+    ],
+    "read_tokens": 12728,
+    "read_tok_s": 2106.0,
+    "read_s": 6.0
+   },
+   "context": [
+    {
+     "target": 30000,
+     "tokens": 30467,
+     "read_tok_s": 1817.6,
+     "read_s": 16.8,
+     "gen_tok_s": 61.6,
+     "ok": true,
+     "recalled": 3,
+     "timed_out": false,
+     "truncated": false
+    },
+    {
+     "target": 50000,
+     "tokens": 52880,
+     "read_tok_s": 1552.0,
+     "read_s": 34.1,
+     "gen_tok_s": 56.5,
+     "ok": true,
+     "recalled": 3,
+     "timed_out": false,
+     "truncated": false
+    }
+   ],
+   "technical": {
+    "no_think": {
+     "passed": 32,
+     "of": 39,
+     "timed_out": 0,
+     "seconds": 8.1,
+     "tokens": 405,
+     "detail": [
+      {
+       "question": "tar_xz",
+       "ok": true,
+       "answer": "-J"
+      },
+      {
+       "question": "tar_extract_dir",
+       "ok": true,
+       "answer": "tar -xf archive.tar -C /srv/data"
+      },
+      {
+       "question": "ports",
+       "ok": true,
+       "answer": "22,443,161,3389,5432"
+      },
+      {
+       "question": "chmod_octal",
+       "ok": true,
+       "answer": "750"
+      },
+      {
+       "question": "umask",
+       "ok": false,
+       "answer": "0666"
+      },
+      {
+       "question": "cidr_hosts",
+       "ok": true,
+       "answer": "62"
+      },
+      {
+       "question": "cidr_network",
+       "ok": false,
+       "answer": "network address: 192.168.32.0\nbroadcast address: 192.168.47.255"
+      },
+      {
+       "question": "raid5",
+       "ok": true,
+       "answer": "12"
+      },
+      {
+       "question": "kill_default",
+       "ok": true,
+       "answer": "SIGTERM 15"
+      },
+      {
+       "question": "exit_127",
+       "ok": false,
+       "answer": "127"
+      },
+      {
+       "question": "cron_count",
+       "ok": false,
+       "answer": "7"
+      },
+      {
+       "question": "journal_unit",
+       "ok": true,
+       "answer": "journalctl -u nginx.service -b"
+      },
+      {
+       "question": "systemd_enable_now",
+       "ok": false,
+       "answer": "systemctl enable sshd && systemctl start sshd"
+      },
+      {
+       "question": "git_soft_reset",
+       "ok": true,
+       "answer": "git reset --soft HEAD~1"
+      },
+      {
+       "question": "ssh_forward",
+       "ok": true,
+       "answer": "ssh -L 8080:localhost:80 admin@srv1"
+      },
+      {
+       "question": "find_big_recent",
+       "ok": true,
+       "answer": "find /var -type f -size +100M -mtime -7"
+      },
+      {
+       "question": "sed_delete_lines",
+       "ok": true,
+       "answer": "sed -i '5,10d' file.txt"
+      },
+      {
+       "question": "svn_verify",
+       "ok": true,
+       "answer": "svnadmin verify"
+      },
+      {
+       "question": "resize_ext4",
+       "ok": true,
+       "answer": "resize2fs /dev/mapper/vg-lv"
+      },
+      {
+       "question": "http_502",
+       "ok": true,
+       "answer": "Bad Gateway"
+      },
+      {
+       "question": "ps_listening",
+       "ok": true,
+       "answer": "Get-NetTCPConnection -State Listen"
+      },
+      {
+       "question": "grub_root_shell",
+       "ok": true,
+       "answer": "init=/bin/bash"
+      },
+      {
+       "question": "dig_mx",
+       "ok": true,
+       "answer": "dig @9.9.9.9 example.org MX"
+      },
+      {
+       "question": "ip_default_route",
+       "ok": true,
+       "answer": "ip route add default via 10.0.0.1"
+      },
+      {
+       "question": "win_service_status",
+       "ok": true,
+       "answer": "Get-Service -Name Spooler"
+      },
+      {
+       "question": "win_top_memory",
+       "ok": true,
+       "answer": "Get-Process | Sort-Object -Property WS -Descending | Select-Object -First 5"
+      },
+      {
+       "question": "win_execution_policy",
+       "ok": true,
+       "answer": "Get-ExecutionPolicy"
+      },
+      {
+       "question": "win_test_port",
+       "ok": true,
+       "answer": "Test-NetConnection -ComputerName srv1 -Port 443"
+      },
+      {
+       "question": "win_remote_command",
+       "ok": true,
+       "answer": "Invoke-Command"
+      },
+      {
+       "question": "win_winrm_port",
+       "ok": true,
+       "answer": "5985"
+      },
+      {
+       "question": "win_ad_unlock",
+       "ok": true,
+       "answer": "Unlock-ADAccount"
+      },
+      {
+       "question": "win_icacls_modify",
+       "ok": false,
+       "answer": "icacls C:\\Data /grant CORP\\ana:M /t"
+      },
+      {
+       "question": "win_event_log",
+       "ok": true,
+       "answer": "Get-WinEvent -LogName System -MaxEvents 20 | Sort-Object TimeCreated -Descending | Select-Object -First 20"
+      },
+      {
+       "question": "win_robocopy_mirror",
+       "ok": true,
+       "answer": "/MIR"
+      },
+      {
+       "question": "win_sfc",
+       "ok": true,
+       "answer": "sfc /scannow"
+      },
+      {
+       "question": "win_ps_version",
+       "ok": true,
+       "answer": "$PSVersionTable.PSVersion"
+      },
+      {
+       "question": "win_flush_dns",
+       "ok": true,
+       "answer": "ipconfig /flushdns"
+      },
+      {
+       "question": "win_ps5_ternary",
+       "ok": true,
+       "answer": "no"
+      },
+      {
+       "question": "win_csv_filter",
+       "ok": false,
+       "answer": "Get-Content users.csv | Where-Object { $_.Department -eq \"IT\" }"
+      }
+     ]
+    },
+    "thinking": {
+     "passed": 33,
+     "of": 39,
+     "timed_out": 0,
+     "seconds": 71.1,
+     "tokens": 7385,
+     "detail": [
+      {
+       "question": "tar_xz",
+       "ok": true,
+       "answer": "J"
+      },
+      {
+       "question": "tar_extract_dir",
+       "ok": true,
+       "answer": "tar -xf archive.tar -C /srv/data"
+      },
+      {
+       "question": "ports",
+       "ok": true,
+       "answer": "22,443,161,3389,5432"
+      },
+      {
+       "question": "chmod_octal",
+       "ok": true,
+       "answer": "750"
+      },
+      {
+       "question": "umask",
+       "ok": true,
+       "answer": "640"
+      },
+      {
+       "question": "cidr_hosts",
+       "ok": true,
+       "answer": "62"
+      },
+      {
+       "question": "cidr_network",
+       "ok": false,
+       "answer": "192.168.32.0 192.168.47.255"
+      },
+      {
+       "question": "raid5",
+       "ok": true,
+       "answer": "12 TB"
+      },
+      {
+       "question": "kill_default",
+       "ok": false,
+       "answer": "15"
+      },
+      {
+       "question": "exit_127",
+       "ok": true,
+       "answer": "command not found"
+      },
+      {
+       "question": "cron_count",
+       "ok": true,
+       "answer": "36"
+      },
+      {
+       "question": "journal_unit",
+       "ok": true,
+       "answer": "journalctl -u nginx.service -b"
+      },
+      {
+       "question": "systemd_enable_now",
+       "ok": false,
+       "answer": "systemctl enable sshd && systemctl start sshd"
+      },
+      {
+       "question": "git_soft_reset",
+       "ok": true,
+       "answer": "git reset --soft HEAD^"
+      },
+      {
+       "question": "ssh_forward",
+       "ok": true,
+       "answer": "ssh -L 8080:127.0.0.1:80 admin@srv1"
+      },
+      {
+       "question": "find_big_recent",
+       "ok": true,
+       "answer": "find /var -type f -size +100M -mtime -7"
+      },
+      {
+       "question": "sed_delete_lines",
+       "ok": true,
+       "answer": "gsed -i '5,10d' file.txt"
+      },
+      {
+       "question": "svn_verify",
+       "ok": true,
+       "answer": "verify"
+      },
+      {
+       "question": "resize_ext4",
+       "ok": true,
+       "answer": "resize2fs"
+      },
+      {
+       "question": "http_502",
+       "ok": true,
+       "answer": "Bad Gateway"
+      },
+      {
+       "question": "ps_listening",
+       "ok": false,
+       "answer": "Listen"
+      },
+      {
+       "question": "grub_root_shell",
+       "ok": true,
+       "answer": "init=/bin/bash"
+      },
+      {
+       "question": "dig_mx",
+       "ok": true,
+       "answer": "dig @9.9.9.9 example.org MX"
+      },
+      {
+       "question": "ip_default_route",
+       "ok": true,
+       "answer": "ip route add default via 10.0.0.1"
+      },
+      {
+       "question": "win_service_status",
+       "ok": true,
+       "answer": "Get-Service -Name Spooler"
+      },
+      {
+       "question": "win_top_memory",
+       "ok": true,
+       "answer": "Get-Process | Sort-Object WorkingSet -Descending | Select-Object -First 5 | Format-Table ProcessName, WorkingSet"
+      },
+      {
+       "question": "win_execution_policy",
+       "ok": true,
+       "answer": "Get-ExecutionPolicy"
+      },
+      {
+       "question": "win_test_port",
+       "ok": true,
+       "answer": "Test-NetConnection -ComputerName srv1 -Port 443"
+      },
+      {
+       "question": "win_remote_command",
+       "ok": true,
+       "answer": "Invoke-Command"
+      },
+      {
+       "question": "win_winrm_port",
+       "ok": true,
+       "answer": "5985"
+      },
+      {
+       "question": "win_ad_unlock",
+       "ok": true,
+       "answer": "Unlock-ADAccount"
+      },
+      {
+       "question": "win_icacls_modify",
+       "ok": false,
+       "answer": "icacls \"C:\\Data\" /grant CORP\\ana:M /T"
+      },
+      {
+       "question": "win_event_log",
+       "ok": false,
+       "answer": "Get-WinEvent -LogName System | Select-Object -First 20 | Sort-Object -Property TimeCreated -Descending"
+      },
+      {
+       "question": "win_robocopy_mirror",
+       "ok": true,
+       "answer": "/mir"
+      },
+      {
+       "question": "win_sfc",
+       "ok": true,
+       "answer": "sfc /scannow"
+      },
+      {
+       "question": "win_ps_version",
+       "ok": true,
+       "answer": "$PSVersionTable.PSVersion"
+      },
+      {
+       "question": "win_flush_dns",
+       "ok": true,
+       "answer": "ipconfig /flushdns"
+      },
+      {
+       "question": "win_ps5_ternary",
+       "ok": true,
+       "answer": "no"
+      },
+      {
+       "question": "win_csv_filter",
+       "ok": true,
+       "answer": "Import-Csv users.csv | Where-Object { Department -eq 'IT' }"
+      }
+     ]
+    }
+   },
+   "scripting": {
+    "no_think": {
+     "passed": 4,
+     "of": 6,
+     "no_answer": 0,
+     "timed_out": 0,
+     "seconds": 17.3,
+     "tokens": 1413,
+     "detail": [
+      {
+       "task": "rename_ext",
+       "ok": false,
+       "seconds": 3.2,
+       "tokens": 276,
+       "result": "exit 0: Skipped '' (Odd file) Renamed 'my photo.jpeg' to 'my photo.jpg' (Even file)"
+      },
+      {
+       "task": "log_top",
+       "ok": true,
+       "seconds": 0.6,
+       "tokens": 41,
+       "result": "exit 0: 5 10.0.0.1 3 10.0.0.7 2 10.0.0.3"
+      },
+      {
+       "task": "rotate_backups",
+       "ok": true,
+       "seconds": 3.6,
+       "tokens": 329,
+       "result": "exit 0: Found 6 backups. Keeping the 3 most recent. Deleting 3 oldest backups. Deleted: backups/backup-2025-12-30.tar Deleted: backups/backup-2026-01-05.tar D"
+      },
+      {
+       "task": "csv_totals",
+       "ok": true,
+       "seconds": 1.0,
+       "tokens": 55,
+       "result": "exit 0: dev 4500 ops 2500 qa 1800"
+      },
+      {
+       "task": "find_duplicates",
+       "ok": false,
+       "seconds": 7.6,
+       "tokens": 566,
+       "result": "exit 2: awk: cmd. line:23: (END OF FILE) awk: cmd. line:23: ^ source files / command-line arguments must contain complete functions or rules script.sh: line 3"
+      },
+      {
+       "task": "check_args",
+       "ok": true,
+       "seconds": 1.3,
+       "tokens": 146,
+       "result": "exit 2: usage: script.sh DIR | exit 3:  | exit 0: 2"
+      }
+     ]
+    },
+    "thinking": {
+     "passed": 4,
+     "of": 6,
+     "no_answer": 0,
+     "timed_out": 0,
+     "seconds": 43.1,
+     "tokens": 4404,
+     "detail": [
+      {
+       "task": "rename_ext",
+       "ok": false,
+       "seconds": 6.1,
+       "tokens": 579,
+       "result": "exit 0: Skipped (file 1): my photo.jpeg Renamed: a.jpeg -> a.jpg"
+      },
+      {
+       "task": "log_top",
+       "ok": true,
+       "seconds": 3.5,
+       "tokens": 447,
+       "result": "exit 0: 5 10.0.0.1 3 10.0.0.7 2 10.0.0.3"
+      },
+      {
+       "task": "rotate_backups",
+       "ok": true,
+       "seconds": 7.3,
+       "tokens": 656,
+       "result": "exit 0: "
+      },
+      {
+       "task": "csv_totals",
+       "ok": true,
+       "seconds": 3.9,
+       "tokens": 374,
+       "result": "exit 0: dev 4500 ops 2500 qa 1800"
+      },
+      {
+       "task": "find_duplicates",
+       "ok": false,
+       "seconds": 17.4,
+       "tokens": 1877,
+       "result": "exit 0: ./a.txt ./a.txt ./sub/b.txt ./sub/d.txt ./sub/d.txt ./c.txt ./c.txt ./e.txt"
+      },
+      {
+       "task": "check_args",
+       "ok": true,
+       "seconds": 4.9,
+       "tokens": 471,
+       "result": "exit 2: usage: script.sh DIR | exit 3:  | exit 0: 2"
+      }
+     ]
+    }
+   },
+   "simple": {
+    "no_think": {
+     "first": 5,
+     "retry": 0,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 5,
+     "seconds": 8.8,
+     "tokens": 1195,
+     "detail": [
+      {
+       "task": "parse_duration",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 2.8,
+       "tokens": 333,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "merge_intervals",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 0.9,
+       "tokens": 162,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "to_snake_case",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 2.6,
+       "tokens": 333,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "top_k_words",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 1.7,
+       "tokens": 229,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "is_valid_ipv4",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 0.8,
+       "tokens": 138,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    },
+    "thinking": {
+     "first": 5,
+     "retry": 0,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 5,
+     "seconds": 29.2,
+     "tokens": 3686,
+     "detail": [
+      {
+       "task": "parse_duration",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 3.7,
+       "tokens": 535,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "merge_intervals",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 5.2,
+       "tokens": 690,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "to_snake_case",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 12.9,
+       "tokens": 1474,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "top_k_words",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 3.1,
+       "tokens": 454,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "is_valid_ipv4",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 4.3,
+       "tokens": 533,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    }
+   },
+   "medium": {
+    "no_think": {
+     "first": 8,
+     "retry": 2,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 18,
+     "seconds": 265.2,
+     "tokens": 34329,
+     "detail": [
+      {
+       "task": "expression_eval",
+       "rep": 0,
+       "status": "FAIL",
+       "seconds": 29.9,
+       "tokens": 3512,
+       "error": "           ~~~~~~~~^^^^^^^\n  File \"/work/t.py\", line 65, in evaluate\n    raise ValueError(\"Adjacent operators\")\nValueError: Adjacent operators",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 1,
+       "status": "FAIL",
+       "seconds": 23.5,
+       "tokens": 3096,
+       "error": "    result = evaluate_rpn(rpn)\n  File \"/work/t.py\", line 111, in evaluate_rpn\n    raise ValueError(\"Invalid expression: insufficient operands\")\nValueError: Invalid expression: insufficient operands",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 2,
+       "status": "FAIL",
+       "seconds": 29.7,
+       "tokens": 3471,
+       "error": "  File \"/work/t.py\", line 155, in <module>\n    assert evaluate(\"-(2+3)*-4\") == 20\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 0,
+       "status": "OK after retry",
+       "seconds": 8.2,
+       "tokens": 1349,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 4.2,
+       "tokens": 606,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 13.6,
+       "tokens": 1989,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 4.3,
+       "tokens": 561,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 11.6,
+       "tokens": 1357,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 4.0,
+       "tokens": 527,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 0,
+       "status": "FAIL",
+       "seconds": 17.3,
+       "tokens": 2229,
+       "error": "  File \"/work/t.py\", line 114, in <module>\n    assert compare_versions(\"1.0.0-alpha\", \"1.0.0\") == -1\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 8.4,
+       "tokens": 1146,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 9.4,
+       "tokens": 1243,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 0,
+       "status": "FAIL",
+       "seconds": 7.5,
+       "tokens": 1190,
+       "error": "  File \"/work/t.py\", line 68, in <module>\n    assert justify([\"What\",\"must\",\"be\",\"acknowledgment\",\"shall\",\"be\"], 16) == [\"What   must   be\", \"acknowledgment  \", \"shall be        \"]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 1,
+       "status": "OK after retry",
+       "seconds": 14.4,
+       "tokens": 2015,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 5.4,
+       "tokens": 682,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 0,
+       "status": "FAIL",
+       "seconds": 22.9,
+       "tokens": 2850,
+       "error": "                         ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/work/t.py\", line 48, in parse_cron_field\n    raise ValueError(f\"Invalid value in cron field: {expr}\")\nValueError: Invalid value in cron field: */15",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 1,
+       "status": "FAIL",
+       "seconds": 24.1,
+       "tokens": 3183,
+       "error": "  File \"/work/t.py\", line 23, in parse_cron_field\n    range_parts.append((int(part), int(part)))\n                        ~~~^^^^^^\nValueError: invalid literal for int() with base 10: '*'",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 2,
+       "status": "FAIL",
+       "seconds": 26.8,
+       "tokens": 3323,
+       "error": "File \"/work/t.py\", line 47\n    elif '-' in part:\nSyntaxError: expected 'except' or 'finally' block",
+       "stray_symbols": false
+      }
+     ]
+    },
+    "thinking": {
+     "first": 8,
+     "retry": 3,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 18,
+     "seconds": 538.0,
+     "tokens": 61129,
+     "detail": [
+      {
+       "task": "expression_eval",
+       "rep": 0,
+       "status": "FAIL",
+       "seconds": 54.2,
+       "tokens": 5719,
+       "error": "File \"/work/t.py\", line 113\n    elif token in ('+', '-', '*', '/'):\n    ^^^^\nSyntaxError: expected 'except' or 'finally' block",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 1,
+       "status": "FAIL",
+       "seconds": 63.0,
+       "tokens": 6256,
+       "error": "           ~~~~~~~~^^^^^^^\n  File \"/work/t.py\", line 165, in evaluate\n    raise ValueError(str(e))\nValueError: Invalid RPN expression: missing operand for negation.",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 2,
+       "status": "OK after retry",
+       "seconds": 42.8,
+       "tokens": 4518,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 9.4,
+       "tokens": 1179,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 6.2,
+       "tokens": 827,
+       "error": "",
+       "stray_symbols": true
+      },
+      {
+       "task": "lru_cache",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 10.4,
+       "tokens": 1377,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 11.9,
+       "tokens": 1408,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 10.5,
+       "tokens": 1287,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 13.1,
+       "tokens": 1496,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 15.4,
+       "tokens": 1817,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 1,
+       "status": "OK after retry",
+       "seconds": 40.5,
+       "tokens": 4637,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 2,
+       "status": "OK after retry",
+       "seconds": 34.5,
+       "tokens": 3959,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 0,
+       "status": "FAIL",
+       "seconds": 41.0,
+       "tokens": 5313,
+       "error": "  File \"/work/t.py\", line 85, in <module>\n    assert justify([\"What\",\"must\",\"be\",\"acknowledgment\",\"shall\",\"be\"], 16) == [\"What   must   be\", \"acknowledgment  \", \"shall be        \"]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 18.6,
+       "tokens": 2332,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 2,
+       "status": "FAIL",
+       "seconds": 45.9,
+       "tokens": 5068,
+       "error": "  File \"/work/t.py\", line 81, in <module>\n    assert justify([\"This\", \"is\", \"an\", \"example\", \"of\", \"text\", \"justification.\"], 16) == [\"This    is    an\", \"example  of text\", \"justification.  \"]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 0,
+       "status": "FAIL",
+       "seconds": 43.1,
+       "tokens": 5122,
+       "error": "  File \"/work/t.py\", line 164, in <module>\n    assert next_run(\"0 0 13 * 5\", _dt(2026, 1, 1, 0, 0)) == _dt(2026, 1, 2, 0, 0)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 1,
+       "status": "FAIL",
+       "seconds": 36.7,
+       "tokens": 4331,
+       "error": "  File \"/work/t.py\", line 26, in _parse_cron_segment\n    start, end = int(range_str), int(range_str)\n                 ~~~^^^^^^^^^^^\nValueError: invalid literal for int() with base 10: '*'",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 2,
+       "status": "FAIL",
+       "seconds": 40.8,
+       "tokens": 4483,
+       "error": "           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/work/t.py\", line 135, in next_run\n    raise RuntimeError(\"Could not find a matching run time within one year.\")\nRuntimeError: Could not find a matching run time within one year.",
+       "stray_symbols": false
+      }
+     ]
+    }
+   },
+   "tools": {
+    "passed": 3,
+    "of": 3,
+    "detail": [
+     {
+      "case": "read",
+      "ok": true,
+      "calls": [
+       [
+        "read_file",
+        {
+         "path": "project/config.yaml"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "write",
+      "ok": true,
+      "calls": [
+       [
+        "write_file",
+        {
+         "content": "hello world",
+         "path": "notes.txt"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "no_tool",
+      "ok": true,
+      "calls": []
+     }
+    ]
+   },
+   "agent": {
+    "no_think": {
+     "passed": 5,
+     "of": 6,
+     "seconds": 34.0,
+     "tokens": 2998,
+     "steps": 38,
+     "detail": [
+      {
+       "case": "edit_config",
+       "rep": 0,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 1.5,
+       "tokens": 120,
+       "reason": "finished"
+      },
+      {
+       "case": "edit_config",
+       "rep": 1,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 1.4,
+       "tokens": 129,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 0,
+       "ok": false,
+       "steps": 10,
+       "calls": 9,
+       "seconds": 13.6,
+       "tokens": 1084,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 1,
+       "ok": true,
+       "steps": 10,
+       "calls": 9,
+       "seconds": 14.8,
+       "tokens": 1465,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 0,
+       "ok": true,
+       "steps": 5,
+       "calls": 4,
+       "seconds": 1.4,
+       "tokens": 100,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 1,
+       "ok": true,
+       "steps": 5,
+       "calls": 4,
+       "seconds": 1.3,
+       "tokens": 100,
+       "reason": "finished"
+      }
+     ]
+    },
+    "thinking": {
+     "passed": 6,
+     "of": 6,
+     "seconds": 83.1,
+     "tokens": 9625,
+     "steps": 30,
+     "detail": [
+      {
+       "case": "edit_config",
+       "rep": 0,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 5.8,
+       "tokens": 666,
+       "reason": "finished"
+      },
+      {
+       "case": "edit_config",
+       "rep": 1,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 5.5,
+       "tokens": 646,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 0,
+       "ok": true,
+       "steps": 8,
+       "calls": 7,
+       "seconds": 33.8,
+       "tokens": 4069,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 1,
+       "ok": true,
+       "steps": 8,
+       "calls": 7,
+       "seconds": 30.4,
+       "tokens": 3448,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 0,
+       "ok": true,
+       "steps": 3,
+       "calls": 2,
+       "seconds": 4.0,
+       "tokens": 378,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 1,
+       "ok": true,
+       "steps": 3,
+       "calls": 2,
+       "seconds": 3.6,
+       "tokens": 418,
+       "reason": "finished"
+      }
+     ]
+    }
+   },
+   "total_s": 1256,
+   "conditions": {
+    "samples": 413,
+    "gpu_w_mean": 34.3,
+    "gpu_w_max": 36.02,
+    "gpu_util_mean": 92.4,
+    "gpu_temp_max": 77.66,
+    "vram_max_mb": 7358.0,
+    "gpu_w_busy": 34.8,
+    "gpu_cap_busy_pct": 100,
+    "cpu_freq_start": 1112.1,
+    "cpu_freq_end": 1019.6,
+    "cpu_freq_unit": "MHz",
+    "cpu_w_mean": null,
+    "cpu_w_start": null,
+    "cpu_w_end": null,
+    "cpu_limit_min_pct": null,
+    "cpu_temp_max": 103.0,
+    "ram_min_gb": 14.7,
+    "ollama_ram_max_gb": 13.1
+   },
+   "grade": {
+    "no_think": {
+     "quality": 78,
+     "speed": 100,
+     "overall": 7.8,
+     "seconds": 333
+    },
+    "thinking": {
+     "quality": 82,
+     "speed": 70,
+     "overall": 7.9,
+     "seconds": 764
+    }
+   }
+  },
+  "gemma4:12b-64k": {
+   "warnings": [
+    "GPU possibly throttled: while working it draws 23.6 W of 35 W with the power cap active; the speeds may not be valid."
+   ],
+   "reps": 3,
+   "load_s": 9.1,
+   "loaded_size_gb": 1.1,
+   "on_gpu_gb": 1.1,
+   "gpu_pct": 100,
+   "model_context": 65536,
+   "ram_before_gb": 28.2,
+   "ram_loaded_gb": 23.8,
+   "ollama_ram_gb": 4.4,
+   "speed": {
+    "burst_tok_s": 14.4,
+    "bursts": [
+     16.1,
+     14.3,
+     14.4
+    ],
+    "sustained_tok_s": 13.0,
+    "sustained_min": 12.8,
+    "sustained_max": 14.1,
+    "sustained_start_tok_s": 14.5,
+    "sustained_end_tok_s": 12.5,
+    "sustained": [
+     {
+      "tok_s": 14.1,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 15.6,
+      "end": 13.7
+     },
+     {
+      "tok_s": 13.0,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 13.4,
+      "end": 12.5
+     },
+     {
+      "tok_s": 12.8,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 14.5,
+      "end": 11.9
+     }
+    ],
+    "read_tokens": 12732,
+    "read_tok_s": 546.4,
+    "read_s": 23.3
+   },
+   "context": [
+    {
+     "target": 30000,
+     "tokens": 30471,
+     "read_tok_s": 492.9,
+     "read_s": 61.8,
+     "gen_tok_s": 12.0,
+     "ok": true,
+     "recalled": 3,
+     "timed_out": false,
+     "truncated": false
+    },
+    {
+     "target": 50000,
+     "tokens": 52884,
+     "read_tok_s": 443.2,
+     "read_s": 119.3,
+     "gen_tok_s": 8.7,
+     "ok": true,
+     "recalled": 3,
+     "timed_out": false,
+     "truncated": false
+    }
+   ],
+   "technical": {
+    "no_think": {
+     "passed": 36,
+     "of": 39,
+     "timed_out": 0,
+     "seconds": 44.1,
+     "tokens": 396,
+     "detail": [
+      {
+       "question": "tar_xz",
+       "ok": true,
+       "answer": "-J"
+      },
+      {
+       "question": "tar_extract_dir",
+       "ok": true,
+       "answer": "tar -xvf archive.tar -C /srv/data"
+      },
+      {
+       "question": "ports",
+       "ok": true,
+       "answer": "22, 443, 161, 3389, 5432"
+      },
+      {
+       "question": "chmod_octal",
+       "ok": true,
+       "answer": "750"
+      },
+      {
+       "question": "umask",
+       "ok": false,
+       "answer": "644"
+      },
+      {
+       "question": "cidr_hosts",
+       "ok": true,
+       "answer": "62"
+      },
+      {
+       "question": "cidr_network",
+       "ok": true,
+       "answer": "Network: 192.168.32.0, Broadcast: 192.168.39.255"
+      },
+      {
+       "question": "raid5",
+       "ok": true,
+       "answer": "12 TB"
+      },
+      {
+       "question": "kill_default",
+       "ok": true,
+       "answer": "SIGTERM 15"
+      },
+      {
+       "question": "exit_127",
+       "ok": true,
+       "answer": "command not found"
+      },
+      {
+       "question": "cron_count",
+       "ok": false,
+       "answer": "48"
+      },
+      {
+       "question": "journal_unit",
+       "ok": true,
+       "answer": "journalctl -u nginx.service -b"
+      },
+      {
+       "question": "systemd_enable_now",
+       "ok": true,
+       "answer": "sudo systemctl enable --now sshd"
+      },
+      {
+       "question": "git_soft_reset",
+       "ok": true,
+       "answer": "git reset --soft HEAD~1"
+      },
+      {
+       "question": "ssh_forward",
+       "ok": true,
+       "answer": "ssh -L 8080:localhost:80 admin@srv1"
+      },
+      {
+       "question": "find_big_recent",
+       "ok": true,
+       "answer": "find /var -type f -size +100M -mtime -7"
+      },
+      {
+       "question": "sed_delete_lines",
+       "ok": true,
+       "answer": "sed -i '5,10d' file.txt"
+      },
+      {
+       "question": "svn_verify",
+       "ok": true,
+       "answer": "verify"
+      },
+      {
+       "question": "resize_ext4",
+       "ok": true,
+       "answer": "resize2fs /dev/mapper/vg_name-lv_name"
+      },
+      {
+       "question": "http_502",
+       "ok": true,
+       "answer": "Bad Gateway"
+      },
+      {
+       "question": "ps_listening",
+       "ok": true,
+       "answer": "Get-NetTCPConnection, Listen"
+      },
+      {
+       "question": "grub_root_shell",
+       "ok": true,
+       "answer": "init=/bin/bash"
+      },
+      {
+       "question": "dig_mx",
+       "ok": true,
+       "answer": "dig @9.9.9.9 example.org MX"
+      },
+      {
+       "question": "ip_default_route",
+       "ok": true,
+       "answer": "sudo ip route add default via 10.0.0.1"
+      },
+      {
+       "question": "win_service_status",
+       "ok": true,
+       "answer": "Get-Service -Name Spooler"
+      },
+      {
+       "question": "win_top_memory",
+       "ok": true,
+       "answer": "Get-Process | Sort-Object -Property WorkingSet -Descending | Select-Object -First 5"
+      },
+      {
+       "question": "win_execution_policy",
+       "ok": true,
+       "answer": "Get-ExecutionPolicy"
+      },
+      {
+       "question": "win_test_port",
+       "ok": true,
+       "answer": "Test-NetConnection -ComputerName srv1 -Port 443"
+      },
+      {
+       "question": "win_remote_command",
+       "ok": true,
+       "answer": "Invoke-Command"
+      },
+      {
+       "question": "win_winrm_port",
+       "ok": false,
+       "answer": "5761"
+      },
+      {
+       "question": "win_ad_unlock",
+       "ok": true,
+       "answer": "Unlock-ADAccount"
+      },
+      {
+       "question": "win_icacls_modify",
+       "ok": true,
+       "answer": "icacls \"C:\\Data\" /grant CORP\\ana:(OI)(CI)M"
+      },
+      {
+       "question": "win_event_log",
+       "ok": true,
+       "answer": "Get-EventLog -LogName System -Newest 20"
+      },
+      {
+       "question": "win_robocopy_mirror",
+       "ok": true,
+       "answer": "/MIR"
+      },
+      {
+       "question": "win_sfc",
+       "ok": true,
+       "answer": "sfc /scannow"
+      },
+      {
+       "question": "win_ps_version",
+       "ok": true,
+       "answer": "$PSVersionTable.PSVersion"
+      },
+      {
+       "question": "win_flush_dns",
+       "ok": true,
+       "answer": "ipconfig /flushdns"
+      },
+      {
+       "question": "win_ps5_ternary",
+       "ok": true,
+       "answer": "no"
+      },
+      {
+       "question": "win_csv_filter",
+       "ok": true,
+       "answer": "Import-Csv users.csv | Where-Object { $_.Department -eq 'IT' }"
+      }
+     ]
+    },
+    "thinking": {
+     "passed": 38,
+     "of": 39,
+     "timed_out": 0,
+     "seconds": 921.1,
+     "tokens": 13708,
+     "detail": [
+      {
+       "question": "tar_xz",
+       "ok": true,
+       "answer": "-J"
+      },
+      {
+       "question": "tar_extract_dir",
+       "ok": true,
+       "answer": "tar -xf archive.tar -C /srv/data"
+      },
+      {
+       "question": "ports",
+       "ok": true,
+       "answer": "22, 443, 161, 3389, 5432"
+      },
+      {
+       "question": "chmod_octal",
+       "ok": true,
+       "answer": "750"
+      },
+      {
+       "question": "umask",
+       "ok": true,
+       "answer": "640"
+      },
+      {
+       "question": "cidr_hosts",
+       "ok": true,
+       "answer": "62"
+      },
+      {
+       "question": "cidr_network",
+       "ok": true,
+       "answer": "Network Address: 192.168.32.0, Broadcast Address: 192.168.39.255"
+      },
+      {
+       "question": "raid5",
+       "ok": true,
+       "answer": "12 TB"
+      },
+      {
+       "question": "kill_default",
+       "ok": true,
+       "answer": "SIGTERM 15"
+      },
+      {
+       "question": "exit_127",
+       "ok": true,
+       "answer": "command not found"
+      },
+      {
+       "question": "cron_count",
+       "ok": true,
+       "answer": "36"
+      },
+      {
+       "question": "journal_unit",
+       "ok": true,
+       "answer": "journalctl -u nginx.service -b"
+      },
+      {
+       "question": "systemd_enable_now",
+       "ok": true,
+       "answer": "systemctl enable --now sshd"
+      },
+      {
+       "question": "git_soft_reset",
+       "ok": true,
+       "answer": "git reset --soft HEAD~1"
+      },
+      {
+       "question": "ssh_forward",
+       "ok": true,
+       "answer": "ssh -L 8080:localhost:80 admin@srv1"
+      },
+      {
+       "question": "find_big_recent",
+       "ok": true,
+       "answer": "find /var -type f -size +100M -mtime -7"
+      },
+      {
+       "question": "sed_delete_lines",
+       "ok": true,
+       "answer": "sed -i '5,10d' file.txt"
+      },
+      {
+       "question": "svn_verify",
+       "ok": true,
+       "answer": "svnadmin verify"
+      },
+      {
+       "question": "resize_ext4",
+       "ok": true,
+       "answer": "resize2fs"
+      },
+      {
+       "question": "http_502",
+       "ok": true,
+       "answer": "Bad Gateway"
+      },
+      {
+       "question": "ps_listening",
+       "ok": true,
+       "answer": "Get-NetTCPConnection, Listen"
+      },
+      {
+       "question": "grub_root_shell",
+       "ok": true,
+       "answer": "init=/bin/bash"
+      },
+      {
+       "question": "dig_mx",
+       "ok": true,
+       "answer": "dig @9.9.9.9 example.org MX"
+      },
+      {
+       "question": "ip_default_route",
+       "ok": true,
+       "answer": "ip route add default via 10.0.0.1"
+      },
+      {
+       "question": "win_service_status",
+       "ok": true,
+       "answer": "Get-Service Spooler"
+      },
+      {
+       "question": "win_top_memory",
+       "ok": true,
+       "answer": "Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 5"
+      },
+      {
+       "question": "win_execution_policy",
+       "ok": true,
+       "answer": "Get-ExecutionPolicy"
+      },
+      {
+       "question": "win_test_port",
+       "ok": true,
+       "answer": "Test-NetConnection -ComputerName srv1 -Port 443"
+      },
+      {
+       "question": "win_remote_command",
+       "ok": true,
+       "answer": "Invoke-Command"
+      },
+      {
+       "question": "win_winrm_port",
+       "ok": true,
+       "answer": "5985"
+      },
+      {
+       "question": "win_ad_unlock",
+       "ok": true,
+       "answer": "Unlock-ADAccount"
+      },
+      {
+       "question": "win_icacls_modify",
+       "ok": false,
+       "answer": "icacls \"C:\\Data\" /grant CORP\\ana:(M)"
+      },
+      {
+       "question": "win_event_log",
+       "ok": true,
+       "answer": "Get-WinEvent -LogName System -MaxEvents 20"
+      },
+      {
+       "question": "win_robocopy_mirror",
+       "ok": true,
+       "answer": "/MIR"
+      },
+      {
+       "question": "win_sfc",
+       "ok": true,
+       "answer": "sfc /scannow"
+      },
+      {
+       "question": "win_ps_version",
+       "ok": true,
+       "answer": "$PSVersionTable"
+      },
+      {
+       "question": "win_flush_dns",
+       "ok": true,
+       "answer": "ipconfig /flushdns"
+      },
+      {
+       "question": "win_ps5_ternary",
+       "ok": true,
+       "answer": "No"
+      },
+      {
+       "question": "win_csv_filter",
+       "ok": true,
+       "answer": "Import-Csv users.csv | Where-Object { $_.Department -eq 'IT' }"
+      }
+     ]
+    }
+   },
+   "scripting": {
+    "no_think": {
+     "passed": 4,
+     "of": 6,
+     "no_answer": 0,
+     "timed_out": 0,
+     "seconds": 47.3,
+     "tokens": 726,
+     "detail": [
+      {
+       "task": "rename_ext",
+       "ok": true,
+       "seconds": 4.9,
+       "tokens": 76,
+       "result": "exit 0: "
+      },
+      {
+       "task": "log_top",
+       "ok": true,
+       "seconds": 2.8,
+       "tokens": 41,
+       "result": "exit 0: 5 10.0.0.1 3 10.0.0.7 2 10.0.0.3"
+      },
+      {
+       "task": "rotate_backups",
+       "ok": false,
+       "seconds": 8.5,
+       "tokens": 125,
+       "result": "exit 123: rm: cannot remove 'backups/backups/backup-2026-01-12.tarbackups/backup-2026-01-12.tar': No such file or directory rm: cannot remove 'backups/backups/b"
+      },
+      {
+       "task": "csv_totals",
+       "ok": true,
+       "seconds": 4.2,
+       "tokens": 51,
+       "result": "exit 0: dev 4500 ops 2500 qa 1800"
+      },
+      {
+       "task": "find_duplicates",
+       "ok": false,
+       "seconds": 16.4,
+       "tokens": 255,
+       "result": "exit 0: ./c.txt ./a.txt"
+      },
+      {
+       "task": "check_args",
+       "ok": true,
+       "seconds": 10.5,
+       "tokens": 178,
+       "result": "exit 2: usage: script.sh DIR | exit 3:  | exit 0: 2"
+      }
+     ]
+    },
+    "thinking": {
+     "passed": 5,
+     "of": 6,
+     "no_answer": 1,
+     "timed_out": 0,
+     "seconds": 1189.7,
+     "tokens": 16151,
+     "detail": [
+      {
+       "task": "rename_ext",
+       "ok": true,
+       "seconds": 100.1,
+       "tokens": 1469,
+       "result": "exit 0: "
+      },
+      {
+       "task": "log_top",
+       "ok": true,
+       "seconds": 104.5,
+       "tokens": 1585,
+       "result": "exit 0: 5 10.0.0.1 3 10.0.0.7 2 10.0.0.3"
+      },
+      {
+       "task": "rotate_backups",
+       "ok": true,
+       "seconds": 180.5,
+       "tokens": 2571,
+       "result": "exit 0: "
+      },
+      {
+       "task": "csv_totals",
+       "ok": true,
+       "seconds": 62.7,
+       "tokens": 945,
+       "result": "exit 0: dev 4500 ops 2500 qa 1800"
+      },
+      {
+       "task": "find_duplicates",
+       "ok": false,
+       "seconds": 636.4,
+       "tokens": 8000,
+       "result": "no answer (ran out of tokens)"
+      },
+      {
+       "task": "check_args",
+       "ok": true,
+       "seconds": 105.5,
+       "tokens": 1581,
+       "result": "exit 2: usage: script.sh DIR | exit 3:  | exit 0: 2"
+      }
+     ]
+    }
+   },
+   "simple": {
+    "no_think": {
+     "first": 5,
+     "retry": 0,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 5,
+     "seconds": 45.4,
+     "tokens": 826,
+     "detail": [
+      {
+       "task": "parse_duration",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 7.6,
+       "tokens": 139,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "merge_intervals",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 9.3,
+       "tokens": 168,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "to_snake_case",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 8.8,
+       "tokens": 160,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "top_k_words",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 10.2,
+       "tokens": 183,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "is_valid_ipv4",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 9.5,
+       "tokens": 176,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    },
+    "thinking": {
+     "first": 5,
+     "retry": 0,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 5,
+     "seconds": 313.8,
+     "tokens": 5075,
+     "detail": [
+      {
+       "task": "parse_duration",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 46.6,
+       "tokens": 789,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "merge_intervals",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 60.7,
+       "tokens": 971,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "to_snake_case",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 115.2,
+       "tokens": 1798,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "top_k_words",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 47.2,
+       "tokens": 769,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "is_valid_ipv4",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 44.1,
+       "tokens": 748,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    }
+   },
+   "medium": {
+    "no_think": {
+     "first": 10,
+     "retry": 1,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 18,
+     "seconds": 1245.3,
+     "tokens": 19468,
+     "detail": [
+      {
+       "task": "expression_eval",
+       "rep": 0,
+       "status": "FAIL",
+       "seconds": 95.1,
+       "tokens": 1550,
+       "error": "           ~~~~~~~~^^^^^^^\n  File \"/work/t.py\", line 66, in evaluate\n    raise ValueError(\"Invalid expression\")\nValueError: Invalid expression",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 1,
+       "status": "FAIL",
+       "seconds": 92.2,
+       "tokens": 1514,
+       "error": "           ~~~~~~~~^^^^^^^^^^^^^\n  File \"/work/t.py\", line 66, in evaluate\n    raise ValueError(\"Invalid expression\")\nValueError: Invalid expression",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 2,
+       "status": "FAIL",
+       "seconds": 84.2,
+       "tokens": 1367,
+       "error": "           ~~~~~~~~^^^^^^^^\n  File \"/work/t.py\", line 60, in evaluate\n    raise ValueError(f\"Invalid token: {token}\")\nValueError: Invalid token: /",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 25.7,
+       "tokens": 478,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 23.9,
+       "tokens": 460,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 24.5,
+       "tokens": 472,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 22.1,
+       "tokens": 368,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 21.3,
+       "tokens": 365,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 20.2,
+       "tokens": 381,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 36.6,
+       "tokens": 624,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 1,
+       "status": "FAIL",
+       "seconds": 74.6,
+       "tokens": 1229,
+       "error": "  File \"/work/t.py\", line 65, in <module>\n    assert compare_versions(\"1.0.0-alpha\", \"1.0.0\") == -1\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 2,
+       "status": "FAIL",
+       "seconds": 81.4,
+       "tokens": 1371,
+       "error": "  File \"/work/t.py\", line 66, in <module>\n    assert compare_versions(\"1.0.0-alpha\", \"1.0.0\") == -1\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 25.2,
+       "tokens": 430,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 25.9,
+       "tokens": 446,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 22.4,
+       "tokens": 401,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 0,
+       "status": "FAIL",
+       "seconds": 195.8,
+       "tokens": 2718,
+       "error": "                  ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/work/t.py\", line 26, in get_valid_values\n    start = int(base_part)\nValueError: invalid literal for int() with base 10: '*'",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 1,
+       "status": "FAIL",
+       "seconds": 184.9,
+       "tokens": 2610,
+       "error": "  File \"/work/t.py\", line 135, in <module>\n    assert next_run(\"*/15 * * * *\", _dt(2026, 1, 1, 10, 7)) == _dt(2026, 1, 1, 10, 15)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 2,
+       "status": "OK after retry",
+       "seconds": 189.3,
+       "tokens": 2684,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    },
+    "thinking": {
+     "first": 16,
+     "retry": 1,
+     "no_answer": 0,
+     "timed_out": 1,
+     "of": 18,
+     "seconds": 6775.4,
+     "tokens": 86285,
+     "detail": [
+      {
+       "task": "expression_eval",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 287.5,
+       "tokens": 4242,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 407.0,
+       "tokens": 5913,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 285.1,
+       "tokens": 4135,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 133.5,
+       "tokens": 2144,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 128.8,
+       "tokens": 2036,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 183.1,
+       "tokens": 2885,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 164.2,
+       "tokens": 2715,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 220.1,
+       "tokens": 3300,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 168.9,
+       "tokens": 2689,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 0,
+       "status": "OK after retry",
+       "seconds": 943.1,
+       "tokens": 13363,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 303.0,
+       "tokens": 4675,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 225.3,
+       "tokens": 3480,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 296.6,
+       "tokens": 4447,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 179.7,
+       "tokens": 2859,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 345.1,
+       "tokens": 5331,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 806.8,
+       "tokens": 11040,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 1,
+       "status": "FAIL",
+       "seconds": 900.2,
+       "tokens": 0,
+       "error": "timed out (900 s)",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 797.4,
+       "tokens": 11031,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    }
+   },
+   "tools": {
+    "passed": 3,
+    "of": 3,
+    "detail": [
+     {
+      "case": "read",
+      "ok": true,
+      "calls": [
+       [
+        "read_file",
+        {
+         "path": "project/config.yaml"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "write",
+      "ok": true,
+      "calls": [
+       [
+        "write_file",
+        {
+         "content": "hello world",
+         "path": "notes.txt"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "no_tool",
+      "ok": true,
+      "calls": []
+     }
+    ]
+   },
+   "agent": {
+    "no_think": {
+     "passed": 6,
+     "of": 6,
+     "seconds": 77.1,
+     "tokens": 1120,
+     "steps": 30,
+     "detail": [
+      {
+       "case": "edit_config",
+       "rep": 0,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 8.6,
+       "tokens": 135,
+       "reason": "finished"
+      },
+      {
+       "case": "edit_config",
+       "rep": 1,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 8.0,
+       "tokens": 127,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 0,
+       "ok": true,
+       "steps": 7,
+       "calls": 6,
+       "seconds": 27.0,
+       "tokens": 381,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 1,
+       "ok": true,
+       "steps": 7,
+       "calls": 6,
+       "seconds": 20.0,
+       "tokens": 280,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 0,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 6.9,
+       "tokens": 99,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 1,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 6.6,
+       "tokens": 98,
+       "reason": "finished"
+      }
+     ]
+    },
+    "thinking": {
+     "passed": 6,
+     "of": 6,
+     "seconds": 239.4,
+     "tokens": 3493,
+     "steps": 28,
+     "detail": [
+      {
+       "case": "edit_config",
+       "rep": 0,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 14.4,
+       "tokens": 218,
+       "reason": "finished"
+      },
+      {
+       "case": "edit_config",
+       "rep": 1,
+       "ok": true,
+       "steps": 4,
+       "calls": 3,
+       "seconds": 16.9,
+       "tokens": 275,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 0,
+       "ok": true,
+       "steps": 7,
+       "calls": 6,
+       "seconds": 150.4,
+       "tokens": 2170,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 1,
+       "ok": true,
+       "steps": 7,
+       "calls": 6,
+       "seconds": 35.4,
+       "tokens": 513,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 0,
+       "ok": true,
+       "steps": 3,
+       "calls": 2,
+       "seconds": 11.2,
+       "tokens": 164,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 1,
+       "ok": true,
+       "steps": 3,
+       "calls": 2,
+       "seconds": 11.1,
+       "tokens": 153,
+       "reason": "finished"
+      }
+     ]
+    }
+   },
+   "total_s": 11544,
+   "conditions": {
+    "samples": 3776,
+    "gpu_w_mean": 21.2,
+    "gpu_w_max": 35.75,
+    "gpu_util_mean": 24.0,
+    "gpu_temp_max": 82.62,
+    "vram_max_mb": 7476.0,
+    "gpu_w_busy": 23.6,
+    "gpu_cap_busy_pct": 91,
+    "cpu_freq_start": 1194.0,
+    "cpu_freq_end": 1227.8,
+    "cpu_freq_unit": "MHz",
+    "cpu_w_mean": null,
+    "cpu_w_start": null,
+    "cpu_w_end": null,
+    "cpu_limit_min_pct": null,
+    "cpu_temp_max": 103.0,
+    "ram_min_gb": 14.4,
+    "ollama_ram_max_gb": 14.2
+   },
+   "grade": {
+    "no_think": {
+     "quality": 85,
+     "speed": 34,
+     "overall": 7.9,
+     "seconds": 1459
+    },
+    "thinking": {
+     "quality": 95,
+     "speed": 0,
+     "overall": 8.5,
+     "seconds": 9439
+    }
+   }
+  },
+  "flint-1.1:64k": {
+   "warnings": [
+    "RAM at the limit: only 0.2 GB were left free at some point."
+   ],
+   "reps": 3,
+   "load_s": 20.5,
+   "loaded_size_gb": 5.3,
+   "on_gpu_gb": 5.0,
+   "gpu_pct": 96,
+   "model_context": 65536,
+   "ram_before_gb": 28.6,
+   "ram_loaded_gb": 9.5,
+   "ollama_ram_gb": 19.3,
+   "speed": {
+    "burst_tok_s": 39.1,
+    "bursts": [
+     17.2,
+     39.3,
+     39.1
+    ],
+    "sustained_tok_s": 38.8,
+    "sustained_min": 35.2,
+    "sustained_max": 38.9,
+    "sustained_start_tok_s": 33.7,
+    "sustained_end_tok_s": 35.2,
+    "sustained": [
+     {
+      "tok_s": 35.2,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 33.2,
+      "end": 33.9
+     },
+     {
+      "tok_s": 38.8,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 37.0,
+      "end": 35.2
+     },
+     {
+      "tok_s": 38.9,
+      "tokens": 1500,
+      "timed_out": false,
+      "start": 33.7,
+      "end": 36.7
+     }
+    ],
+    "read_tokens": 10101,
+    "read_tok_s": 307.0,
+    "read_s": 32.9
+   },
+   "context": [
+    {
+     "target": 30000,
+     "tokens": 23842,
+     "read_tok_s": 298.5,
+     "read_s": 79.9,
+     "gen_tok_s": 36.4,
+     "ok": true,
+     "recalled": 3,
+     "timed_out": false,
+     "truncated": true
+    },
+    {
+     "target": 50000,
+     "tokens": 41635,
+     "read_tok_s": 290.2,
+     "read_s": 143.5,
+     "gen_tok_s": 27.6,
+     "ok": true,
+     "recalled": 3,
+     "timed_out": false,
+     "truncated": false
+    }
+   ],
+   "technical": {
+    "no_think": {
+     "passed": 29,
+     "of": 39,
+     "timed_out": 0,
+     "seconds": 60.4,
+     "tokens": 1076,
+     "detail": [
+      {
+       "question": "tar_xz",
+       "ok": false,
+       "answer": "```\n-C\n```"
+      },
+      {
+       "question": "tar_extract_dir",
+       "ok": true,
+       "answer": "tar -xf archive.tar -C /srv/data"
+      },
+      {
+       "question": "ports",
+       "ok": true,
+       "answer": "22,443,161,3389,5432"
+      },
+      {
+       "question": "chmod_octal",
+       "ok": true,
+       "answer": "chmod 750 directory name here"
+      },
+      {
+       "question": "umask",
+       "ok": false,
+       "answer": "644"
+      },
+      {
+       "question": "cidr_hosts",
+       "ok": true,
+       "answer": "62"
+      },
+      {
+       "question": "cidr_network",
+       "ok": false,
+       "answer": "ip route get 192.168.37.200/21 2>/dev/null || true</arg_value><think>We need answer. Need parse question: \"What are the network address and the broadcast address of the host 192.168.37.200/21?\" They ask answer with just command or value, one line, no explanation. Need determine network and broadcast"
+      },
+      {
+       "question": "raid5",
+       "ok": true,
+       "answer": "12.75"
+      },
+      {
+       "question": "kill_default",
+       "ok": false,
+       "answer": "SIGTERM"
+      },
+      {
+       "question": "exit_127",
+       "ok": true,
+       "answer": "exit status 127 means command not found"
+      },
+      {
+       "question": "cron_count",
+       "ok": false,
+       "answer": "0"
+      },
+      {
+       "question": "journal_unit",
+       "ok": true,
+       "answer": "journalctl -u nginx.service --since today -b"
+      },
+      {
+       "question": "systemd_enable_now",
+       "ok": false,
+       "answer": "systemctl enable sshd.service && systemctl start sshd.service"
+      },
+      {
+       "question": "git_soft_reset",
+       "ok": true,
+       "answer": "git reset --soft HEAD^</think>"
+      },
+      {
+       "question": "ssh_forward",
+       "ok": true,
+       "answer": "ssh -L 8080:localhost:80 admin@srv1 -N"
+      },
+      {
+       "question": "find_big_recent",
+       "ok": true,
+       "answer": "find /var -type f -size +100M -mtime -7d"
+      },
+      {
+       "question": "sed_delete_lines",
+       "ok": true,
+       "answer": "sed -i '5,10d' file.txt"
+      },
+      {
+       "question": "svn_verify",
+       "ok": true,
+       "answer": "verify"
+      },
+      {
+       "question": "resize_ext4",
+       "ok": true,
+       "answer": "resize2fs</think>"
+      },
+      {
+       "question": "http_502",
+       "ok": true,
+       "answer": "Bad Gateway"
+      },
+      {
+       "question": "ps_listening",
+       "ok": true,
+       "answer": "Get-NetTCPConnection; State Listen\n\nWait, answer must be just command or value on one line. User asks \"Which PowerShell cmdlet lists TCP connections, and which value of its -State parameter restricts it to listening sockets?\" So answer with command and value? \"Get-NetTCPConnection; State Listen\" but"
+      },
+      {
+       "question": "grub_root_shell",
+       "ok": true,
+       "answer": "rescueShell=1 init=/bin/bash</think>"
+      },
+      {
+       "question": "dig_mx",
+       "ok": true,
+       "answer": "dig MX example.org @9.9.9.9"
+      },
+      {
+       "question": "ip_default_route",
+       "ok": true,
+       "answer": "ip route add default via 10.0.0.1 dev eth0"
+      },
+      {
+       "question": "win_service_status",
+       "ok": true,
+       "answer": "Get-Service -Name Spooler | Select-Object Status"
+      },
+      {
+       "question": "win_top_memory",
+       "ok": true,
+       "answer": "1(Get-Process | Sort-Object -Property WorkingSet64 -Descending | Select-Object -First 5 | Select-Object -ExpandProperty Name) -ErrorAction SilentlyContinue"
+      },
+      {
+       "question": "win_execution_policy",
+       "ok": true,
+       "answer": "Get-ExecutionPolicy"
+      },
+      {
+       "question": "win_test_port",
+       "ok": true,
+       "answer": "Test-NetConnection -ComputerName srv1 -Port 443 -InformationLevel Quiet -ErrorAction SilentlyContinue | Select-Object -ExpandProperty TcpTestSucceeded"
+      },
+      {
+       "question": "win_remote_command",
+       "ok": true,
+       "answer": "Invoke-Command"
+      },
+      {
+       "question": "win_winrm_port",
+       "ok": true,
+       "answer": "HTTP 5985"
+      },
+      {
+       "question": "win_ad_unlock",
+       "ok": false,
+       "answer": "Unlock-Account"
+      },
+      {
+       "question": "win_icacls_modify",
+       "ok": false,
+       "answer": "icacls C:\\Data /grant \"CORP\\ana:(OI)M\" /inheritance:d"
+      },
+      {
+       "question": "win_event_log",
+       "ok": true,
+       "answer": "Get-WinEvent -LogName System -MaxEvents 20 | Sort-Object TimeCreated -Descending | Format-Table -AutoSize -Wrap"
+      },
+      {
+       "question": "win_robocopy_mirror",
+       "ok": false,
+       "answer": "/COPY:DATAGETREE:DEST /E /PURGE /XO /XN /R:0 /W:0"
+      },
+      {
+       "question": "win_sfc",
+       "ok": true,
+       "answer": "sfc /scannow"
+      },
+      {
+       "question": "win_ps_version",
+       "ok": true,
+       "answer": "$PSVersionTable</think>"
+      },
+      {
+       "question": "win_flush_dns",
+       "ok": true,
+       "answer": "ipconfig /flushdns"
+      },
+      {
+       "question": "win_ps5_ternary",
+       "ok": true,
+       "answer": "No"
+      },
+      {
+       "question": "win_csv_filter",
+       "ok": false,
+       "answer": "Get-Content users.csv | Where-Object { $_ -match '^[^,]*,(?s:.{0})IT,' }"
+      }
+     ]
+    },
+    "thinking": {
+     "passed": 35,
+     "of": 39,
+     "timed_out": 0,
+     "seconds": 632.8,
+     "tokens": 23739,
+     "detail": [
+      {
+       "question": "tar_xz",
+       "ok": true,
+       "answer": "J"
+      },
+      {
+       "question": "tar_extract_dir",
+       "ok": true,
+       "answer": "tar -xf archive.tar -C /srv/data"
+      },
+      {
+       "question": "ports",
+       "ok": true,
+       "answer": "22,443,161,3389,5432"
+      },
+      {
+       "question": "chmod_octal",
+       "ok": true,
+       "answer": "750"
+      },
+      {
+       "question": "umask",
+       "ok": true,
+       "answer": "640"
+      },
+      {
+       "question": "cidr_hosts",
+       "ok": true,
+       "answer": "62"
+      },
+      {
+       "question": "cidr_network",
+       "ok": true,
+       "answer": "192.168.32.0, 192.168.39.255"
+      },
+      {
+       "question": "raid5",
+       "ok": true,
+       "answer": "12 TB"
+      },
+      {
+       "question": "kill_default",
+       "ok": true,
+       "answer": "SIGTERM, 15"
+      },
+      {
+       "question": "exit_127",
+       "ok": true,
+       "answer": "command not found"
+      },
+      {
+       "question": "cron_count",
+       "ok": true,
+       "answer": "36"
+      },
+      {
+       "question": "journal_unit",
+       "ok": false,
+       "answer": "journalctl -b nginx.service"
+      },
+      {
+       "question": "systemd_enable_now",
+       "ok": true,
+       "answer": "systemctl enable --now sshd"
+      },
+      {
+       "question": "git_soft_reset",
+       "ok": true,
+       "answer": "git reset --soft HEAD^"
+      },
+      {
+       "question": "ssh_forward",
+       "ok": false,
+       "answer": "ssh -L 8080:80 admin@srv1"
+      },
+      {
+       "question": "find_big_recent",
+       "ok": true,
+       "answer": "find /var -type f -size +100M -mtime -7"
+      },
+      {
+       "question": "sed_delete_lines",
+       "ok": true,
+       "answer": "sed -i '5,10d' file.txt"
+      },
+      {
+       "question": "svn_verify",
+       "ok": false,
+       "answer": "svn"
+      },
+      {
+       "question": "resize_ext4",
+       "ok": true,
+       "answer": "resize2fs"
+      },
+      {
+       "question": "http_502",
+       "ok": true,
+       "answer": "Bad Gateway"
+      },
+      {
+       "question": "ps_listening",
+       "ok": true,
+       "answer": "Get-NetTCPConnection -State Listen"
+      },
+      {
+       "question": "grub_root_shell",
+       "ok": true,
+       "answer": "init=/bin/bash"
+      },
+      {
+       "question": "dig_mx",
+       "ok": true,
+       "answer": "dig @9.9.9.9 example.org MX"
+      },
+      {
+       "question": "ip_default_route",
+       "ok": true,
+       "answer": "ip route add default via 10.0.0.1"
+      },
+      {
+       "question": "win_service_status",
+       "ok": true,
+       "answer": "Get-Service -Name Spooler"
+      },
+      {
+       "question": "win_top_memory",
+       "ok": true,
+       "answer": "Get-Process | Sort-Object -Property WS -Descending | Select-Object -First 5"
+      },
+      {
+       "question": "win_execution_policy",
+       "ok": true,
+       "answer": "Get-ExecutionPolicy"
+      },
+      {
+       "question": "win_test_port",
+       "ok": true,
+       "answer": "Test-NetConnection -ComputerName srv1 -Port 443"
+      },
+      {
+       "question": "win_remote_command",
+       "ok": true,
+       "answer": "Invoke-Command"
+      },
+      {
+       "question": "win_winrm_port",
+       "ok": true,
+       "answer": "5985"
+      },
+      {
+       "question": "win_ad_unlock",
+       "ok": true,
+       "answer": "Unlock-ADAccount"
+      },
+      {
+       "question": "win_icacls_modify",
+       "ok": false,
+       "answer": "icacls C:\\Data /grant \"CORP\\ana:M\" /inherit"
+      },
+      {
+       "question": "win_event_log",
+       "ok": true,
+       "answer": "Get-EventLog -LogName System -Newest 20"
+      },
+      {
+       "question": "win_robocopy_mirror",
+       "ok": true,
+       "answer": "/MIR"
+      },
+      {
+       "question": "win_sfc",
+       "ok": true,
+       "answer": "sfc /scannow"
+      },
+      {
+       "question": "win_ps_version",
+       "ok": true,
+       "answer": "$PSVersionTable"
+      },
+      {
+       "question": "win_flush_dns",
+       "ok": true,
+       "answer": "ipconfig /flushdns"
+      },
+      {
+       "question": "win_ps5_ternary",
+       "ok": true,
+       "answer": "no"
+      },
+      {
+       "question": "win_csv_filter",
+       "ok": true,
+       "answer": "Import-Csv users.csv | Where-Object { $_.Department -eq 'IT' }"
+      }
+     ]
+    }
+   },
+   "scripting": {
+    "no_think": {
+     "passed": 5,
+     "of": 6,
+     "no_answer": 0,
+     "timed_out": 0,
+     "seconds": 45.3,
+     "tokens": 1486,
+     "detail": [
+      {
+       "task": "rename_ext",
+       "ok": true,
+       "seconds": 2.0,
+       "tokens": 39,
+       "result": "exit 0: "
+      },
+      {
+       "task": "log_top",
+       "ok": true,
+       "seconds": 2.4,
+       "tokens": 53,
+       "result": "exit 0: 5 10.0.0.1 3 10.0.0.7 2 10.0.0.3"
+      },
+      {
+       "task": "rotate_backups",
+       "ok": false,
+       "seconds": 4.3,
+       "tokens": 127,
+       "result": "exit 0: "
+      },
+      {
+       "task": "csv_totals",
+       "ok": true,
+       "seconds": 3.5,
+       "tokens": 92,
+       "result": "exit 0: dev 4500 ops 2500 qa 1800"
+      },
+      {
+       "task": "find_duplicates",
+       "ok": true,
+       "seconds": 29.2,
+       "tokens": 1073,
+       "result": "exit 0: sub/b.txt a.txt e.txt c.txt"
+      },
+      {
+       "task": "check_args",
+       "ok": true,
+       "seconds": 3.9,
+       "tokens": 102,
+       "result": "exit 2: usage: script.sh DIR | exit 3:  | exit 0: 2"
+      }
+     ]
+    },
+    "thinking": {
+     "passed": 5,
+     "of": 6,
+     "no_answer": 0,
+     "timed_out": 0,
+     "seconds": 429.3,
+     "tokens": 15732,
+     "detail": [
+      {
+       "task": "rename_ext",
+       "ok": true,
+       "seconds": 31.6,
+       "tokens": 1178,
+       "result": "exit 0: "
+      },
+      {
+       "task": "log_top",
+       "ok": true,
+       "seconds": 108.2,
+       "tokens": 4027,
+       "result": "exit 0: 5 10.0.0.1 3 10.0.0.7 2 10.0.0.3"
+      },
+      {
+       "task": "rotate_backups",
+       "ok": false,
+       "seconds": 70.4,
+       "tokens": 2603,
+       "result": "exit 0: "
+      },
+      {
+       "task": "csv_totals",
+       "ok": true,
+       "seconds": 22.5,
+       "tokens": 825,
+       "result": "exit 0: dev 4500 ops 2500 qa 1800"
+      },
+      {
+       "task": "find_duplicates",
+       "ok": true,
+       "seconds": 172.2,
+       "tokens": 6264,
+       "result": "exit 0: e.txt c.txt sub/b.txt a.txt"
+      },
+      {
+       "task": "check_args",
+       "ok": true,
+       "seconds": 24.4,
+       "tokens": 835,
+       "result": "exit 2: usage: script.sh DIR | exit 3:  | exit 0: 2"
+      }
+     ]
+    }
+   },
+   "simple": {
+    "no_think": {
+     "first": 4,
+     "retry": 0,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 5,
+     "seconds": 27.2,
+     "tokens": 871,
+     "detail": [
+      {
+       "task": "parse_duration",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 3.4,
+       "tokens": 92,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "merge_intervals",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 3.2,
+       "tokens": 89,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "to_snake_case",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 2.7,
+       "tokens": 69,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "top_k_words",
+       "rep": 0,
+       "status": "FAIL",
+       "seconds": 14.8,
+       "tokens": 536,
+       "error": "File \"/work/t.py\", line 1\n    We need to write a Python function top_k_words(text, k) that returns the list of k most frequent words in the text, case-insensitive and ignoring punctuation; ties broken alphabetically. Only the code. We need to consider what constitutes a word: likely sequences of alphabetic characters (maybe also digits? but typically words are alphabetic). We'll treat punctuation as anything that is not a letter (or maybe not alphanumeric? but since case-insensitive and ignoring",
+       "stray_symbols": false
+      },
+      {
+       "task": "is_valid_ipv4",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 3.1,
+       "tokens": 85,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    },
+    "thinking": {
+     "first": 5,
+     "retry": 0,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 5,
+     "seconds": 165.8,
+     "tokens": 6169,
+     "detail": [
+      {
+       "task": "parse_duration",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 15.6,
+       "tokens": 587,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "merge_intervals",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 21.7,
+       "tokens": 823,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "to_snake_case",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 70.6,
+       "tokens": 2638,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "top_k_words",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 21.0,
+       "tokens": 760,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "is_valid_ipv4",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 36.9,
+       "tokens": 1361,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    }
+   },
+   "medium": {
+    "no_think": {
+     "first": 17,
+     "retry": 0,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 18,
+     "seconds": 1244.4,
+     "tokens": 45389,
+     "detail": [
+      {
+       "task": "expression_eval",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 139.5,
+       "tokens": 5066,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 111.3,
+       "tokens": 4058,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 108.6,
+       "tokens": 3990,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 11.1,
+       "tokens": 369,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 7.5,
+       "tokens": 273,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 24.6,
+       "tokens": 910,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 25.9,
+       "tokens": 912,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 63.5,
+       "tokens": 2367,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 7.5,
+       "tokens": 280,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 8.9,
+       "tokens": 277,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 10.0,
+       "tokens": 374,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 8.7,
+       "tokens": 327,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 167.7,
+       "tokens": 6155,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 142.9,
+       "tokens": 5269,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 153.0,
+       "tokens": 5647,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 164.4,
+       "tokens": 5943,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 46.9,
+       "tokens": 1728,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 2,
+       "status": "FAIL",
+       "seconds": 42.4,
+       "tokens": 1444,
+       "error": "  File \"/work/t.py\", line 24, in parse_field\n    a = b = int(part)\n            ~~~^^^^^^\nValueError: invalid literal for int() with base 10: '*'",
+       "stray_symbols": false
+      }
+     ]
+    },
+    "thinking": {
+     "first": 17,
+     "retry": 1,
+     "no_answer": 0,
+     "timed_out": 0,
+     "of": 18,
+     "seconds": 3891.0,
+     "tokens": 140221,
+     "detail": [
+      {
+       "task": "expression_eval",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 197.1,
+       "tokens": 7119,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 194.2,
+       "tokens": 7057,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "expression_eval",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 352.3,
+       "tokens": 12640,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 132.3,
+       "tokens": 4772,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 49.2,
+       "tokens": 1792,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "lru_cache",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 85.2,
+       "tokens": 3100,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 376.4,
+       "tokens": 13483,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 205.0,
+       "tokens": 7368,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "topo_sort",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 371.7,
+       "tokens": 13362,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 247.1,
+       "tokens": 8953,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 180.9,
+       "tokens": 6533,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "semver",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 62.4,
+       "tokens": 2269,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 0,
+       "status": "OK after retry",
+       "seconds": 266.4,
+       "tokens": 9603,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 59.4,
+       "tokens": 2178,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "justify_text",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 289.6,
+       "tokens": 10466,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 0,
+       "status": "OK",
+       "seconds": 431.1,
+       "tokens": 15371,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 1,
+       "status": "OK",
+       "seconds": 197.1,
+       "tokens": 7155,
+       "error": "",
+       "stray_symbols": false
+      },
+      {
+       "task": "cron_next",
+       "rep": 2,
+       "status": "OK",
+       "seconds": 193.6,
+       "tokens": 7000,
+       "error": "",
+       "stray_symbols": false
+      }
+     ]
+    }
+   },
+   "tools": {
+    "passed": 3,
+    "of": 3,
+    "detail": [
+     {
+      "case": "read",
+      "ok": true,
+      "calls": [
+       [
+        "read_file",
+        {
+         "path": "project/config.yaml"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "write",
+      "ok": true,
+      "calls": [
+       [
+        "write_file",
+        {
+         "path": "notes.txt",
+         "content": "hello world"
+        }
+       ]
+      ]
+     },
+     {
+      "case": "no_tool",
+      "ok": true,
+      "calls": []
+     }
+    ]
+   },
+   "agent": {
+    "no_think": {
+     "passed": 6,
+     "of": 6,
+     "seconds": 68.0,
+     "tokens": 1325,
+     "steps": 35,
+     "detail": [
+      {
+       "case": "edit_config",
+       "rep": 0,
+       "ok": true,
+       "steps": 3,
+       "calls": 2,
+       "seconds": 7.3,
+       "tokens": 122,
+       "reason": "finished"
+      },
+      {
+       "case": "edit_config",
+       "rep": 1,
+       "ok": true,
+       "steps": 3,
+       "calls": 2,
+       "seconds": 5.8,
+       "tokens": 126,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 0,
+       "ok": true,
+       "steps": 4,
+       "calls": 4,
+       "seconds": 14.4,
+       "tokens": 336,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 1,
+       "ok": true,
+       "steps": 6,
+       "calls": 7,
+       "seconds": 15.9,
+       "tokens": 376,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 0,
+       "ok": true,
+       "steps": 8,
+       "calls": 8,
+       "seconds": 14.2,
+       "tokens": 208,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 1,
+       "ok": true,
+       "steps": 11,
+       "calls": 20,
+       "seconds": 10.4,
+       "tokens": 157,
+       "reason": "finished"
+      }
+     ]
+    },
+    "thinking": {
+     "passed": 6,
+     "of": 6,
+     "seconds": 93.6,
+     "tokens": 2383,
+     "steps": 33,
+     "detail": [
+      {
+       "case": "edit_config",
+       "rep": 0,
+       "ok": true,
+       "steps": 5,
+       "calls": 4,
+       "seconds": 13.4,
+       "tokens": 288,
+       "reason": "finished"
+      },
+      {
+       "case": "edit_config",
+       "rep": 1,
+       "ok": true,
+       "steps": 3,
+       "calls": 3,
+       "seconds": 5.5,
+       "tokens": 130,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 0,
+       "ok": true,
+       "steps": 6,
+       "calls": 6,
+       "seconds": 24.0,
+       "tokens": 623,
+       "reason": "finished"
+      },
+      {
+       "case": "fix_bug",
+       "rep": 1,
+       "ok": true,
+       "steps": 8,
+       "calls": 8,
+       "seconds": 30.3,
+       "tokens": 888,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 0,
+       "ok": true,
+       "steps": 6,
+       "calls": 7,
+       "seconds": 10.2,
+       "tokens": 232,
+       "reason": "finished"
+      },
+      {
+       "case": "find",
+       "rep": 1,
+       "ok": true,
+       "steps": 5,
+       "calls": 7,
+       "seconds": 10.2,
+       "tokens": 222,
+       "reason": "finished"
+      }
+     ]
+    }
+   },
+   "total_s": 7131,
+   "conditions": {
+    "samples": 2334,
+    "gpu_w_mean": 26.7,
+    "gpu_w_max": 34.53,
+    "gpu_util_mean": 40.2,
+    "gpu_temp_max": 83.62,
+    "vram_max_mb": 6804.0,
+    "gpu_w_busy": 28.3,
+    "gpu_cap_busy_pct": 28,
+    "cpu_freq_start": 1298.3,
+    "cpu_freq_end": 1218.3,
+    "cpu_freq_unit": "MHz",
+    "cpu_w_mean": null,
+    "cpu_w_start": null,
+    "cpu_w_end": null,
+    "cpu_limit_min_pct": null,
+    "cpu_temp_max": 102.0,
+    "ram_min_gb": 0.2,
+    "ollama_ram_max_gb": 28.5
+   },
+   "grade": {
+    "no_think": {
+     "quality": 87,
+     "speed": 74,
+     "overall": 8.5,
+     "seconds": 1445
+    },
+    "thinking": {
+     "quality": 93,
+     "speed": 28,
+     "overall": 8.6,
+     "seconds": 5212
+    }
+   }
+  }
+ }
+}

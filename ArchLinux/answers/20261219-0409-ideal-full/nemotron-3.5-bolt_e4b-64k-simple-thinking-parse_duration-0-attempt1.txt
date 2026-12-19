@@ -1,0 +1,50 @@
+=== REASONING ===
+Here's a plan to write the `parse_duration(s)` function:
+1.  Initialize a total seconds counter.
+2.  Define conversion factors (d, h, m, s -> seconds).
+    *   1 d = 86400 s
+    *   1 h = 3600 s
+    *   1 m = 60 s
+    *   1 s = 1 s
+3.  Iterate through the input string `s`.
+4.  Identify sequences of digits followed by a unit character.
+5.  Parse the numerical value and the unit.
+6.  Add the calculated seconds to the total.
+7.  Return the total.
+
+Let's use a regex approach for robustness, as the units can appear anywhere in the string.
+
+Pattern: `(\d+)([dhms])`
+
+Example: "1d2h3m4s"
+
+1. Match 1: (1), (d) -> 1 * 86400
+2. Match 2: (2), (h) -> 2 * 3600
+3. Match 3: (3), (m) -> 3 * 60
+4. Match 4: (4), (s) -> 4 * 1
+
+Total = 86400 + 7200 + 180 + 4 = 93784.
+=== ANSWER ===
+import re
+
+def parse_duration(s):
+    """
+    Converts duration strings (e.g., "2h45m", "90s", "1d2h3m4s") into total seconds.
+    Units supported: d (day), h (hour), m (minute), s (second).
+    """
+    total_seconds = 0
+    conversions = {
+        'd': 86400,
+        'h': 3600,
+        'm': 60,
+        's': 1
+    }
+
+    # Regex to find groups of digits followed immediately by one of the units (d, h, m, s)
+    matches = re.findall(r'(\d+)([dhms])', s)
+
+    for value_str, unit in matches:
+        value = int(value_str)
+        total_seconds += value * conversions[unit]
+
+    return total_seconds

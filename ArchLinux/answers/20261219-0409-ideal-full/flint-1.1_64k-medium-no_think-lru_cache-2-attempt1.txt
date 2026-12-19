@@ -1,0 +1,119 @@
+=== REASONING ===
+
+=== ANSWER ===
+We need to write a Python class LRUCache with capacity, methods get and put. Must be O(1) for both. Cannot use functools or OrderedDict. So we need to implement our own hashmap and doubly linked list to achieve O(1) access and removal. Standard approach: use a dict for O(1) access to nodes, and a doubly linked list with head and tail sentinels. On get: if key in dict, move node to front (most recent) and return value; else -1. On put: if key exists, update value and move to front; else create new node, add to front; if capacity exceeded, evict from tail.
+
+We'll implement Node class inside or outside? Probably inside the LRUCache class as inner class. We'll use a class-level definition or inside.
+
+We'll write code:
+
+class Node:
+    def __init__(self, key, value):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+Then in LRUCache: self.head = Node(0,0) and self.tail = Node(0,0) as sentinels? Or we can use dummy nodes. Common pattern: head and tail sentinels, with head.next pointing to first real node, tail.prev pointing to last real node. We'll set head.next = tail, tail.prev = head initially. Then move_to_front(node) and move_to_tail(node) etc.
+
+We'll maintain self.map: key -> node.
+
+get(key):
+if key in self.map:
+    node = self.map[key]
+    self._move_to_front(node)
+    return node.value
+else: return -1
+
+put(key, value):
+if key in self.map:
+    node = self.map[key]
+    node.value = value
+    self._move_to_front(node)
+else:
+    if len(self.map) >= self.capacity:
+        # evict tail
+        lru = self.tail.prev
+        self._remove_node(lru)
+        del self.map[lru.key]
+    new_node = Node(key, value)
+    self.map[key] = new_node
+    self._add_to_front(new_node)
+
+Define helper methods:
+
+_add_to_front(node):
+    node.prev = self.head
+    node.next = self.head.next
+    self.head.next.prev = node
+    self.head.next = node
+
+_remove_node(node):
+    node.prev.next = node.next
+    node.next.prev = node.prev
+
+_move_to_front(node):
+    self._remove_node(node)
+    self._add_to_front(node)
+
+Similarly _move_to_tail maybe not needed.
+
+Make sure we handle sentinels.
+
+Write code accordingly.
+
+We must output only the Python code in a single block.
+
+Let's write the code.</think>```python
+class Node:
+    def __init__(self, key=0, value=0):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache = {}
+        self.head = Node()
+        self.tail = Node()
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    def _remove_node(self, node: Node):
+        node.prev.next = node.next
+        node.next.prev = node.prev
+
+    def _add_to_front(self, node: Node):
+        node.prev = self.head
+        node.next = self.head.next
+        self.head.next.prev = node
+        self.head.next = node
+
+    def _move_to_front(self, node: Node):
+        self._remove_node(node)
+        self._add_to_front(node)
+
+    def get(self, key: int) -> int:
+        if key in self.cache:
+            node = self.cache[key]
+            self._move_to_front(node)
+            return node.value
+        return -1
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            node = self.cache[key]
+            node.value = value
+            self._move_to_front(node)
+        else:
+            if len(self.cache) >= self.capacity:
+                # evict LRU (tail.prev)
+                lru = self.tail.prev
+                self._remove_node(lru)
+                del self.cache[lru.key]
+            new_node = Node(key, value)
+            self.cache[key] = new_node
+            self._add_to_front(new_node)
+```

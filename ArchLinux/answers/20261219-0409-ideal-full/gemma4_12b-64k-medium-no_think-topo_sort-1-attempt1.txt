@@ -1,0 +1,47 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    # Build the graph: adjacency list representing (dependency -> list of dependent tasks)
+    # Also identify all unique nodes in the system
+    adj = {}
+    in_degree = {}
+    all_nodes = set()
+    
+    for task, dependencies in deps.items():
+        all_nodes.add(task)
+        for d in dependencies:
+            all_nodes.add(d)
+            
+    # Initialize degrees and adjacency
+    for node in all_nodes:
+        adj[node] = []
+        in_degree[node] = 0
+
+    for task, dependencies in deps.items():
+        in_degree[task] = len(dependencies)
+        for d in dependencies:
+            adj[d].append(task)
+
+    # Kahn's algorithm using a min-heap for lexicographical order
+    ready_heap = [node for node in all_nodes if in_degree[node] == 0]
+    heapq.heapify(ready_heap)
+    
+    result = []
+    while ready_heap:
+        u = heapq.heappop(ready_heap)
+        result.append(u)
+        
+        for v in adj[u]:
+            in_degree[v] -= 1
+            if in_degree[v] == 0:
+                heapq.heappush(ready_heap, v)
+                
+    if len(result) != len(all_nodes):
+        raise ValueError("Cycle detected")
+        
+    return result
+```

@@ -1,0 +1,55 @@
+=== REASONING ===
+*   Input: A string `s`.
+    *   Output: Boolean (True/False).
+    *   Condition: Valid IPv4 in dotted decimal notation (e.g., "192.168.1.1").
+    *   Constraints:
+        *   No leading zeros (e.g., "01.1.1.1" is invalid).
+        *   No spaces.
+        *   No signs (+ or -).
+        *   Range: Each octet must be 0-255.
+        *   Structure: Four octets separated by three dots.
+
+    *   Split the string by the dot (`.`).
+    *   Check if there are exactly 4 parts.
+    *   Iterate through each part:
+        *   Check if it's purely digits.
+        *   Check for leading zeros (unless the part is just "0").
+        *   Convert to integer and check if it's between 0 and 255.
+    *   Ensure no extra characters (like spaces) are present.
+
+    *   `parts = s.split('.')`
+    *   `if len(parts) != 4: return False`
+    *   `for p in parts:`
+        *   `if not p.isdigit(): return False` (This handles signs and spaces).
+        *   `if len(p) > 1 and p[0] == '0': return False` (This handles leading zeros).
+        *   `if not 0 <= int(p) <= 255: return False`
+    *   `return True`
+
+    *   `s = "192.168.1.1"` -> `["192", "168", "1", "1"]` -> Valid.
+    *   `s = "01.2.3.4"` -> `["01", "2", "3", "4"]` -> "01" starts with 0 and length > 1 -> False.
+    *   `s = "192.168.1.256"` -> `256 > 255` -> False.
+    *   `s = "192.168.1"` -> `len != 4` -> False.
+    *   `s = "192.168.1.1 "` -> `isdigit()` on "1 " is False.
+    *   `s = "+1.2.3.4"` -> `isdigit()` on "+1" is False.
+=== ANSWER ===
+```python
+def is_valid_ipv4(s):
+    parts = s.split('.')
+    if len(parts) != 4:
+        return False
+    
+    for part in parts:
+        # Check if part is non-empty and contains only digits
+        if not part.isdigit():
+            return False
+        
+        # Check for leading zeros (e.g., "01" is invalid, but "0" is valid)
+        if len(part) > 1 and part[0] == '0':
+            return False
+        
+        # Check if the number is within the valid range [0, 255]
+        if not 0 <= int(part) <= 255:
+            return False
+            
+    return True
+```

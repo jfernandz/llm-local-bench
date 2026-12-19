@@ -1,0 +1,212 @@
+=== REASONING ===
+*   Input: Two version strings `a` and `b` in SemVer 2.0 format.
+    *   Output: `-1` (if `a < b`), `0` (if `a == b`), or `1` (if `a > b`).
+    *   Rules:
+        *   Format: `MAJOR.MINOR.PATCH[-prerelease][+build]`.
+        *   Build metadata: Ignored.
+        *   Prerelease presence: Version with prerelease is *lower* than version without.
+        *   Prerelease comparison:
+            *   Identifiers are separated by dots.
+            *   Numeric identifiers compared as integers.
+            *   Alphanumeric identifiers compared as ASCII text.
+            *   Numeric identifiers are always lower than alphanumeric identifiers.
+            *   Longer sequence of identifiers wins if prefixes are same.
+
+    *   Strip build metadata (anything after `+`).
+    *   Separate version numbers (MAJOR.MINOR.PATCH) from the prerelease part (anything after `-`).
+    *   Parse version numbers into a list of integers.
+    *   Parse prerelease identifiers into a list (distinguishing between numeric and non-numeric).
+
+    1.  Compare version numbers (MAJOR, MINOR, PATCH). If any differ, return result.
+    2.  Check for prerelease tags:
+        *   If both have no prerelease: return 0.
+        *   If `a` has prerelease and `b` doesn't: return -1.
+        *   If `a` doesn't and `b` does: return 1.
+        *   If both have prerelease: Compare identifiers.
+    3.  Compare prerelease identifiers:
+        *   Loop through both lists simultaneously.
+        *   If identifiers differ:
+            *   Check if both are numeric. If so, compare as integers.
+            *   If one is numeric and one is alpha, numeric is lower.
+            *   If both are alpha, compare as strings.
+        *   If one list is longer but the prefix matches, the longer one wins.
+
+    *   Input `1.0.0-alpha.1` and `1.0.0`.
+    *   Major/Minor/Patch: `1.0.0` vs `1.0.0` (equal).
+    *   Prerelease status: `a` has `-alpha.1`, `b` has none.
+    *   Rule: version with prerelease is lower. Result: -1.
+
+    *   Input `1.0.0-alpha.1` and `1.0.0-alpha.2`.
+    *   Major/Minor/Patch: equal.
+    *   Prerelease: `['alpha', 1]` vs `['alpha', 2]`.
+    *   Identifier 1: `alpha` vs `alpha` (equal).
+    *   Identifier 2: `1` vs `2` (numeric). `1 < 2`. Result: -1.
+
+    *   Input `1.0.0-alpha.1` and `1.0.0-beta.2`.
+    *   Identifier 1: `alpha` vs `beta`. `alpha < beta` (ASCII). Result: -1.
+
+    *   Input `1.0.0-1.2` and `1.0.0-a.2`.
+    *   Identifier 1: `1` (numeric) vs `a` (alphanumeric).
+    *   Rule: numeric < alphanumeric. Result: -1.
+
+    *   Helper to split version: `split('+')` then `split('-')`.
+    *   Version numbers: `map(int, part.split('.'))`.
+    *   Prerelease: `[int(x) if x.isdigit() else x for x in prerelease_str.split('.')]`.
+
+    ```python
+    def compare_versions(a: str, b: str) -> int:
+        def parse(v):
+            # Remove build metadata
+            v = v.split('+')[0]
+            # Split version and prerelease
+            parts = v.split('-', 1)
+            main_part = parts[0]
+            prerelease_part = parts[1] if len(parts) > 1 else None
+            
+            # Parse main version
+            main_nums = [int(x) for x in main_part.split('.')]
+            
+            # Parse prerelease
+            prerelease_ids = []
+            if prerelease_part:
+                for x in prerelease_part.split('.'):
+                    if x.isdigit():
+                        prerelease_ids.append(int(x))
+                    else:
+                        prerelease_ids.append(x)
+            return main_nums, prerelease_ids
+
+        nums_a, pre_a = parse(a)
+        nums_b, pre_b = parse(b)
+
+        # Compare main versions
+        for n1, n2 in zip(nums_a, nums_b):
+            if n1 < n2: return -1
+            if n1 > n2: return 1
+        
+        # Check prerelease presence
+        # Rule: version with prerelease is LOWER than same version without
+        if pre_a is not None and pre_b is None:
+            return -1
+        if pre_a is None and pre_b is not None:
+            return 1
+        if pre_a is None and pre_b is None:
+            return 0
+        
+        # Compare prerelease identifiers
+        for id_a, id_b in zip(pre_a, pre_b):
+            # Rule: numeric is lower than alphanumeric
+            a_is_digit = isinstance(id_a, int)
+            b_is_digit = isinstance(id_b, int)
+            
+            if a_is_digit and b_is_digit:
+                if id_a < id_b: return -1
+                if id_a > id_b: return 1
+            elif not a_is_digit and not b_is_digit:
+                if id_a < id_b: return -1
+                if id_a > id_b: return 1
+            else:
+                # One is numeric, one is alphanumeric
+                return -1 if a_is_digit else 1
+        
+        # Common prefix, longer wins
+        if len(pre_a) < len(pre_b): return -1
+        if len(pre_a) > len(pre_b): return 1
+        return 0
+    ```
+
+    *   `1.0.0-alpha.1` vs `1.0.0-alpha.1.1` -> `pre_a` is shorter. Result -1.
+    *   `1.0.0-alpha.1` vs `1.0.0-alpha.10` -> `1 < 10`. Result -1.
+    *   `1.0.0-alpha.1` vs `1.0.0-alpha.a` -> `1` (numeric) < `a` (alphanumeric). Result -1.
+
+    Wait, the `isdigit()` check for prerelease identifiers. In SemVer 2.0, identifiers can contain letters and numbers but are "numeric" only if they are entirely digits. The rule "numeric ones are always lower than alphanumeric ones" applies to the comparison of identifiers at the same position.
+
+    *Correction check*: "Numeric identifiers are always lower than alphanumeric identifiers."
+    This means if identifier A is "1" and B is "a", A < B.
+    If A is "1" and B is "2", A < B.
+    If A is "a" and B is "b", A < B.
+
+    My code logic:
+    ```python
+    if a_is_digit and b_is_digit:
+        # compare ints
+    elif not a_is_digit and not b_is_digit:
+        # compare strings
+    else:
+        # one digit, one string. digit is always lower.
+        return -1 if a_is_digit else 1
+    ```
+    This matches the requirement.
+
+    Wait, the loop `zip(pre_a, pre_b)` handles common prefixes. If one is a prefix of the other, the length check at the end handles it.
+
+    *Edge Case*: Empty strings? The prompt says SemVer 2.0 format.
+    *Edge Case*: Build metadata? Handled by `split('+')`.
+
+    *Optimization*: The `parse` function can be nested.
+=== ANSWER ===
+```python
+def compare_versions(a: str, b: str) -> int:
+    def parse_version(v: str):
+        # Ignore build metadata (anything after +)
+        v_base = v.split('+')[0]
+        
+        # Separate version from prerelease (anything after -)
+        parts = v_base.split('-', 1)
+        main_str = parts[0]
+        pre_str = parts[1] if len(parts) > 1 else None
+        
+        # Parse MAJOR.MINOR.PATCH
+        main_nums = [int(x) for x in main_str.split('.')]
+        
+        # Parse prerelease identifiers
+        pre_ids = []
+        if pre_str is not None:
+            for x in pre_str.split('.'):
+                if x.isdigit():
+                    pre_ids.append(int(x))
+                else:
+                    pre_ids.append(x)
+        
+        return main_nums, pre_ids
+
+    nums_a, pre_a = parse_version(a)
+    nums_b, pre_b = parse_version(b)
+
+    # 1. Compare MAJOR.MINOR.PATCH
+    for n1, n2 in zip(nums_a, nums_b):
+        if n1 < n2: return -1
+        if n1 > n2: return 1
+    
+    # 2. Compare presence of prerelease
+    # A version with a prerelease is lower than the same version without it
+    if pre_a is not None and pre_b is None:
+        return -1
+    if pre_a is None and pre_b is not None:
+        return 1
+    if pre_a is None and pre_b is None:
+        return 0
+    
+    # 3. Compare prerelease identifiers
+    # Compare one by one
+    for id_a, id_b in zip(pre_a, pre_b):
+        a_is_digit = isinstance(id_a, int)
+        b_is_digit = isinstance(id_b, int)
+        
+        if a_is_digit and b_is_digit:
+            if id_a < id_b: return -1
+            if id_a > id_b: return 1
+        elif not a_is_digit and not b_is_digit:
+            if id_a < id_b: return -1
+            if id_a > id_b: return 1
+        else:
+            # Numeric ones are always lower than alphanumeric ones
+            return -1 if a_is_digit else 1
+            
+    # 4. Common prefix check
+    # With a common prefix, the one with more identifiers wins
+    if len(pre_a) < len(pre_b): return -1
+    if len(pre_a) > len(pre_b): return 1
+    
+    return 0
+```

@@ -1,0 +1,123 @@
+=== REASONING ===
+The objective is to write a Python function `to_snake_case(s)` that converts `camelCase` or `PascalCase` strings to `snake_case`. A specific requirement is how to handle acronyms (e.g., `HTTPServerError` -> `http_server_error`).
+
+    *   `camelCase` -> `camel_case`
+    *   `PascalCase` -> `pascal_case`
+    *   `HTTPServerError` -> `http_server_error` (Note: "HTTP" is an acronym, "Server" is a word, "Error" is a word).
+    *   `myHTTPClient` -> `my_http_client`
+    *   `JSONResponse` -> `json_response`
+
+    *   Strategy 1: Regular Expressions (Regex).
+        *   Look for transitions from lowercase to uppercase.
+        *   Look for transitions from uppercase to uppercase followed by lowercase (this handles acronyms followed by a new word).
+    *   *Drafting regex logic:*
+        1.  Insert underscore between a lowercase letter and an uppercase letter: `([a-z0-9])([A-Z])` -> `\1_\2`
+        2.  Insert underscore between an uppercase letter and a following uppercase letter that is followed by a lowercase letter (this separates the end of an acronym from the next word): `([A-Z])([A-Z][a-z])` -> `\1_\2`
+
+    *   Example 1: `HTTPServerError`
+        1.  `HTTPServerError` -> (Lowercase to Uppercase? No.)
+        2.  `HTTPServerError` -> (Uppercase followed by Uppercase+Lowercase?)
+            *   `H` (U) `T` (U) `T` (U) `P` (U) `S` (U) `e` (l) ...
+            *   At `P` and `S`, `S` is followed by `e`. So `P` and `S` are separated.
+            *   `HTTP_Server_Error`
+        3.  Lowercase the whole string.
+
+    *   Example 2: `myHTTPClient`
+        1.  `myHTTPClient` -> `my_HTTPClient` (Lower to Upper)
+        2.  `my_HTTPClient` -> `my_HTTP_Client` (Upper to Upper+Lower)
+        3.  Lowercase: `my_http_client`
+
+    ```python
+    import re
+
+    def to_snake_case(s):
+        # Step 1: Handle lowercase/digit followed by uppercase
+        # Example: camelCase -> camel_Case
+        s1 = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', s)
+        # Step 2: Handle uppercase followed by uppercase (acronyms)
+        # Example: HTTP_Server -> HTTP_Server (already handled if previous step didn't catch it)
+        # Actually, a better regex sequence is needed.
+        # Let's try the standard two-pass regex used in many libraries:
+        # 1. Find lowercase/digit followed by uppercase letter.
+        # 2. Find uppercase letter followed by uppercase letter then lowercase.
+        
+        # Correct logic:
+        # Replace "aB" with "a_B"
+        # Replace "ABc" with "A_Bc"
+        
+        s1 = re.sub('([a-z0-9])([A-Z])', r'\1_\2', s)
+        s2 = re.sub('([A-Z])([A-Z][a-z])', r'\1_\2', s1)
+        return s2.lower()
+    ```
+
+    *   `HTTPServerError`:
+        1. `([a-z0-9])([A-Z])`: No lowercase/digit followed by uppercase. String stays `HTTPServerError`.
+        2. `([A-Z])([A-Z][a-z])`: `P` (U) followed by `Se` (U+l). Becomes `HTTP_ServerError`.
+        3. `([A-Z])([A-Z][a-z])` again? (Recursive or multiple passes).
+           Wait, the second regex: `S` (U) followed by `Er` (U+l). Becomes `HTTP_Server_Error`.
+        4. `lower()` -> `http_server_error`. Correct.
+
+    *   `myHTTPClient`:
+        1. `([a-z0-9])([A-Z])`: `y` (l) followed by `H` (U). Becomes `my_HTTPClient`.
+        2. `([A-Z])([A-Z][a-z])`: `P` (U) followed by `Cl` (U+l). Becomes `my_HTTP_Client`.
+        3. `lower()` -> `my_http_client`. Correct.
+
+    *   `simpleCase`: `simple_case`
+    *   `PascalCase`: `pascal_case`
+    *   `JSONResponse`: `json_response`
+
+    ```python
+    import re
+
+    def to_snake_case(s):
+        # Insert underscore between a lowercase letter/digit and an uppercase letter
+        s1 = re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)
+        # Insert underscore between an uppercase letter and the start of a new word (Uppercase then lowercase)
+        s2 = re.sub(r'([A-Z])([A-Z][a-z])', r'\1_\2', s1)
+        return s2.lower()
+    ```
+
+    Wait, a small edge case: `myHTTPClient` -> `my_HTTP_Client`.
+    What if there's a number? `HTTP2Server` -> `HTTP2_Server` -> `http2_server`. Yes, `[a-z0-9]` handles it.
+
+    The prompt says: "Return only the code."
+
+    ```python
+    import re
+
+    def to_snake_case(s: str) -> str:
+        # Insert underscore between lowercase/digit and uppercase
+        s1 = re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)
+        # Insert underscore between uppercase and the start of a title-cased word
+        s2 = re.sub(r'([A-Z])([A-Z][a-z])', r'\1_\2', s1)
+        return s2.lower()
+    ```
+
+    Check `HTTPServerError`:
+    `s1`: `HTTPServerError` (no change)
+    `s2`: `HTTP_Server_Error`
+    `lower()`: `http_server_error`
+
+    Check `myHTTPClient`:
+    `s1`: `my_HTTPClient`
+    `s2`: `my_HTTP_Client`
+    `lower()`: `my_http_client`
+
+    Check `XMLHTTPRequest`:
+    `s1`: `XMLHTTPRequest`
+    `s2`: `XML_HTTP_Request`
+    `lower()`: `xml_http_request`
+
+    This seems solid.
+=== ANSWER ===
+```python
+import re
+
+def to_snake_case(s: str) -> str:
+    # Insert underscore between lowercase/digit and uppercase (e.g., camelCase -> camel_Case)
+    s1 = re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)
+    # Insert underscore between uppercase and the start of a new word (e.g., HTTP_Server -> HTTP_Server)
+    # This handles acronyms followed by a PascalCase word.
+    s2 = re.sub(r'([A-Z])([A-Z][a-z])', r'\1_\2', s1)
+    return s2.lower()
+```

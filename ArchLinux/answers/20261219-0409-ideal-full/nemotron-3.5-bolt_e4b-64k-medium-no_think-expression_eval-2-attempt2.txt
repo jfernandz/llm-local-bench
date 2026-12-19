@@ -1,0 +1,152 @@
+=== REASONING ===
+
+=== ANSWER ===
+import re
+
+def evaluate(expr: str) -> float:
+    """
+    Evaluates an arithmetic expression with +, -, *, /, parentheses, 
+    decimal numbers, spaces and unary minus.
+    """
+    
+    def tokenize(expression):
+        # Regex to match numbers (including decimals), operators, parentheses, and signs
+        token_specification = [
+            ('NUMBER', r'\d+(\.\d*)?'),
+            ('OP', r'[\+\-\*\/\(\)]'),
+            ('SKIP', r'\s+'),
+            ('MISMATCH', r'.'),
+        ]
+        tok_regex = '|'.join('(?P<%s>%s)' % pair for pair in token_specification)
+        
+        tokens = []
+        for mo in re.finditer(tok_regex, expression):
+            kind = mo.lastgroup
+            value = mo.group(kind)
+            if kind == 'NUMBER':
+                tokens.append({'type': 'NUMBER', 'value': float(value)})
+            elif kind in ('OP', 'SKIP'):
+                if kind == 'SKIP':
+                    continue
+                tokens.append({'type': 'OP', 'value': value})
+            elif kind == 'MISMATCH':
+                raise ValueError(f"Invalid character in expression: {value}")
+        return tokens
+
+    tokens = tokenize(expr)
+    
+    # --- Pre-processing for Unary Minus ---
+    processed_tokens = []
+    # A '-' is unary if it's at the start, or follows '(', or follows another operator (+, -, *, /)
+    for i, token in enumerate(tokens):
+        if token['type'] == 'OP' and token['value'] == '-':
+            # Check context for unary minus
+            is_start = (i == 0)
+            
+            prev_is_op = (i > 0 and tokens[i-1]['type'] == 'OP' and tokens[i-1]['value'] in ('+', '-', '*', '/'))
+            prev_is_paren_open = (i > 0 and tokens[i-1]['type'] == 'OP' and tokens[i-1]['value'] == '(')
+            
+            is_unary = is_start or prev_is_op or prev_is_paren_open
+            
+            if is_unary:
+                # Unary '-' (e.g., -X or -(X)) should be rewritten as 0 - X or 0 - (X)
+                # Ensure the next token exists and is either a number or an opening parenthesis
+                if i + 1 < len(tokens):
+                    next_token = tokens[i+1]
+                    is_next_operand = next_token['type'] == 'NUMBER' or \
+                                     (next_token['type'] == 'OP' and next_token['value'] == '(')
+                    
+                    if is_next_operand:
+                        # Insert 0 and keep the '-' operator
+                        processed_tokens.append({'type': 'OP', 'value': '0'}) 
+                        processed_tokens.append(token) # Keep the '-'
+                    else:
+                        raise ValueError("Invalid use of unary minus: not followed by operand or '('")
+                else:
+                    raise ValueError("Invalid expression: trailing unary minus")
+            else:
+                # Binary minus
+                processed_tokens.append(token)
+        else:
+            processed_tokens.append(token)
+
+    # --- Shunting-Yard Algorithm ---
+    
+    # Operator precedence
+    precedence = {'+': 1, '-': 1, '*': 2, '/': 2, '0': 0} # '0' has lowest precedence
+    
+    output = []
+    operator_stack = []
+    
+    for token in processed_tokens:
+        if token['type'] == 'NUMBER':
+            output.append(token)
+        elif token['type'] == 'OP':
+            op1 = token['value']
+            
+            # Handle parentheses
+            if op1 == '(':
+                operator_stack.append(token)
+            elif op1 == ')':
+                while operator_stack and operator_stack[-1]['value'] != '(':
+                    output.append(operator_stack.pop())
+                if not operator_stack or operator_stack[-1]['value'] != '(':
+                    raise ValueError("Mismatched parentheses")
+                operator_stack.pop() # Pop '('
+            else: # Standard operator (+, -, *, /, '0')
+                # Special case: '0' is used as a placeholder operand, it should not trigger precedence checks against others
+                if op1 == '0':
+                    output.append(token)
+                    continue
+                    
+                while (operator_stack and operator_stack[-1]['value'] not in ('(', '0')) and \
+                      precedence[operator_stack[-1]['value']] >= precedence[op1]:
+                    output.append(operator_stack.pop())
+                operator_stack.append(token)
+
+    while operator_stack:
+        op = operator_stack.pop()
+        if op['value'] == '(':
+            raise ValueError("Mismatched parentheses")
+        output.append(op)
+        
+    # --- RPN Evaluation ---
+    stack = []
+    
+    for token in output:
+        if token['type'] == 'NUMBER':
+            stack.append(token['value'])
+        elif token['type'] == 'OP':
+            op_val = token['value']
+            
+            if op_val == '0': # Placeholder for unary operations (0 is an operand)
+                stack.append(0.0)
+                continue
+            
+            if op_val in ('+', '-', '*', '/'):
+                if len(stack) < 2:
+                    # This failure occurred when evaluating "2+*3" because the '*' tried to pop only 1 item (2)
+                    raise ValueError("Invalid expression: not enough operands")
+                
+                b = stack.pop()
+                a = stack.pop()
+                
+                if op_val == '+':
+                    result = a + b
+                elif op_val == '-':
+                    result = a - b
+                elif op_val == '*':
+                    result = a * b
+                elif op_val == '/':
+                    if b == 0:
+                        raise ValueError("Division by zero")
+                    result = a / b
+                
+                stack.append(result)
+            else:
+                raise ValueError("Unknown operator during evaluation")
+
+    if len(stack) != 1:
+        raise ValueError("Invalid expression: calculation resulted in incorrect number of values")
+        
+    return stack[0]

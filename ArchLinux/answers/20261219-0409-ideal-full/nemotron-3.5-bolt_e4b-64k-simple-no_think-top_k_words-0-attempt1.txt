@@ -1,0 +1,31 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+from collections import Counter
+
+def top_k_words(text, k):
+    """
+    Returns the list of the k most frequent words in the text, case-insensitive and ignoring punctuation.
+    Ties are broken alphabetically.
+    """
+    # Convert to lowercase and remove punctuation, then split into words
+    text = text.lower()
+    words = re.findall(r'\b\w+\b', text)
+
+    # Count word frequencies
+    word_counts = Counter(words)
+
+    # Get items (word, count) and sort them
+    # Primary sort: frequency (descending: -count)
+    # Secondary sort: word (alphabetical/ascending: word)
+    sorted_words = sorted(
+        word_counts.items(), 
+        key=lambda item: (-item[1], item[0])
+    )
+
+    # Extract the top k words
+    top_k = [item[0] for item in sorted_words[:k]]
+    return top_k
+```

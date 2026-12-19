@@ -1,0 +1,61 @@
+=== REASONING ===
+We need to write a Python function parse_duration(s) that converts strings like "2h45m", "90s" or "1d2h3m4s" into seconds (int). Units: d, h, m, s. The input is a string with a sequence of number+unit pairs, possibly with no spaces? The examples: "2h45m", "90s", "1d2h3m4s". So it's a concatenation of number and unit, no separators. We need to parse it. We'll use regex to find all matches of (\d+)([dhms]) in the string, then sum up each number * conversion factor.
+
+We need to return only the code. So we'll output the function definition.
+
+Potential edge cases: empty string? But likely not. We'll handle if no matches return 0. Also ensure that the string is well-formed.
+
+We'll implement with re.findall.
+
+Let's write:
+
+import re
+
+def parse_duration(s):
+    total = 0
+    pattern = re.compile(r'(\d+)([dhms])')
+    for match in pattern.finditer(s):
+        num = int(match.group(1))
+        unit = match.group(2)
+        if unit == 'd': total += num * 86400
+        elif unit == 'h': total += num * 3600
+        elif unit == 'm': total += num * 60
+        elif unit == 's': total += num
+    return total
+
+But careful: the pattern finditer will find all matches, even if they are not separated? The regex will match "2h45m" -> matches "2h" and "45m". It works.
+
+We can also use re.findall and then compute.
+
+We'll output only the function code.
+
+Let's write clean code.
+
+We'll also add a check if no matches, return 0.
+
+We'll output:
+
+def parse_duration(s):
+    import re
+    total = 0
+    for match in re.finditer(r'(\d+)([dhms])', s):
+        num = int(match.group(1))
+        unit = match.group(2)
+        total += num * {'d': 86400, 'h': 3600, 'm': 60, 's': 1}[unit]
+    return total
+
+But we can simplify: compute factor using a dict.
+
+We'll produce the code.
+=== ANSWER ===
+```python
+def parse_duration(s):
+    import re
+    total = 0
+    factors = {'d': 86400, 'h': 3600, 'm': 60, 's': 1}
+    for match in re.finditer(r'(\d+)([dhms])', s):
+        num = int(match.group(1))
+        unit = match.group(2)
+        total += num * factors[unit]
+    return total
+```

@@ -1,0 +1,74 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def evaluate(expr: str) -> float:
+    # Tokenize the string into numbers, operators, and parentheses
+    # This regex captures decimals, integers, and the characters + - * / ( )
+    raw_tokens = re.findall(r'\d+\.\d+|\d+|[+\-*/()]', expr)
+    
+    # Identify unary minus by context
+    processed_tokens = []
+    for i, token in enumerate(raw_tokens):
+        if token == '-':
+            # A minus is unary if it's at the start or follows an operator or an open parenthesis
+            if i == 0 or raw_tokens[i-1] in '+-*/(':
+                processed_tokens.append('u-')
+            else:
+                processed_tokens.append('-')
+        else:
+            processed_tokens.append(token)
+
+    def apply_op(operators, values):
+        op = operators.pop()
+        if op == 'u-':
+            if not values: raise ValueError("Invalid expression")
+            right = values.pop()
+            values.append(-right)
+        else:
+            if len(values) < 2: raise ValueError("Invalid expression")
+            right = values.pop()
+            left = values.pop()
+            if op == '+': values.append(left + right)
+            elif op == '-': values.append(left - right)
+            elif op == '*': values.append(left * right)
+            elif op == '/': 
+                if right == 0: raise ValueError("Division by zero")
+                values.append(left / right)
+
+    values = []
+    operators = []
+    # Precedence mapping: unary minus is highest
+    precedence = {'+': 1, '-': 1, '*': 2, 'u-': 3}
+
+    for token in processed_tokens:
+        if token[0].isdigit() or (len(token) > 1 and token[1]._is_digit_ or token.replace('.', '', 1).isdigit()):
+            # Note: re.findall handles the decimal/integer distinction for us
+            values.append(float(token))
+        elif token == '(':
+            operators.append(token)
+        elif token == ')':
+            while operators and operators[-1] != '(':
+                apply_op(operators, values)
+            if not operators: raise ValueError("Mismatched parentheses")
+            operators.pop() # Remove '('
+        elif token in precedence:
+            # Handle operators
+            while (operators and operators[-1] != '(' and 
+                   precedence.get(operators[-1], 0) >= precedence[token]):
+                apply_op(operators, values)
+            operators.append(token)
+        else:
+            raise ValueError(f"Invalid token: {token}")
+
+    while operators:
+        if operators[-1] == '(': raise ValueError("Mismatched parentheses")
+        apply_op(operators, values)
+
+    if len(values) != 1:
+        raise ValueError("Invalid expression")
+        
+    return values[0]
+```

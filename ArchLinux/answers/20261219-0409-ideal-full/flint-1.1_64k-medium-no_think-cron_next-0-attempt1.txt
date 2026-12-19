@@ -1,0 +1,377 @@
+=== REASONING ===
+
+=== ANSWER ===
+We need to write a function next_run(expr: str, after: datetime) -> datetime. It returns the first instant strictly later than `after`, with seconds at zero, that matches the cron expression.
+
+We need to parse the cron expression into five fields: minute (0-59), hour (0-23), day-of-month (1-31), month (1-12 or 1-12?), day-of-week (0-6, Sunday=0). But note: standard cron often allows 7 for Sunday as well? The problem states: (0=Sunday ... 6=Saturday). So we'll use 0-6.
+
+Each field can be:
+- "*" : all values
+- a number: single value
+- comma-separated list of values, ranges, steps. e.g., "1,2,3", "1-5", "*/2", "1-10/2". Also "*/n" means every n starting from min. "a-b/n" means step n within range.
+
+We need to parse each field into a set of allowed integer values. Then we need to find the next matching datetime. The search should be efficient: we can iterate over minutes? But we need to skip to next possible minute. Since seconds are zero, we need the first instant where second=0 and all cron fields match. Strictly later than `after`. So if `after` has seconds !=0, then the next minute (truncated to minute) could be considered if it matches? Actually "strictly later than after (with seconds at zero)" - so we need to find a datetime t such that t > after, and t has second=0 (i.e., t is at a minute boundary). Also t must match the cron fields. So we need to search over minutes.
+
+One approach: start from after, round up to the next minute boundary (if after is not exactly on a minute, then the next minute start is the candidate). Then check each minute from that point, but we can skip by checking day/month/year conditions to jump ahead.
+
+Simpler: we can loop over days: find the next day that matches month, day-of-month, day-of-week. Then within that day, find the next hour:minute that matches minute and hour. Since we need the first instant after `after`, we can search:
+
+Algorithm:
+1. Parse cron expression into sets for each field.
+2. Start with current = after, but we need to consider the next minute boundary. Let's compute candidate = after.replace(second=0, microsecond=0). If candidate <= after, then candidate += 1 minute (since we need strictly later). Actually if after has second>0, then candidate is after with second=0, which is <= after? Actually if after has second>0, then after is e.g., 12:34:56. Then candidate = 12:34:00, which is <= after? 12:34:00 < 12:34:56, so we need to start from candidate + 1 minute = 12:35:00. If after has second=0, then candidate = after (since second=0), but we need strictly later, so we need to consider after itself? Actually "strictly later than after (with seconds at zero)" means the returned datetime must have second=0 and be > after. So if after is already at a minute boundary (second=0), then the next candidate could be the next minute (i.e., after + 1 minute) because we need strictly later. So in general, we can set:
+   - Start with t = after
+   - If t.second > 0 or t.microsecond > 0, then we round up to next minute: t = t.replace(second=0, microsecond=0) + timedelta(minutes=1)
+   - Else (t.second==0 and microsecond==0), then we need t > after, so we need t = t + timedelta(minutes=1) (or we can set t = after + timedelta(minutes=1) but ensure second=0? Actually if after is at minute boundary, after+1min will have second=0 automatically).
+   So effectively, we can define start = after.replace(second=0, microsecond=0). Then if start <= after (i.e., start == after because after has second=0), we need to set start = start + timedelta(minutes=1). Else (after has second>0) then start is the next minute start (since start = after with second=0 is less than after, so we need to add 1 minute). So we can compute:
+   start = after.replace(second=0, microsecond=0)
+   if start <= after: # this means start == after, so we need next minute
+       start = start + timedelta(minutes=1)
+   else:
+       # start < after, but we need > after, so start is already > after? Actually if start < after, then start is not > after. For example after=12:34:56, start=12:34:00 < after, so we need to advance to 12:35:00. So we can do: if start <= after: start += 1 minute.
+   Better: compute start = after.replace(second=0, microsecond=0) + timedelta(minutes=1) if after.second > 0 or after.microsecond > 0? Let's do:
+   if after.second > 0 or after.microsecond > 0:
+       start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+   else:
+       start = after + timedelta(minutes=1)
+   This ensures start has second=0 and start > after.
+
+But we also need to consider that the cron matching might be for any minute, but we can skip days if month/day doesn't match.
+
+We'll implement a function that given a candidate datetime, checks if it matches the cron expression. Then we can increment minute by minute? That could be slow if the next match is far. But we can optimize by jumping.
+
+Standard approach: iterate over years, months, days, hours, minutes.
+
+We'll parse fields into sets: minutes set, hours set, days set (dom), months set, weekdays set.
+
+We need to find the next datetime that satisfies:
+- minute in minutes
+- hour in hours
+- day-of-month in dom (if dom restricted? Actually the rule: if both dom and dow are restricted (i.e., not '*'), then either matches. So we need to check: if dom restricted and dow restricted, then match if (day in dom) OR (weekday in dow). If only one is restricted, then that one must match. If both are unrestricted (i.e., '*'), then all days match. But note: '*' means all values, so it's unrestricted. We'll treat '*' as unrestricted, meaning we don't have a restriction? Actually '*' means any value, so the set is full. In the OR rule, if both are restricted, we use OR. If one is restricted and the other is '*', then we need the restricted one to match (since the other is all). If both are unrestricted, all days match. So we need to know if the field is restricted: i.e., not the full set? But careful: a field could be "1-31" for dom, which is effectively all days (since dom max is 31, but months have fewer days, but still it's a restriction? Actually if dom is "1-31", that covers all possible days of any month, so it's unrestricted in effect? The problem says: "If day-of-month and day-of-week are both restricted, matching either one is enough (as in cron)." Typically, "restricted" means the field is not "*" (i.e., it's not the wildcard). So we need to check if the field expression is exactly "*" or not? Usually cron considers a field as restricted if it is not "*". So we'll check if the original field string is "*" (or maybe also if it's "*/1"? But "*/1" is equivalent to "*" but not the literal "*". We'll treat any field that is not "*" as restricted. However, for the OR rule, we need to know if both are restricted. So we'll store a boolean: dom_restricted = (dom_field != "*"), dow_restricted = (dow_field != "*"). Then the matching logic for a given date:
+- If dom_restricted and dow_restricted: then (day in dom_set) or (weekday in dow_set)
+- elif dom_restricted: day in dom_set
+- elif dow_restricted: weekday in dow_set
+- else: always True
+
+Now we need to parse each field into a set of allowed values. We'll write a parser.
+
+Parsing rules:
+- Split field by commas -> list of parts.
+- For each part, determine if it's "*" or a range or a step.
+- If part == "*": add all allowed values for that field (min to max).
+- Else if "/" in part: split into base and step. base can be "*" or "a-b". If base == "*", then start = min, end = max. Else parse base as range (a-b). step = int(step). Then add values from start to end step step.
+- Else if "-" in part: parse range a-b, add all values from a to b inclusive.
+- Else: single value.
+
+We'll define min/max for each field: minute: 0-59, hour:0-23, dom:1-31, month:1-12, dow:0-6.
+
+We'll also need to handle that dom might have values up to 31 but months have fewer days; that's fine.
+
+Now, the search: We'll iterate over days. For each day, check if the month is in month_set, and the day condition (as above). If the day matches, then we need to find the next time within that day: we need to consider hours and minutes. Since we want the first instant > after, we can start from the start datetime (which is > after) and then find the first matching minute in that day. But we can structure:
+
+Given start (the earliest candidate, with second=0 and start > after). We'll find the next match.
+
+Approach:
+- Convert start to a datetime.
+- We'll loop over days from the date of start onward.
+- For each day (date), check if the month and day condition match.
+- If not, move to next day (start of day).
+- If yes, then for that day, we need to find the earliest time >= start (if start is on that day) or earliest time in that day (if start is before that day) that matches hour and minute sets. Since we want the first instant > after, we can consider start as the lower bound. So for the first day (the day of start), we need to find the first time (hour:minute) that is >= start (i.e., with hour/minute >= start's time) and matches. For subsequent days, we can take the first matching hour:minute (smallest hour, then smallest minute) because any time on that day is > start.
+
+So algorithm:
+- Parse sets.
+- Compute start as described.
+- Loop:
+   - current_date = start.date()
+   - For each day (increment by one day), check if date matches (month and day condition). If not, continue.
+   - If date matches:
+       - Determine the earliest possible time on that day: if the day is the same as start.date(), then we need to find the smallest (hour, minute) that is >= (start.hour, start.minute) and matches hour and minute sets. If none, then move to next day.
+       - Else (day > start.date()), then we just take the smallest hour in hours, and within that hour, smallest minute in minutes (or if hours empty? but hours set is non-empty).
+   - Construct datetime with that hour, minute, second=0.
+   - If this datetime > after (it should be, since we ensured start > after and we are looking for >= start? Actually we need to ensure that the found datetime is > after. Since start > after, and we are finding the first matching time >= start (for the first day) or any time on later days (which will be > start), so it's automatically > after. But we must ensure that if start is on a day and we pick a time earlier than start's time, that's not allowed. So we must enforce that for the first day, we only consider times >= start (hour:minute). For later days, any time works.
+   - Once found, return that datetime.
+
+We need to be careful: start is a datetime with second=0. For the first day, we need to find the smallest (h,m) such that (h,m) >= (start.hour, start.minute) and h in hours, m in minutes. If no such time, then we move to next day.
+
+Implementation details:
+
+Define helper functions:
+
+def parse_field(field, min_val, max_val):
+    returns set of ints.
+
+We'll have a function parse_cron(expr) that splits by spaces (there are exactly 5 fields: minute hour dom month dow). Note: there might be extra spaces? We'll strip.
+
+We'll also need to handle that dom and dow might be empty? No, they are always present.
+
+We'll store the original fields for restricted check.
+
+Now, for the day matching: given a date (year, month, day), compute:
+- month in month_set
+- day_match: if dom_restricted and dow_restricted: day in dom_set or weekday in dow_set
+  elif dom_restricted: day in dom_set
+  elif dow_restricted: weekday in dow_set
+  else: True
+
+But we also need to check month first? Actually we should check month first, because if month doesn't match, we skip. So we'll have a function date_matches(date) that returns True if month in month_set and day condition.
+
+We'll need to know weekday: Python's datetime.weekday() returns Monday=0 ... Sunday=6. But cron uses Sunday=0. So we need to convert: cron_dow = (weekday + 1) % 7? Let's check: Python: Monday=0, Tuesday=1, ..., Sunday=6. Cron: Sunday=0, Monday=1, ..., Saturday=6. So cron_dow = (python_weekday + 1) % 7. Because Sunday (6) -> (6+1)%7=0, Monday (0)->1, etc. Yes.
+
+Now, for finding the next matching time within a day:
+We need to generate candidate times: for each hour in sorted hours, for each minute in sorted minutes, but we need to find the smallest (h,m) that satisfies h in hours and m in minutes and (h,m) >= (start_h, start_m) if needed.
+
+We can do: if start_date == day (i.e., we are on the first day), then we need to find min (h,m) such that h in hours and m in minutes and (h,m) >= (start_h, start_m). We can iterate through sorted hours and minutes. Simpler: we can create a list of all (h,m) pairs that are allowed: for h in hours, for m in minutes, but that's O(|hours|*|minutes|) which is at most 60*24=1440, fine. Then for the first day, we filter those >= (start_h, start_m). For subsequent days, we just take the first pair (min h, then min m). Since we want the earliest, we can sort the pairs.
+
+Better: we can generate sorted list of all allowed times as (h,m). Then for the first day, we need to find the first time >= (start_h, start_m). We can use binary search or linear scan.
+
+We'll implement a function get_first_time_on_day(day, min_time=None) where min_time is a tuple (h,m) if we need to respect a lower bound, else None. If min_time is given, we find the first (h,m) in the sorted list that is >= min_time. Else, we return the first (the smallest).
+
+We'll compute the sorted list of all valid (h,m) combinations: for h in sorted(hours), for m in sorted(minutes), combine. Since hours and minutes are independent, we can sort the list of all combos.
+
+Now, the main loop:
+
+We'll have start as a datetime. We'll set current_date = start.date(). We'll loop indefinitely until we find a match.
+
+Pseudo:
+
+def next_run(expr, after):
+    fields = expr.split()
+    if len(fields) != 5: raise ValueError
+    minute_field, hour_field, dom_field, month_field, dow_field = fields
+    minutes = parse_field(minute_field, 0, 59)
+    hours = parse_field(hour_field, 0, 23)
+    dom_set = parse_field(dom_field, 1, 31)
+    months = parse_field(month_field, 1, 12)
+    dow_set = parse_field(dow_field, 0, 6)
+    dom_restricted = dom_field != "*"
+    dow_restricted = dow_field != "*"
+    
+    # compute start
+    if after.second > 0 or after.microsecond > 0:
+        start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    else:
+        start = after + timedelta(minutes=1)
+    
+    # Precompute all valid times (h,m) for the day
+    all_times = sorted((h,m) for h in hours for m in minutes)  # actually need to sort by (h,m)
+    # but note: hours and minutes are sets, we want all combinations, sorted.
+    # We'll create a sorted list of tuples.
+    
+    # Loop over days
+    current_date = start.date()
+    # We'll need to check from the day of start onward.
+    # We'll iterate day by day, but we can also jump by month/year if needed.
+    # Simple: while True:
+    #   if date_matches(current_date):
+    #       # determine lower bound for time
+    #       if current_date == start.date():
+    #           # need to find time >= (start.hour, start.minute)
+    #           # find first time in all_times >= (start.hour, start.minute)
+    #           # if found, return datetime combine
+    #       else:
+    #           # take first time in all_times
+    #   current_date += timedelta(days=1)
+    
+But we need to ensure that if no time on that day (because all_times is empty? but hours and minutes are non-empty because they are sets; but if the sets are empty? Not possible because each field must have at least one value, but if the field is like "*/n" maybe it could be empty? But step n could be larger than range? Then no values? Typically, step > range might yield empty? But we'll assume valid expressions produce at least one value. We'll handle empty sets by raising.
+
+We'll also need to handle that the day might have no matching hour:minute if all_times is empty? Not possible.
+
+So we can do:
+
+def date_matches(d):
+    # d is a date object
+    if d.month not in months:
+        return False
+    # day of week
+    cron_dow = (d.weekday() + 1) % 7
+    if dom_restricted and dow_restricted:
+        day_ok = (d.day in dom_set) or (cron_dow in dow_set)
+    elif dom_restricted:
+        day_ok = (d.day in dom_set)
+    elif dow_restricted:
+        day_ok = (cron_dow in dow_set)
+    else:
+        day_ok = True
+    return day_ok
+
+Now, in the loop, we need to be careful: if the first day (current_date == start.date()) and there is no time >= (start.hour, start.minute) that matches, then we move to next day.
+
+We'll implement a function find_time_on_day(day, min_time=None) that returns a datetime if found, else None.
+
+We'll have all_times sorted. For min_time given, we can use bisect to find the first tuple >= min_time. Since tuples are comparable, we can do: import bisect; idx = bisect.bisect_left(all_times, min_time); if idx < len(all_times): return all_times[idx] else None.
+
+Then combine: datetime(year=day.year, month=day.month, day=day.day, hour=h, minute=m, second=0).
+
+But we also need to consider that if min_time is None, we take all_times[0].
+
+We'll loop:
+
+day = start.date()
+while True:
+    if date_matches(day):
+        if day == start.date():
+            min_time = (start.hour, start.minute)
+            time_tuple = find_first_time(min_time)
+            if time_tuple is not None:
+                return datetime.combine(day, time_tuple) # but need to set second=0
+        else:
+            # take first time
+            time_tuple = all_times[0]
+            return datetime.combine(day, time_tuple)
+    # else move to next day
+    day = day + timedelta(days=1)
+
+But we must also ensure that the returned datetime is > after. Since start > after, and we are picking a time >= start (if same day) or any time on later days (which will be > start because later day > start date). So it should be > after. However, if start is on a day and we pick a time that is >= start, that's > after because start > after. So fine.
+
+Edge cases: if after is such that start is on a day, and there is a matching time exactly at start? That's possible if start itself matches. Since start > after, we need to return that time if it matches. That's allowed because it's strictly later than after. So we need to consider min_time = (start.hour, start.minute) inclusive? Actually we need time >= (start.hour, start.minute) because start itself is a candidate (it has second=0). But we need strictly later than after. Since start > after, if start itself matches, we can return start. So we should use >=. So find_first_time should find the first tuple >= (start.hour, start.minute). That's correct.
+
+Now, we need to parse fields correctly. Let's implement parse_field.
+
+We'll have a function parse_field(s, min_val, max_val):
+    if s == "*": return set(range(min_val, max_val+1))
+    values = set()
+    for part in s.split(','):
+        if '/' in part:
+            base, step_str = part.split('/')
+            step = int(step_str)
+            if base == '*':
+                start_val = min_val
+                end_val = max_val
+            else:
+                # base could be range like a-b
+                if '-' in base:
+                    a,b = base.split('-')
+                    start_val = int(a); end_val = int(b)
+                else:
+                    # single number? but then step with single number? Usually step only with range or *.
+                    # But we can treat as start=end? Not standard.
+                    # We'll handle: if base is a single number, then start=end that number.
+                    start_val = int(base); end_val = int(base)
+            # add values from start_val to end_val step step
+            for v in range(start_val, end_val+1, step):
+                values.add(v)
+        elif '-' in part:
+            a,b = part.split('-')
+            start_val = int(a); end_val = int(b)
+            for v in range(start_val, end_val+1):
+                values.add(v)
+        else:
+            # single number
+            values.add(int(part))
+    return values
+
+But we need to handle that step might be 0? Not valid. Also, we need to ensure that the ranges are valid.
+
+Now, we also need to store the original fields for restricted check.
+
+We'll write the function inside a single block.
+
+Let's write the code.
+
+Potential issues: The expression might have extra spaces? We'll split by whitespace.
+
+We'll also need to import datetime and timedelta.
+
+We'll use datetime.datetime.combine or construct directly.
+
+Let's test with some examples mentally.
+
+We'll produce the code.
+
+I'll write the function step by step.
+
+I'll also add a check: if any set is empty, maybe raise ValueError? But we assume valid.
+
+We'll produce the final code block.</think>```python
+from datetime import datetime, timedelta
+import bisect
+
+def parse_field(field: str, min_val: int, max_val: int) -> set:
+    """Parse a cron field into a set of allowed integer values."""
+    if field == '*':
+        return set(range(min_val, max_val + 1))
+    values = set()
+    for part in field.split(','):
+        if '/' in part:
+            base, step_str = part.split('/')
+            step = int(step_str)
+            if base == '*':
+                start_val, end_val = min_val, max_val
+            else:
+                if '-' in base:
+                    a, b = base.split('-')
+                    start_val, end_val = int(a), int(b)
+                else:
+                    # single number with step (e.g., 5/2) -> treat as 5-5
+                    start_val = int(base)
+                    end_val = start_val
+            for v in range(start_val, end_val + 1, step):
+                values.add(v)
+        elif '-' in part:
+            a, b = part.split('-')
+            start_val, end_val = int(a), int(b)
+            for v in range(start_val, end_val + 1):
+                values.add(v)
+        else:
+            values.add(int(part))
+    return values
+
+def next_run(expr: str, after: datetime) -> datetime:
+    # Parse expression
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("Cron expression must have 5 fields")
+    minute_field, hour_field, dom_field, month_field, dow_field = fields
+
+    minutes = parse_field(minute_field, 0, 59)
+    hours = parse_field(hour_field, 0, 23)
+    dom_set = parse_field(dom_field, 1, 31)
+    months = parse_field(month_field, 1, 12)
+    dow_set = parse_field(dow_field, 0, 6)
+
+    dom_restricted = dom_field != '*'
+    dow_restricted = dow_field != '*'
+
+    # Compute the earliest candidate datetime (second=0, > after)
+    if after.second > 0 or after.microsecond > 0:
+        start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    else:
+        start = after + timedelta(minutes=1)
+
+    # All valid hour:minute combinations, sorted
+    all_times = sorted((h, m) for h in hours for m in minutes)
+
+    # Helper to check if a date matches month and day rules
+    def date_matches(d: datetime) -> bool:
+        if d.month not in months:
+            return False
+        cron_dow = (d.weekday() + 1) % 7  # Sunday=0
+        if dom_restricted and dow_restricted:
+            day_ok = (d.day in dom_set) or (cron_dow in dow_set)
+        elif dom_restricted:
+            day_ok = (d.day in dom_set)
+        elif dow_restricted:
+            day_ok = (cron_dow in dow_set)
+        else:
+            day_ok = True
+        return day_ok
+
+    # Iterate over days
+    day = start.date()
+    while True:
+        if date_matches(day):
+            # Determine the earliest valid time on this day
+            if day == start.date():
+                min_time = (start.hour, start.minute)
+                # Find first time >= min_time
+                idx = bisect.bisect_left(all_times, min_time)
+                if idx < len(all_times):
+                    h, m = all_times[idx]
+                    return datetime(day.year, day.month, day.day, h, m, 0)
+                # No time >= min_time on this day, continue to next day
+            else:
+                # Any time works (the smallest)
+                h, m = all_times[0]
+                return datetime(day.year, day.month, day.day, h, m, 0)
+        # Move to next day
+        day = day + timedelta(days=1)
+```

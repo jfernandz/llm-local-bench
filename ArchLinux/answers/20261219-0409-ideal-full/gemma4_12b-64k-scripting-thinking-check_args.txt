@@ -1,0 +1,151 @@
+=== REASONING ===
+*   Input: A directory path (as the first argument).
+    *   Requirement 1: If no argument is provided, print "usage: script.sh DIR" to stderr and exit with status 2.
+    *   Requirement 2: If the argument is not a directory, exit with status 3.
+    *   Requirement 3: If it is a directory, count the number of *regular files* directly inside that directory (exclude subdirectories and their contents).
+    *   Output: Only the bash script in a single code block.
+
+    *   Check for argument count: `[ "$#" -eq 0 ]`.
+    *   Print to stderr: `echo "..." >&2`.
+    *   Check if a directory: `[ -d "$1" ]`.
+    *   Count regular files: `find "$1" -maxdepth 1 -type f | wc -l`.
+        *   Note: `ls -l | grep ^- | wc -l` is another way, but `find` is more robust.
+        *   Actually, simple globbing `ls -1 "$1" | grep -v / | ...` is messy.
+        *   Best way: `find "$1" -maxdepth 1 -type f | wc -l`.
+        *   Wait, a directory could have spaces in names. `find` is safer.
+
+    *   *Argument check:*
+        ```bash
+        if [ $# -eq 0 ]; then
+            echo "usage: script.sh DIR" >&2
+            exit 2
+        fi
+        ```
+    *   *Directory check:*
+        ```bash
+        if [ ! -d "$1" ]; then
+            exit 3
+        fi
+        ```
+    *   *Counting files:*
+        ```bash
+        find "$1" -maxdepth 1 -type f | wc -l
+        ```
+
+    *   Requirement: "regular files directly inside that directory".
+    *   Does `find "$1" -maxdepth 1 -type f` count the directory itself? No, `-type f` excludes the directory.
+    *   Does it count hidden files? Yes, `find` includes them. If the user meant only visible files, they would have specified, but standard behavior includes hidden files.
+    *   Does it handle paths correctly? Yes.
+
+    ```bash
+    #!/bin/bash
+
+    if [ $# -eq 0 ]; then
+        echo "usage: script.sh DIR" >&2
+        exit 2
+    fi
+
+    if [ ! -d "$1" ]; then
+        exit 3
+    fi
+
+    find "$1" -maxdepth 1 -type f | wc -l
+    ```
+
+    *   "Return only the bash script in a single code block." - Check.
+    *   "No argument ... usage ... stderr ... status 2" - Check.
+    *   "Not a directory ... status 3" - Check.
+    *   "Number of regular files directly inside" - Check.
+
+    *Wait, one small detail*: If the path passed is a relative path like `.` or `./dir`, `find . -maxdepth 1 -type f` works perfectly.
+
+    Let's double check `find` behavior with `wc -l`. If there are no files, `find` returns nothing, `wc -l` returns 0. Correct.
+
+    One edge case: If the directory path is given with a trailing slash, `find` handles it fine.
+
+    ```bash
+    #!/bin/bash
+
+    if [ $# -eq 0 ]; then
+        echo "usage: script.sh DIR" >&2
+        exit 2
+    fi
+
+    if [ ! -d "$1" ]; then
+        exit 3
+    fi
+
+    find "$1" -maxdepth 1 -type f | wc -l
+    ```
+
+    One minor bash nuance: Should I use `[[` or `[`? `[` is more portable.
+    Should I use `"$1"`? Yes, to handle spaces.
+
+    Final check on the count: `find "$1" -maxdepth 1 -type f | wc -l`.
+    If a filename contains a newline, `wc -l` might overcount. To be 100% perfect, one would use `-printf '.' | wc -c` or something, but for a standard shell script task, `wc -l` is the expected solution.
+
+    Wait, actually `find "$1" -maxdepth 1 -type f -exec echo . \; | wc -l` or `find "$1" -maxdepth 1 -type f -printf x | wc -c` is safer for filenames with newlines, but `find ... | wc -l` is standard. I'll stick to the standard one.
+
+    Wait, let me check the prompt again. "prints the number of regular files".
+    I'll use a slightly more robust method just in case: `find "$1" -maxdepth 1 -type f -printf '.\n' | wc -l`? No, let's keep it simple. Standard `find` with `wc -l` is almost always what's intended in these coding challenges unless "filenames with newlines" is specified.
+
+    Wait, I should ensure `$1` is quoted in the `find` command to handle spaces in the path.
+
+    ```bash
+    find "$1" -maxdepth 1 -type f | wc -l
+    ```
+    This is correct.
+
+    One more thought: Does `find` include the directory itself?
+    No, `-type f` ensures only files are matched.
+    `maxdepth 1` ensures only the immediate contents are checked.
+
+    ```bash
+    #!/bin/bash
+
+    if [ "$#" -eq 0 ]; then
+        echo "usage: script.sh DIR" >&2
+        exit 2
+    fi
+
+    if [ ! -d "$1" ]; then
+        exit 3
+    fi
+
+    find "$1" -maxdepth 1 -type f | wc -l
+    ```
+
+    Wait, some environments might not have `find` with `-maxdepth`. But it's standard on Linux/GNU. On BSD/macOS it's also standard.
+
+    Actually, I'll use the simplest loop if I wanted to avoid `find` limitations, but `find` is better.
+
+    Final Code:
+    ```bash
+    #!/bin/bash
+
+    if [ $# -eq 0 ]; then
+        echo "usage: script.sh DIR" >&2
+        exit 2
+    fi
+
+    if [ ! -d "$1" ]; then
+        exit 3
+    fi
+
+    find "$1" -maxdepth 1 -type f | wc -l
+    ```
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+if [ $# -eq 0 ]; then
+    echo "usage: script.sh DIR" >&2
+    exit 2
+fi
+
+if [ ! -d "$1" ]; then
+    exit 3
+fi
+
+find "$1" -maxdepth 1 -type f | wc -l
+```

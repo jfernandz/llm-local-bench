@@ -1,0 +1,53 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+def compare_versions(a: str, b: str) -> int:
+    def parse(version: str):
+        core = version.split("+", 1)[0]
+        parts = core.split("-", 1)
+        main = parts[0]
+        pre = parts[1] if len(parts) > 1 else None
+        nums = tuple(int(x) for x in main.split("."))
+        if pre is None:
+            pre_ids = None
+        else:
+            pre_ids = tuple(
+                (0, int(p)) if p.isdigit() else (1, p)
+                for p in pre.split(".")
+            )
+        return nums, pre_ids
+
+    def cmp(a, b):
+        if a < b:
+            return -1
+        if a > b:
+            return 1
+        return 0
+
+    numa, prea = parse(a)
+    numb, preb = parse(b)
+
+    if numa < numb:
+        return -1
+    if numa > numb:
+        return 1
+
+    if prea is None and preb is None:
+        return 0
+    if prea is None:
+        return 1
+    if preb is None:
+        return -1
+
+    for x, y in zip(prea, preb):
+        if x < y:
+            return -1
+        if x > y:
+            return 1
+    if len(prea) < len(preb):
+        return -1
+    if len(prea) > len(preb):
+        return 1
+    return 0
+```

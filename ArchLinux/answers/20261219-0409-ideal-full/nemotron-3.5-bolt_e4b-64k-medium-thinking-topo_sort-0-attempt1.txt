@@ -1,0 +1,113 @@
+=== REASONING ===
+Here's a thinking process to arrive at the desired solution:
+
+1.  **Understanding the Goal:** Implement a topological sort function (`topo_sort`) given a dependency map (`deps`).
+    *   Input: `deps: dict[str, list[str]]` (Task -> List of tasks it depends on).
+    *   Output: `list[str]` (Tasks in a valid order).
+    *   Constraint 1: Tasks must appear after their dependencies.
+    *   Constraint 2 (Tiebreaker): If multiple tasks are ready, pick the alphabetically smallest one.
+    *   Constraint 3: Raise `ValueError` if a cycle exists.
+
+2.  **Analyzing the Input Structure:**
+    *   `deps = {'A': ['B'], 'C': ['B', 'D'], 'D': []}`
+    *   This means B must come before A, and B and D must come before C.
+    *   The dependencies are *incoming* edges if we think of the graph $U \to V$ meaning $U$ must happen before $V$.
+    *   Wait, the input format is: `Task X depends on Task Y`. This means the edge goes from $Y \to X$.
+    *   Example: `deps['A'] = ['B']` means $B \to A$. B must precede A.
+
+3.  **Choosing the Algorithm:** Kahn's Algorithm is ideal for topological sorting because it naturally handles in-degrees and allows for easy detection of cycles (if the final sorted list size is less than the total number of nodes).
+
+4.  **Preprocessing (Graph Construction & In-Degrees):**
+    *   We need *all* tasks (nodes).
+    *   We need the *adjacency list* (who depends on me?).
+    *   We need the *in-degree* for every task (how many dependencies does this task have?).
+
+    *   *Identify all nodes:* Iterate through `deps` keys and values.
+    *   *Initialize:* `in_degree = {task: 0 for task in all_tasks}`, `adj = {task: [] for task in all_tasks}`.
+
+    *   *Build the graph:* For every task `T` and its dependencies `D` in `deps[T]`:
+        *   Edge is $D \to T$.
+        *   `adj[D].append(T)` (D points to T).
+        *   `in_degree[T] += 1`.
+
+5.  **Execution (Kahn's):**
+    *   *Initial Queue/Set:* Find all tasks with `in_degree == 0`. These are the starting tasks.
+    *   *Tiebreaker:* Since we must pick the alphabetically smallest, this initial set should be put into a min-heap (or sorted list/priority queue).
+    *   *Loop:*
+        *   While the priority queue is not empty:
+            *   Extract the smallest task, `U`.
+            *   Add `U` to the result list.
+            *   For every neighbor `V` of `U` (i.e., tasks that depend on `U`):
+                *   Decrement `in_degree[V]`.
+                *   If `in_degree[V]` becomes 0, add `V` to the priority queue.
+
+6.  **Cycle Check:**
+    *   If `len(result) != len(all_tasks)`, a cycle exists. Raise `ValueError`.
+
+7.  **Refining Implementation Details (Python Specific):**
+    *   Use `heapq` for the priority queue to automatically handle the "alphabetically smallest" constraint.
+    *   Ensure robust handling of tasks that are dependencies but not keys in `deps` (they are still valid nodes).
+
+**(Self-Correction/Refinement during coding):** The input `deps` only lists tasks that *have* dependencies. We must ensure *all* tasks (both keys and dependencies) are accounted for in `all_tasks`.
+
+*Let's structure the code.* (See final Python implementation below.)
+=== ANSWER ===
+import collections
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    """
+    Performs a topological sort on tasks based on dependencies.
+    Uses Kahn's algorithm with a min-heap to ensure tiebreaking by alphabetical order.
+    """
+    
+    # 1. Identify all tasks
+    all_tasks = set(deps.keys())
+    for dependencies in deps.values():
+        all_tasks.update(dependencies)
+    
+    if not all_tasks:
+        return []
+
+    # 2. Initialize graph structures
+    in_degree = {task: 0 for task in all_tasks}
+    adj = collections.defaultdict(list)
+
+    # 3. Build the graph (Edge: Dependency -> Task that depends on it)
+    # If T depends on D, the edge is D -> T
+    for task, dependencies in deps.items():
+        for dependency in dependencies:
+            # Check if both nodes exist (they should, based on step 1)
+            if dependency in all_tasks and task in all_tasks:
+                # Add edge: dependency -> task
+                adj[dependency].append(task)
+                in_degree[task] += 1
+
+    # 4. Initialize the priority queue (Min-Heap)
+    # Start with all tasks having an in-degree of 0
+    queue = []
+    for task in all_tasks:
+        if in_degree[task] == 0:
+            heapq.heappush(queue, task)
+    
+    result = []
+
+    # 5. Process the tasks
+    while queue:
+        # Pick the alphabetically smallest available task (due to min-heap)
+        u = heapq.heappop(queue)
+        result.append(u)
+
+        # Process neighbors (tasks that depend on u)
+        for v in adj[u]:
+            in_degree[v] -= 1
+            
+            # If all dependencies of v are met, add v to the queue
+            if in_degree[v] == 0:
+                heapq.heappush(queue, v)
+                
+    # 6. Cycle check
+    if len(result) != len(all_tasks):
+        raise ValueError("Cycle detected in dependencies.")
+        
+    return result

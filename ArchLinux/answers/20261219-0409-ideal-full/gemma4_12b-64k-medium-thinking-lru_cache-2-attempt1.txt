@@ -1,0 +1,272 @@
+=== REASONING ===
+*   Task: Implement a Least Recently Used (LRU) cache class in Python.
+    *   Methods: `get(key)` (return value or -1), `put(key, value)`.
+    *   Constraint 1: Time complexity for both operations must be $O(1)$.
+    *   Constraint 2: Evict the least recently used key when capacity is exceeded.
+    *   Constraint 3: `get` and `put` both count as "use".
+    *   Constraint 4: Do not use `functools` or `OrderedDict`.
+    *   Output: Only the Python code in a single block.
+
+    *   To achieve $O(1)$ for `get`: We need a hash map (dictionary) to store key-value pairs.
+    *   To achieve $O(1)$ for `put` and manage the order of usage: We need a Doubly Linked List (DLL).
+        *   The dictionary will store `key -> (value, Node)`.
+        *   The DLL will store the sequence of nodes.
+        *   Most recently used nodes go to the head.
+        *   Least recently used nodes are at the tail.
+
+    *   `Node` class: `key`, `val`, `prev`, `next`.
+    *   `LRUCache` class:
+        *   `__init__(capacity)`: Initialize a dictionary, head, and tail dummy nodes.
+        *   `_remove(node)`: Remove a node from the DLL.
+        *   `_add_to_head(node)`: Add a node right after the head dummy.
+        *   `get(key)`:
+            1. Check if key is in dictionary.
+            2. If not, return -1.
+            3. If yes, move the corresponding node to the head (mark as most recent).
+            4. Return the value.
+        *   `put(key, value)`:
+            1. If key is in dictionary:
+                a. Update the value.
+                b. Move the node to the head.
+            2. If key is not in dictionary:
+                a. Create a new node.
+                b. If at capacity:
+                    i. Identify the node before the tail (the actual least recent).
+                    ii. Remove it from the dictionary.
+                    iii. Remove it from the list.
+                c. Add new node to the head.
+                d. Add new node to dictionary.
+
+    *   Wait, `capacity` is passed to the constructor.
+    *   Dictionary `cache`: `key -> node`.
+    *   Head and tail are "sentinel" nodes to simplify logic (no null checks).
+
+    *   `_add_to_head(node)`:
+        ```python
+        node.prev = self.head
+        node.next = self.head.next
+        self.head.next.prev = node
+        self.head.next = node
+        ```
+    *   `_remove(node)`:
+        ```python
+        prev = node.prev
+        nxt = node.next
+        prev.next = nxt
+        nxt.prev = prev
+        ```
+
+    ```python
+    class Node:
+        def __init__(self, key, value):
+            self.key = key
+            self.value = value
+            self.prev = None
+            self.next = None
+
+    class LRUCache:
+        def __init__(self, capacity: int):
+            self.capacity = capacity
+            self.cache = {} # key -> Node
+            self.head = Node(0, 0) # Dummy head
+            self.tail = Node(0, 0) # Dummy tail
+            self.head.next = self.tail
+            self.tail.prev = self.head
+
+        def _remove(self, node):
+            p = node.prev
+            n = node.next
+            p.next = n
+            n.prev = p
+
+        def _add_to_head(self, node):
+            next_node = self.head.next
+            self.head.next = node
+            node.prev = self.head
+            node.next = next_node
+            next_node.prev = node
+
+        def get(self, key: int) -> int:
+            if key in self.cache:
+                node = self.cache[key]
+                self._remove(node)
+                self._add_to_head(node)
+                return node.value
+            return -1
+
+        def put(self, key: int, value: int) -> None:
+            if key in self.cache:
+                node = self.cache[key]
+                node.value = value
+                self._remove(node)
+                self._add_to_head(node)
+            else:
+                if len(self.cache) == self.capacity:
+                    lru_node = self.tail.prev
+                    del self.cache[lru_node.key]
+                    self._remove(lru_node)
+                
+                new_node = Node(key, value)
+                self.cache[key] = new_node
+                self._add_to_head(new_node)
+    ```
+
+    *   `get` $O(1)$? Yes, hash map lookup and pointer manipulation.
+    *   `put` $O(1)$? Yes, hash map insertion/deletion and pointer manipulation.
+    *   Capacity exceeded? Yes, `tail.prev` is the LRU.
+    *   No `OrderedDict` or `functools`? Correct.
+    *   Return only code in a single block? Yes.
+
+    *   Wait, is `capacity` allowed to be 0? Usually, capacity is $\ge 1$. If 0, `put` would fail or `tail.prev` logic might be weird. Standard LeetCode-style LRU usually has $capacity \ge 1$.
+    *   One small detail: `self.cache` stores the `Node` object.
+    *   Ensure the logic for `put` updates values correctly for existing keys.
+
+    *Refining the `put` logic:*
+    If key exists:
+    1. Find node.
+    2. Update value.
+    3. Move to head.
+    If key doesn't exist:
+    1. If full, remove `tail.prev`.
+    2. Create node.
+    3. Add to head and dict.
+
+    The dummy nodes `head` and `tail` make the pointer logic much cleaner.
+
+    ```python
+    class Node:
+        def __init__(self, key, value):
+            self.key = key
+            self.value = value
+            self.prev = None
+            self.next = None
+
+    class LRUCache:
+        def __init__(self, capacity: int):
+            self.capacity = capacity
+            self.cache = {}
+            self.head = Node(0, 0)
+            self.tail = Node(0, 0)
+            self.head.next = self.tail
+            self.tail.prev = self.head
+
+        def _remove(self, node):
+            prev_node = node.prev
+            next_node = node.next
+            prev_node.next = next_node
+            next_node.prev = prev_node
+
+        def _add_to_head(self, node):
+            next_node = self.head.next
+            self.head.next = node
+            node.prev = self.head
+            node.next = next_node
+            next_node.prev = node
+
+        def get(self, key: int) -> int:
+            if key not in self.cache:
+                return -1
+            node = self.cache[key]
+            self._remove(node)
+            self._add_to_head(node)
+            return node.value
+
+        def put(self, key: int, value: int) -> None:
+            if key in self.cache:
+                node = self.cache[key]
+                node.value = value
+                self._remove(node)
+                self._add_to_head(node)
+            else:
+                if len(self.cache) >= self.capacity:
+                    lru_node = self.tail.prev
+                    del self.cache[lru_node.key]
+                    self._remove(lru_node)
+                
+                new_node = Node(key, value)
+                self.cache[key] = new_node
+                self._add_to_head(new_node)
+    ```
+
+    *Self-Correction during check:* `len(self.cache) >= self.capacity` should be `==` if capacity is handled strictly, but `>` is safer in case capacity is 0 (though LRU usually has capacity > 0). If capacity is 1, and we add a new key, `len` is 1, it checks `1 >= 1`, removes the existing one (which is the dummy/old one), then adds the new one. Correct.
+
+    Final check on complexity:
+    `get`: Dictionary lookup $O(1)$, `_remove` $O(1)$, `_add_to_head` $O(1)$. Total $O(1)$.
+    `put`: Dictionary lookup $O(1)$, `_remove` $O(1)$, `_add_to_head` $O(1)$. Total $O(1)$.
+
+    One edge case: Capacity 0. If capacity is 0, `put` should probably do nothing. The logic `if len(self.cache) >= self.capacity` will trigger immediately and try to delete `tail.prev`. If capacity is 0, `len` is 0, `0 >= 0` is true. But `tail.prev` is `head`. Deleting `head` key is bad. However, constraints usually say `capacity >= 1`. I'll assume `capacity >= 1`.
+
+    One more tiny detail: The prompt says `LRUCache(capacity)` which implies the constructor takes the capacity.
+
+    Code structure:
+    ```python
+    class Node:
+        ...
+    class LRUCache:
+        ...
+    ```
+=== ANSWER ===
+```python
+class Node:
+    def __init__(self, key, value):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.cache = {}  # Maps key to Node object
+        # Dummy head and tail nodes to simplify boundary logic
+        self.head = Node(0, 0)
+        self.tail = Node(0, 0)
+        self.head.next = self.tail
+        self.tail.prev = self.head
+
+    def _remove(self, node: Node):
+        """Removes a node from the doubly linked list."""
+        prev_node = node.prev
+        next_node = node.next
+        prev_node.next = next_node
+        next_node.prev = prev_node
+
+    def _add_to_head(self, node: Node):
+        """Adds a node immediately after the dummy head (most recent position)."""
+        next_node = self.head.next
+        self.head.next = node
+        node.prev = self.head
+        node.next = next_node
+        next_node.prev = node
+
+    def get(self, key: int) -> int:
+        if key not in self.cache:
+            return -1
+        
+        node = self.cache[key]
+        # Move accessed node to the head (most recently used)
+        self._remove(node)
+        self._add_to_head(node)
+        return node.value
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            node = self.cache[key]
+            node.value = value
+            # Move existing node to the head
+            self._remove(node)
+            self._add_to_head(node)
+        else:
+            # Check if we need to evict the least recently used item
+            if len(self.cache) >= self.capacity and self.capacity > 0:
+                lru_node = self.tail.prev
+                # Remove from dictionary and linked list
+                del self.cache[lru_node.key]
+                self._remove(lru_node)
+            
+            # Only insert if capacity allows (handles capacity=0 edge case)
+            if self.capacity > 0:
+                new_node = Node(key, value)
+                self.cache[key] = new_node
+                self._add_to_head(new_node)
+```

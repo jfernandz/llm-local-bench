@@ -1,0 +1,135 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+# Script to print relative paths of regular files under current directory
+# whose content is identical to at least one other file.
+# Ignore the script itself.
+
+# Get the script's path
+script_path="$0"
+
+find . -type f ! -path "./$script_path" 2>/dev/null | while read -r file; do
+    # Get the file content (or a hash)
+    # Use md5sum for hashing
+    hash=$(md5sum "$file" | cut -d' ' -f1)
+    echo "$hash $file"
+done | sort | awk '{
+    if ($1 == prev) {
+        # If hash matches previous, print both? Actually we need to print all files with same hash.
+        # But we need to identify groups.
+    }
+}
+```
+
+Better approach: compute hashes for all files, then find hashes that appear more than once, then print paths.
+
+```bash
+#!/bin/bash
+script_path="$0"
+find . -type f ! -path "./$script_path" -print0 | xargs -0 md5sum 2>/dev/null | sort | awk '{
+    hash=$1
+    file=substr($0, index($0,$2)) # not robust, better use different method
+}'
+```
+
+I'll write a clean solution using associative arrays.
+
+```bash
+#!/bin/bash
+declare -A count
+# First pass: count hashes
+find . -type f ! -path "./$0" -exec md5sum {} \; 2>/dev/null | awk '{print $1}' | sort | uniq -c | awk '$1>1{print $2}'
+```
+
+Better: compute hashes for all files, store mapping hash -> list of files, then for each hash with count >1, print files.
+
+```bash
+#!/bin/bash
+declare -A files_by_hash
+find . -type f ! -path "./$0" -exec md5sum {} \; 2>/dev/null | while read -r hash file; do
+    # Make file relative to current directory (strip ./)
+    rel="${file#./}"
+    files_by_hash[$hash]="${files_by_hash[$hash]} $rel"
+done
+for hash in "${!files_by_hash[@]}"; do
+    # Check if more than one file for this hash
+    set -- ${files_by_hash[$hash]}
+    if [ $# -gt 1 ]; then
+        echo "$hash"
+    fi
+done
+```
+
+But we need to output only paths, not hashes. So we need to iterate over hashes with multiple files and print each file.
+
+I'll write a proper script:
+
+```bash
+#!/bin/bash
+declare -A files_by_hash
+
+# Find all regular files, exclude the script itself
+find . -type f ! -path "./$0" -exec md5sum {} \; 2>/dev/null | while read -r hash file; do
+    # Make path relative (strip ./)
+    rel="${file#./}"
+    files_by_hash[$hash]="${files_by_hash[$hash]} $rel"
+done
+
+# Now print files for hashes with more than one entry
+for hash in "${!files_by_hash[@]}"; do
+    files=(${files_by_hash[$hash]})
+    if [ ${#files[@]} -gt 1 ]; then
+        for f in "${files[@]}"; do
+            echo "$f"
+        done
+    fi
+done
+```
+
+This works, but note that the while loop runs in a subshell, so the associative array may not persist. I need to avoid the pipe. Use process substitution or redirect from find.
+
+Better:
+
+```bash
+#!/bin/bash
+declare -A files_by_hash
+
+while read -r hash file; do
+    rel="${file#./}"
+    files_by_hash[$hash]="${files_by_hash[$hash]} $rel"
+done < <(find . -type f ! -path "./$0" -exec md5sum {} \; 2>/dev/null)
+
+for hash in "${!files_by_hash[@]}"; do
+    set -- ${files_by_hash[$hash]}
+    if [ $# -gt 1 ]; then
+        for f in "$@"; do
+            echo "$f"
+        done
+    fi
+done
+```
+
+That should work. I'll output the script.</think>```bash
+#!/bin/bash
+declare -A files_by_hash
+
+# Find all regular files (excluding the script itself) and compute their hashes
+while read -r hash file; do
+    # Make path relative to current directory (strip leading ./)
+    rel="${file#./}"
+    files_by_hash[$hash]="${files_by_hash[$hash]} $rel"
+done < <(find . -type f ! -path "./$0" -exec md5sum {} \; 2>/dev/null)
+
+# For each hash that appears more than once, print all its file paths
+for hash in "${!files_by_hash[@]}"; do
+    # Split the stored paths into an array
+    set -- ${files_by_hash[$hash]}
+    if [ $# -gt 1 ]; then
+        for f in "$@"; do
+            echo "$f"
+        done
+    fi
+done
+```

@@ -1,0 +1,65 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def compare_versions(a: str, b: str) -> int:
+    def parse_version(version_str: str):
+        # Split build metadata (ignored)
+        main_part = version_str.split('+')[0]
+        
+        # Split version and prerelease
+        parts = main_part.split('-', 1)
+        version_core = [int(x) for x in parts[0].split('.')]
+        prerelease_parts = parts[1].split('.') if len(parts) > 1 else None
+        
+        # Parse prerelease identifiers: (is_numeric, value)
+        parsed_prerelease = []
+        if prerelease_parts is not None:
+            for p in prerelease_parts:
+                if p.isdigit():
+                    parsed_prerelease.append((True, int(p)))
+                else:
+                    parsed_prerelease.append((False, p))
+        
+        return version_core, parsed_prerelease
+
+    core_a, pre_a = parse_version(a)
+    core_b, pre_b = parse_version(b)
+
+    # 1. Compare Core Version (MAJOR.MINOR.PATCH)
+    for i in range(3):
+        v1 = core_a[i] if i < len(core_a) else 0
+        v2 = core_b[i] if i < len(core_b) else 0
+        if v1 > v2: return 1
+        if v1 < v2: return -1
+
+    # 2. Compare Prerelease presence
+    # Rule: A version with a prerelease is LOWER than the same version without it.
+    if pre_a is not None and pre_b is None: return -1
+    if pre_a is None and pre_b is not None: return 1
+    if pre_a is None and pre_b is None: return 0
+
+    # 3. Compare Prerelease Identifiers
+    # Rule: Numeric < Alphanumeric, then ASCII, then length
+    for p1, p2 in zip(pre_a, pre_b):
+        is_num1, val1 = p1
+        is_num2, val2 = p2
+        
+        if is_num1 and not is_num2: return -1
+        if not is_num1 and is_num2: return 1
+        
+        if is_num1 and is_num2:
+            if val1 > val2: return 1
+            if val1 < val2: return -1
+        else:
+            if val1 > val2: return 1
+            if val1 < val2: return -1
+            
+    # 4. Common prefix, the one with more identifiers wins
+    if len(pre_a) > len(pre_b): return 1
+    if len(pre_a) < len(pre_b): return -1
+    
+    return 0
+```

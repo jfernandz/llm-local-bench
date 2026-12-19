@@ -1,0 +1,65 @@
+=== REASONING ===
+*   Input: A string `s` representing duration (e.g., "2h45m", "90s", "1d2h3m4s").
+    *   Output: An integer representing the total seconds.
+    *   Supported units: 'd' (days), 'h' (hours), 'm' (minutes), 's' (seconds).
+    *   Constraint: Return *only* the code.
+
+    *   Use regular expressions (`re` module) to find pairs of numbers followed by units.
+    *   Define a dictionary mapping units to their multiplier in seconds.
+    *   Calculate the total seconds by summing the products.
+
+    *   Regex pattern: `(\d+)([dhms])`
+    *   `\d+` matches one or more digits.
+    *   `[dhms]` matches one of the unit characters.
+    *   Iterate through all matches.
+
+    *   `d` = $24 \times 60 \times 60 = 86400$
+    *   `h` = $60 \times 60 = 3600$
+    *   `m` = $60$
+    *   `s` = $1$
+
+    ```python
+    import re
+
+    def parse_duration(s):
+        multipliers = {
+            'd': 86400,
+            'h': 3600,
+            'm': 60,
+            's': 1
+        }
+        total_seconds = 0
+        matches = re.findall(r'(\d+)([dhms])', s)
+        for value, unit in matches:
+            total_seconds += int(value) * multipliers[unit]
+        return total_seconds
+    ```
+
+    *   Input: "2h45m" -> (2, 'h'), (45, 'm') -> 2*3600 + 45*60 = 7200 + 2700 = 9900. Correct.
+    *   Input: "90s" -> (90, 's') -> 90. Correct.
+    *   Input: "1d2h3m4s" -> 86400 + 7200 + 180 + 4 = 93784. Correct.
+
+    *   The user requested *only* the code.
+
+    *   Wait, should I handle cases where there are no units? The prompt says "strings *like*...". The regex `(\d+)([dhms])` handles cases where numbers are followed by units. If the string was "100" (no unit), the regex wouldn't catch it. However, the examples all have units. I'll stick to the logic that handles the provided format.
+=== ANSWER ===
+```python
+import re
+
+def parse_duration(s):
+    multipliers = {
+        'd': 86400,
+        'h': 3600,
+        'm': 60,
+        's': 1
+    }
+    
+    total_seconds = 0
+    # Find all occurrences of numbers followed by d, h, m, or s
+    matches = re.findall(r'(\d+)([dhms])', s)
+    
+    for value, unit in matches:
+        total_seconds += int(value) * multipliers[unit]
+        
+    return total_seconds
+```

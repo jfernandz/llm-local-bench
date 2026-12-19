@@ -1,0 +1,32 @@
+=== REASONING ===
+
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+# Counter to track which file we are on (1-based)
+count=0
+
+# Find all files ending in .jpeg, sorted to ensure consistent processing
+# Use a while loop with find for robustness with filenames containing spaces
+find . -maxdepth 1 -type f -name "*.jpeg" -print0 | sort -z | while IFS= read -r -d $'\0' filepath; do
+    # Increment count for this file
+    count=$((count + 1))
+
+    # Check if the file number is even (every other file)
+    if (( count % 2 == 0 )); then
+        # Get the filename without the directory prefix (e.g., "photo.jpeg" from "./photo.jpeg")
+        filename=$(basename "$filepath")
+
+        # Construct the new filename by replacing .jpeg with .jpg
+        new_filename="${filename%.jpeg}.jpg"
+
+        # Perform the rename operation
+        mv "$filepath" "./$new_filename"
+        echo "Renamed '$filename' to '$new_filename' (Even file)"
+    else
+        # File is odd, do nothing (leave it untouched)
+        echo "Skipped '$filename' (Odd file)"
+    fi
+done
+```

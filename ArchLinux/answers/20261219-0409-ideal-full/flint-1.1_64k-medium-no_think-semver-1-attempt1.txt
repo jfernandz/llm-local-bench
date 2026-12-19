@@ -1,0 +1,47 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def compare_versions(a: str, b: str) -> int:
+    def parse(version):
+        pattern = r'^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$'
+        m = re.match(pattern, version)
+        if not m:
+            raise ValueError(f"Invalid version: {version}")
+        major, minor, patch, prerelease, _ = m.groups()
+        core = (int(major), int(minor), int(patch))
+        pre_ids = prerelease.split('.') if prerelease else None
+        return core, pre_ids
+
+    core_a, pre_a = parse(a)
+    core_b, pre_b = parse(b)
+
+    if core_a != core_b:
+        return -1 if core_a < core_b else 1
+
+    if pre_a is None and pre_b is None:
+        return 0
+    if pre_a is None:
+        return 1
+    if pre_b is None:
+        return -1
+
+    for x, y in zip(pre_a, pre_b):
+        if x == y:
+            continue
+        x_num = x.isdigit()
+        y_num = y.isdigit()
+        if x_num and y_num:
+            return -1 if int(x) < int(y) else 1
+        if x_num:
+            return -1
+        if y_num:
+            return 1
+        return -1 if x < y else 1
+
+    if len(pre_a) == len(pre_b):
+        return 0
+    return -1 if len(pre_a) < len(pre_b) else 1
+```

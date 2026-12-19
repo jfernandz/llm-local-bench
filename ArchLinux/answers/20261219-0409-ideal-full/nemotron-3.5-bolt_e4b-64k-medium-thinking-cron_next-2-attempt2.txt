@@ -1,0 +1,156 @@
+=== REASONING ===
+The user identified a `NameError` in `check_match` because the variable `fields` is used but not accessible within that function's scope.
+
+The `fields` variable is defined in `get_cron_constraints` when parsing the expression.
+
+I need to modify `check_match` to accept the original `fields` list (or the parsed constraints) and/or the original `expr` to determine if fields are wildcards, rather than relying on a global/unpassed `fields`.
+
+Since `get_cron_constraints` returns the sets of allowed values, I can check if the set is the full range set (e.g., `range(1, 32)` for DOM) to infer if it was a wildcard, which is more robust than relying on the string representation `*`.
+
+Let's refine the logic in `check_match`.
+
+1.  The `check_match` function only needs the `dt` and `constraints`.
+2.  I need to check if `constraints[2]` (DOM) or `constraints[4]` (DOW) represent a wildcard (`*`).
+
+DOM max = 31. DOW max = 7 (0-6).
+
+If `constraints[2]` == `{0, 1, ..., 31}`, it is a wildcard.
+If `constraints[4]` == `{0, 1, ..., 6}`, it is a wildcard.
+
+I will update the `check_match` function to use the constraints directly for this check, avoiding the dependency on `fields`.
+=== ANSWER ===
+import re
+from datetime import datetime, timedelta
+from calendar import isleap
+
+def parse_cron_field(expr: str, max_val: int) -> set[int]:
+    """Parses a single cron field expression into a set of allowed integer values."""
+    allowed = set()
+    
+    # 1. Handle '*'
+    if expr == '*':
+        allowed.update(range(max_val))
+        return allowed
+
+    # 2. Handle ranges/steps (e.g., '1-5/2', '*/3')
+    parts = re.split(r'[/,-]', expr)
+    
+    for part in parts:
+        if '-' in part:
+            start_str, end_str = part.split('-')
+            start = int(start_str)
+            end = int(end_str)
+            
+            if '/' in part:
+                step_str = part.split('/')[-1]
+                step = int(step_str)
+                
+                # Generate values with step
+                # Note: We iterate up to end_str inclusive, matching how standard cron ranges work
+                # even though range() normally excludes the stop value.
+                for i in range(start, end + 1, step):
+                    if 0 <= i < max_val:
+                        allowed.add(i)
+            else:
+                # Simple range
+                for i in range(start, end + 1):
+                    if 0 <= i < max_val:
+                        allowed.add(i)
+        else:
+            # Simple list or single number
+            try:
+                value = int(part)
+                if 0 <= value < max_val:
+                    allowed.add(value)
+            except ValueError:
+                pass
+                
+    return allowed
+
+def get_cron_constraints(expr: str) -> tuple[set[int], set[int], set[int], set[int], set[int]]:
+    """
+    Parses the 5-field cron expression into sets of allowed values.
+    (Minute, Hour, DayOfMonth, Month, DayOfWeek)
+    """
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("Cron expression must have 5 fields.")
+
+    # Max values: 60 (min), 24 (hour), 31 (dom), 12 (month), 7 (dow)
+    constraints = [
+        parse_cron_field(fields[0], 60),
+        parse_cron_field(fields[1], 24),
+        parse_cron_field(fields[2], 31),
+        parse_cron_field(fields[3], 12),
+        parse_cron_field(fields[4], 7) # 0=Sun ... 6=Sat
+    ]
+    
+    return tuple(constraints)
+
+def check_match(dt: datetime, constraints: tuple[set[int], set[int], set[int], set[int], set[int]]) -> bool:
+    """
+    Checks if the given datetime matches the cron constraints.
+    """
+    minute = dt.minute
+    hour = dt.hour
+    day_of_month = dt.day
+    month = dt.month
+    
+    # Cron DOW (0=Sun ... 6=Sat). dt.weekday(): 0=Mon, ..., 6=Sun.
+    # Mapping: (dt.weekday() + 1) % 7 maps Mon(0)->1, ..., Sat(5)->6, Sun(6)->0
+    day_of_week_cron = (dt.weekday() + 1) % 7
+    
+    # Check individual constraints
+    m_ok = minute in constraints[0]
+    h_ok = hour in constraints[1]
+    dom_ok = day_of_month in constraints[2]
+    mth_ok = month in constraints[3]
+    dow_ok = day_of_week_cron in constraints[4]
+    
+    # Determine if constraints are wildcards (i.e., match the entire possible range)
+    is_dom_wildcard = len(constraints[2]) == 31
+    is_dow_wildcard = len(constraints[4]) == 7
+
+    # Cron logic: If both DOM and DOW are restricted (not wildcards), matching either is enough.
+    if not is_dom_wildcard and not is_dow_wildcard:
+        if not (dom_ok or dow_ok):
+            return False
+    else:
+        # If at least one is a wildcard, standard AND logic applies
+        pass
+
+    return m_ok and h_ok and dom_ok and mth_ok and dow_ok
+
+def next_run(expr: str, after: datetime) -> datetime:
+    """
+    Returns the first instant strictly later than `after` (with seconds at zero) 
+    that matches a 5-field cron expression.
+    """
+    
+    # 1. Parse constraints
+    constraints = get_cron_constraints(expr)
+
+    # 2. Normalize starting time (seconds = 0) and ensure it is strictly later
+    # Start checking from the next minute after the provided time.
+    start_dt = after.replace(second=0, microsecond=0)
+    
+    # Ensure next_dt is strictly later than 'after'
+    next_dt = start_dt + timedelta(minutes=1)
+    if next_dt <= after:
+        next_dt = after + timedelta(seconds=1)
+        
+    current_dt = next_dt.replace(second=0, microsecond=0)
+
+    # 3. Iterate minute by minute until a match is found
+    # Limit search to roughly 1 year
+    for _ in range(365 * 24 * 60):
+        
+        # Ensure we always check time rounded to zero seconds
+        current_dt = current_dt.replace(second=0, microsecond=0)
+
+        if check_match(current_dt, constraints):
+            return current_dt
+        
+        current_dt += timedelta(minutes=1)
+        
+    raise RuntimeError("Could not find a matching run time within one year.")

@@ -1,0 +1,43 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import heapq
+
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    # 1. Identify all unique tasks (keys and items in dependency lists)
+    all_tasks = set(deps.keys())
+    for sub_deps in deps.values():
+        all_tasks.update(sub_deps)
+    
+    # 2. Build adjacency list (task -> list of tasks that depend on it)
+    # and calculate in-degrees (how many dependencies each task has)
+    adj = {task: [] for task in all_tasks}
+    in_degree = {task: 0 for task in all_tasks}
+    
+    for task, dependencies in deps.items():
+        in_degree[task] = len(dependencies)
+        for dep in dependencies:
+            adj[dep].append(task)
+            
+    # 3. Kahn's Algorithm with a Min-Heap for lexicographical ordering
+    # Start with all tasks that have zero dependencies
+    queue = [task for task in all_tasks if in_degree[task] == 0]
+    heapq.heapify(queue)
+    
+    result = []
+    while queue:
+        u = heapq.heappop(queue)
+        result.append(u)
+        
+        for v in adj[u]:
+            in_degree[v] -= 1
+            if in_degree[v] == 0:
+                heapq.heappush(queue, v)
+                
+    # 4. Cycle detection
+    if len(result) != len(all_tasks):
+        raise ValueError("Cycle detected in dependencies")
+        
+    return result
+```

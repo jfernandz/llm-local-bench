@@ -1,0 +1,121 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+from datetime import datetime, timedelta
+
+def _matches_field(value, expr):
+    if expr == '*':
+        return True
+    if ',' in expr:
+        return any(_matches_field(value, part) for part in expr.split(','))
+    if '/' in expr:
+        base, step = expr.split('/', 1)
+        step = int(step)
+        if base == '*':
+            lo, hi = 0, 59
+        elif '-' in base:
+            lo, hi = map(int, base.split('-'))
+        else:
+            lo = hi = int(base)
+        # for this simple cron, steps on single numbers/ranges are rare; handle as: value % step == 0 and lo <= value <= hi? Actually standard: every step starting at lo
+        # We'll implement: value must be in range and (value - lo) % step == 0
+        if not (lo <= value <= hi):
+            return False
+        return (value - lo) % step == 0
+    if '-' in expr:
+        lo, hi = map(int, expr.split('-'))
+        return lo <= value <= hi
+    return value == int(expr)
+
+def next_run(expr: str, after: datetime) -> datetime:
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("cron expression must have 5 fields")
+    minute_e, hour_e, dom_e, month_e, dow_e = fields
+
+    # candidate times: next minute boundaries
+    # start from the minute after 'after', but if after has seconds/microseconds, the next minute boundary is after truncated to minute + 1 minute if after is exactly at boundary? "strictly later than after (with seconds at zero)" means the returned datetime should have second=0. The first instant strictly later than after: we need to consider the next minute boundary after after. Since seconds at zero, if after is 12:00:30, the next possible instant with seconds at zero is 12:01:00. If after is 12:00:00, the next is 12:01:00.
+    # So we can start from the minute after 'after' truncated to minute, but if after is exactly on a minute boundary (second==0 and microsecond==0), we need the next minute.
+    # Simpler: set base = after.replace(second=0, microsecond=0)
+    # if base <= after: base += timedelta(minutes=1)
+    base = after.replace(second=0, microsecond=0)
+    if base <= after:
+        base += timedelta(minutes=1)
+
+    # We'll iterate minutes until we find a match. But could be far; we can search by month/day constraints.
+    # Use a loop with a safety limit (e.g., 5 years) to avoid infinite.
+    # We'll do a simple minute-by-minute search but optimized by jumping.
+    # For simplicity, we'll use a loop with a max of ~5 years (about 2.6 million minutes, acceptable? Might be okay but could be slow in worst case.
+    # Better: use a smarter approach: iterate over days, then hours/minutes.
+    # We'll implement a function that given a date (year,month,day) checks if day matches month, dom, dow.
+    # Then for each day from base date onward, if day matches, then find first hour/minute >= base time if same day, else first hour/minute of day.
+    # We'll do a day-by-day search, but limit to, say, 5 years.
+    
+    from datetime import date
+
+    def day_matches(d):
+        if not _matches_field(d.month, month_e):
+            return False
+        dom_match = _matches_field(d.day, dom_e)
+        dow_match = _matches_field(d.weekday() + 1 if d.weekday() != 6 else 0, dow_e)  # cron: 0=Sunday, 6=Saturday. Python weekday(): Monday=0...Sunday=6. Convert: Sunday=0, Monday=1,... Saturday=6.
+        # Actually cron dow: 0=Sunday, 1=Monday, ..., 6=Saturday.
+        # Python: d.weekday(): Mon=0, Tue=1, Wed=2, Thu=3, Fri=4, Sat=5, Sun=6.
+        # So cron_dow = (d.weekday() + 1) % 7  -> Mon=1, Tue=2, Wed=3, Thu=4, Fri=5, Sat=6, Sun=0.
+        cron_dow = (d.weekday() + 1) % 7
+        dow_match = _matches_field(cron_dow, dow_e)
+        # If both dom and dow are restricted (i.e., not '*'), then match if either matches. If one is '*', then only the other matters.
+        dom_restricted = dom_e != '*'
+        dow_restricted = dow_e != '*'
+        if dom_restricted and dow_restricted:
+            return dom_match or dow_match
+        elif dom_restricted:
+            return dom_match
+        elif dow_restricted:
+            return dow_match
+        else:
+            return True
+
+    # We'll do a loop over days.
+    d = base.date()
+    # To avoid infinite, set a max of 5 years (about 1826 days)
+    max_days = 5 * 366
+    for i in range(max_days):
+        if day_matches(d):
+            # Now find the earliest time on this day >= base (if d == base.date()) or earliest possible time (00:00) if later.
+            # Determine start hour and minute constraints.
+            if d == base.date():
+                # need hour >= base.hour, if hour==base.hour then minute >= base.minute
+                # We'll iterate hours from base.hour to 23, and for each hour, find first minute matching minute_e.
+                # But simpler: we can iterate over all hour:minute combinations.
+                # We'll do: for h in range(base.hour, 24):
+                #   if hour matches h, then find min matching minute >= (base.minute if h==base.hour else 0)
+                #   Actually if h > base.hour, min can start from 0.
+                # We'll implement a helper to get first matching minute >= given minute.
+                # Let's do a simple nested loop: for h in range(base.hour, 24):
+                #   if _matches_field(h, hour_e):
+                #       start_min = base.minute if h == base.hour else 0
+                #       for m in range(start_min, 60):
+                #           if _matches_field(m, minute_e):
+                #               return datetime(d.year, d.month, d.day, h, m)
+                # But if h == base.hour and no minute >= base.minute works, continue to next hour.
+                # If no time found on this day, go to next day.
+                found = False
+                for h in range(base.hour, 24):
+                    if _matches_field(h, hour_e):
+                        start_min = base.minute if h == base.hour else 0
+                        for m in range(start_min, 60):
+                            if _matches_field(m, minute_e):
+                                return datetime(d.year, d.month, d.day, h, m)
+                # If we reach here, no time on this day (shouldn't happen if day matches but all hours/minutes exhausted? But hour and minute fields always have some values, so maybe day matches but no time? Actually if day matches, there is at least one hour and minute, so there should be a time. But if base is late in day and all matching hours/minutes are before base hour, then no time on that day. So continue to next day.
+            else:
+                # any hour and minute
+                for h in range(24):
+                    if _matches_field(h, hour_e):
+                        for m in range(60):
+                            if _matches_field(m, minute_e):
+                                return datetime(d.year, d.month, d.day, h, m)
+                # Should always find if day matches because fields have at least one value.
+        d = d + timedelta(days=1)
+    raise ValueError("no matching time found within 5 years")
+```

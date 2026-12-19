@@ -1,0 +1,65 @@
+=== REASONING ===
+*   Input: `text` (string), `k` (integer).
+    *   Output: A list of the `k` most frequent words.
+    *   Requirements:
+        *   Case-insensitive (e.g., "Word" and "word" are the same).
+        *   Ignore punctuation.
+        *   Ties in frequency are broken alphabetically.
+        *   Return only the code.
+
+    *   Standard library modules needed: `collections.Counter`, `re` (for punctuation/word extraction).
+    *   Step 1: Normalize text to lowercase.
+    *   Step 2: Extract words (remove punctuation).
+    *   Step 3: Count frequencies.
+    *   Step 4: Sort the words based on frequency (descending) and then alphabetically (ascending).
+    *   Step 5: Return the top $k$ words.
+
+    *   *Preprocessing:* `text.lower()`
+    *   *Regex:* Use `re.findall(r'\w+', text.lower())` to get all words (alphanumeric). This automatically ignores punctuation.
+    *   *Counting:* `Counter(words)`.
+    *   *Sorting:* `sorted(counts.items(), key=lambda x: (-x[1], x[0]))`
+        *   `-x[1]` means descending order for frequency.
+        *   `x[0]` means ascending order for the word (alphabetical).
+    *   *Final Selection:* Take the first $k$ items from the sorted list and return just the words.
+
+    ```python
+    import re
+    from collections import Counter
+
+    def top_k_words(text, k):
+        # Convert to lowercase and find all words
+        words = re.findall(r'\w+', text.lower())
+        # Count frequencies
+        counts = Counter(words)
+        # Sort: -x[1] (frequency desc), then x[0] (alphabetical asc)
+        sorted_words = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+        # Extract just the word strings for the top k
+        return [word for word, count in sorted_words[:k]]
+    ```
+
+    *   Does it handle ties correctly? Yes, `(-x[1], x[0])` sorts by count descending, then word ascending.
+    *   Does it handle punctuation? Yes, `\w+` finds words, ignoring symbols.
+    *   Is it case-insensitive? Yes, `.lower()` is used.
+    *   "Return only the code."
+
+    (Self-correction: Ensure `re` and `Counter` are imported within the snippet or provided correctly).
+=== ANSWER ===
+```python
+import re
+from collections import Counter
+
+def top_k_words(text, k):
+    # Convert to lowercase and use regex to find all words (alphanumeric characters)
+    words = re.findall(r'\w+', text.lower())
+    
+    # Count the frequency of each word
+    counts = Counter(words)
+    
+    # Sort the items:
+    # Primary key: frequency (negative for descending order)
+    # Secondary key: the word itself (alphabetical order)
+    sorted_words = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+    
+    # Extract the first k words from the sorted list
+    return [word for word, count in sorted_words[:k]]
+```

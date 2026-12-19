@@ -1,0 +1,114 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def compare_versions(a: str, b: str) -> int:
+    """
+    Compares two SemVer 2.0 versions.
+    Returns -1, 0, or 1.
+    """
+    def parse_version(version_str):
+        # Regex to capture MAJOR.MINOR.PATCH, optional prerelease, optional build metadata
+        # SemVer 2.0 format: MAJOR.MINOR.PATCH-PRERELEASE+BUILD
+        match = re.match(r"(\d+)\.(\d+)\.(\d+)(?:-([\w.-]+))?(?:\+[\w.-]+)?", version_str)
+        if not match:
+            raise ValueError(f"Invalid SemVer format: {version_str}")
+
+        major = int(match.group(1))
+        minor = int(match.group(2))
+        patch = int(match.group(3))
+        prerelease_str = match.group(4) if match.group(4) else None
+
+        prerelease_identifiers = []
+        if prerelease_str:
+            # Split by '.'
+            identifiers = prerelease_str.split('.')
+            for ident in identifiers:
+                # Check if numeric (all digits)
+                if ident.isdigit():
+                    prerelease_identifiers.append(int(ident))
+                # Otherwise, treat as ASCII text
+                else:
+                    prerelease_identifiers.append(ident)
+        
+        return (major, minor, patch, prerelease_identifiers)
+
+    try:
+        parsed_a = parse_version(a)
+        parsed_b = parse_version(b)
+
+        # 1. Compare MAJOR.MINOR.PATCH
+        v_a = (parsed_a[0], parsed_a[1], parsed_a[2])
+        v_b = (parsed_b[0], parsed_b[1], parsed_b[2])
+
+        if v_a < v_b:
+            return -1
+        if v_a > v_b:
+            return 1
+        
+        # 2. Versions are equal so far (MAJOR.MINOR.PATCH matches)
+        prerelease_a = parsed_a[3]
+        prerelease_b = parsed_b[3]
+
+        # If both have no prerelease, they are equal
+        if prerelease_a is None and prerelease_b is None:
+            return 0
+        
+        # If one has a prerelease and the other doesn't, the one WITHOUT is higher
+        if prerelease_a is None and prerelease_b is not None:
+            return 1  # A (no prerelease) > B (prerelease)
+        if prerelease_a is not None and prerelease_b is None:
+            return -1 # A (prerelease) < B (no prerelease)
+
+        # 3. Both have prereleases, compare identifiers
+        # SemVer rule: Numeric identifiers are compared as numbers.
+        # Numeric identifiers are always lower than alphanumeric ones (e.g., 1 < "a").
+        
+        len_a = len(prerelease_a)
+        len_b = len(prerelease_b)
+        
+        for i in range(min(len_a, len_b)):
+            id_a = prerelease_a[i]
+            id_b = prerelease_b[i]
+
+            # Try to treat as numeric
+            is_num_a = id_a.isdigit()
+            is_num_b = id_b.isdigit()
+
+            if is_num_a and is_num_b:
+                num_a = int(id_a)
+                num_b = int(id_b)
+                if num_a < num_b:
+                    return -1
+                if num_a > num_b:
+                    return 1
+            elif is_num_a and not is_num_b:
+                # Numeric is lower than alphanumeric
+                return -1
+            elif not is_num_a and is_num_b:
+                # Alphanumeric is higher than numeric
+                return 1
+            else:
+                # Both alphanumeric, compare lexicographically (ASCII)
+                if id_a < id_b:
+                    return -1
+                if id_a > id_b:
+                    return 1
+        
+        # Common prefix, the one with more identifiers wins
+        if len_a < len_b:
+            return -1
+        if len_a > len_b:
+            return 1
+            
+        # Identical
+        return 0
+
+    except ValueError as e:
+        # In a real-world scenario, you might raise this error, 
+        # but for this function signature, we assume valid input or handle based on specs.
+        # Given the prompt constraints, we assume valid inputs that pass regex.
+        raise e
+```

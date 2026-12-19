@@ -1,0 +1,48 @@
+=== REASONING ===
+We need to write a Python function top_k_words(text, k) that returns the list of the k most frequent words in the text. Case-insensitive and ignoring punctuation. Ties broken alphabetically (i.e., if two words have same frequency, the one that comes first alphabetically). Return only the code. So we need to produce just the code, no explanation. We'll write a function.
+
+Approach: use re.findall with \b to extract words (ignoring punctuation). Convert to lower case. Count frequencies using collections.Counter. Then sort: primary by frequency descending, secondarily by word ascending. Get top k.
+
+We need to ensure that we consider words as sequences of letters (maybe including digits? Usually words consist of letters; but the problem says "ignoring punctuation", so we can extract tokens that are alphanumeric? Typically for word frequency, we consider sequences of alphanumeric characters. We'll use regex \b\w+\b? Actually, \b\w+\b will match word characters (letters, digits, underscore). But we might want to exclude punctuation. Alternatively, we can split on non-alphanumeric. Simpler: use re.findall(r'\b[a-zA-Z0-9]+\b', text.lower()). Or use re.findall(r'\b\w+\b', text.lower()). Then lower case.
+
+But careful: if we do text.lower(), then we can just use regex findall(r'\b\w+\b', text.lower()). That will ignore punctuation. However, underscores are \w, but they might not be considered words. The problem says "ignoring punctuation", so underscore is punctuation? Usually underscore is not a letter, but it's not punctuation? I'd assume we treat only sequences of letters and digits as words. To be safe, we can use regex r'\b[a-z0-9]+\b' after lowering case. Or we can split on non-alphanumeric.
+
+Better: use re.findall(r"[a-zA-Z0-9']+", text.lower()) but apostrophes might be considered part of word. But typical word tokenization ignores punctuation, so we can split on any non-alphanumeric. I'll use re.findall(r'\b\w+\b', text.lower()) and then filter out words that are only digits? Not necessary. Let's go with \w+ which includes underscore and digits. But underscore is not typical. I'll use r'\b[a-zA-Z0-9]+\b' for simplicity. We'll import re.
+
+Then count frequencies: use collections.Counter.
+
+Sort: sorted(counter.items(), key=lambda x: (-x[1], x[0])) then take first k. Return list of words (just the words, not tuples).
+
+Edge cases: if k > number of distinct words, return all. If k <=0? Probably return empty.
+
+Let's write the code.
+
+We need to output only the code, no explanation. So I'll write:
+
+import re
+from collections import Counter
+
+def top_k_words(text, k):
+    words = re.findall(r'\b[a-zA-Z0-9]+\b', text.lower())
+    counts = Counter(words)
+    sorted_words = sorted(counts, key=lambda w: (-counts[w], w))
+    return sorted_words[:k]
+
+Alternatively, we can do sorted(counts.items(), key=lambda x: (-x[1], x[0]))[0:k] and return the words.
+
+I'll write clean code.
+
+We'll include imports.
+
+Return only the code.
+=== ANSWER ===
+```python
+import re
+from collections import Counter
+
+def top_k_words(text, k):
+    words = re.findall(r'\b[a-zA-Z0-9]+\b', text.lower())
+    counts = Counter(words)
+    sorted_words = sorted(counts, key=lambda w: (-counts[w], w))
+    return sorted_words[:k]
+```

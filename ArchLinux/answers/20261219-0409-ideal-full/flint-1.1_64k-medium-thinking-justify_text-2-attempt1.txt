@@ -1,0 +1,544 @@
+=== REASONING ===
+We need answer only Python code block. Need implement justify(words, width)->list[str]. Need understand requirements.
+
+Function lays words out in lines exactly width chars. Greedy: each line holds as many words as possible. Spaces distributed between words as evenly as possible; when not exact, leftmost gaps get extra spaces. Lines with a single word and the last line are left-aligned, with one space between words and padding on right. Need output lines strings length width.
+
+This is classic text justification LeetCode 68, but special: "Lines with a single word and the last line are left-aligned, with one space between words and padding on the right." Need parse: For all lines? They say Lines with a single word and the last line are left-aligned, with one space between words and padding on the right. This likely means if line consists of one word OR is the last line, left-align: join words with single spaces, pad right to width. For non-last and multiple words, justify with even spaces, leftmost extra.
+
+Need ensure last line left-aligned regardless. Also a line with single word not last? "Lines with a single word and the last line" => if line has only one word, left-aligned, even if not last. So special cases: len(line_words)==1 or i == len(lines)-1? Actually last line determined at end after grouping? We can determine after building lines? Need careful.
+
+Algorithm:
+
+Given words list. Use greedy to partition into lines based on max words that can fit given minimum one space between words? For justification, each line with k words needs sum len(words) + (k-1) spaces if minimum gaps, and for justification extra spaces. To determine "as many words as possible": For a line, need find max k such that total char lengths + (k-1) <= width? Usually minimum spaces between words is 1. Because even if extra distribution, there must be at least one space between words. So line can contain k words if sum lengths + (k-1) <= width. Then total gaps = width - sum lengths. Number gaps = k-1. Distribute total gaps among gaps as evenly as possible: base = total_gaps // gaps, extra = total_gaps % gaps. Each gap gets base+1 for first extra, base for rest. Spaces count between words. For special single word: no gaps? If k=1, then total_gaps = width - len(word). But special says left-aligned with one space between words and padding right. For one word, no between. So output word + spaces to width.
+
+For last line: regardless of k, left-aligned: join words with one space, pad right. Need also if last line has multiple words, one space between each, padding at end.
+
+But if last line is determined after greedy? We need produce list of lines. One approach: first partition into "lines" as list of lists of words using greedy min spaces condition. Then format each line: if index is last index OR len(words_in_line)==1: left-justify; else fully justify.
+
+Need define partition correctly. Example words = ["a","b","c"], width=5. Greedy min fit: first line can fit "a b c" lengths 1+1+1 +2 spaces =5 => k=3. line ["a","b","c"]. Last line? It's also last, left-aligned -> "a b c" length 5? join with one space: "a b c" length 5 exactly. If not last? Suppose width=6, words ["a","b","c","d"]. First line min fit? "a b c" lengths 3+2=5, could fit "a b c d" lengths 4+3=7>6, so first ["a","b","c"]. Last? remaining ["d"] single word, special single => "d" pad. First line not last and k=3 -> justify with total gaps width - sum len = 6 - (1+1+1)=3, gaps=2, base=1 extra=1 -> leftmost gets extra: gap1=2, gap2=1 => "a  b c"? Let's compute words: a, b, c. gap1 between a,b =2, gap2 between b,c=1. string: a + "  " + b + " " + c = "a  b c" length? a(1)+2+b(1)+1+c(1)=6 yes. Good.
+
+Need consider edge cases: words empty? Probably return []? width maybe? We'll handle.
+
+Need write code only, no explanation. Need ensure Python type hints? Could include from typing import List? They said def justify(words: list[str], width: int) -> list[str]. So use list[str] and no imports.
+
+Need produce code in single block. Need be robust.
+
+Let's design implementation:
+
+def justify(words, width):
+    if not words:
+        return []
+    lines = []  # each list of word indices or strings
+    cur = []
+    cur_len = 0
+    for w in words:
+        # minimum length if adding w: cur_len + len(w) + max(0, len(cur))? Need min spaces between cur and new: if cur empty, no extra; if cur non-empty, need one space before new. More systematically:
+        # When adding word to current line, required min length = sum lengths + (number of words in line) because between k words need k-1 spaces. If new word makes k+1 words, min length = current_sum_len + len(w) + (len(cur))? Let's maintain cur_len as sum of lengths of words in cur? Or maintain min_length.
+        # Simpler: For each candidate, compute total length if include w: sum(len(x) for x in cur) + len(w) + len(cur) (since if cur has n words, adding new word creates n+1 words, spaces n). If current cur empty, len(cur)=0 so ok.
+        # We'll maintain cur_len = sum lengths? Or total length? Let's use cur_len = sum of lengths? Need include.
+    Let's implement with cur_words list and cur_chars count.
+
+Pseudo:
+
+lines = []
+cur_words = []
+cur_chars = 0  # sum of lengths of cur_words
+for w in words:
+    # min additional length if we add w: len(w) + (1 if cur_words else 0)
+    # because need at least one space before new if cur not empty.
+    if cur_words and cur_chars + len(w) + len(cur_words) > width? Wait if cur_words count n, adding new makes n+1 words, minimum spaces between all words = n. So min total length = cur_chars + len(w) + n. If <= width, can add.
+    if not cur_words:
+        if len(w) > width: # word longer than width? Probably not, but handle maybe split? Not specified. Assume word length <= width.
+        cur_words.append(w); cur_chars += len(w)
+    else:
+        n = len(cur_words)
+        if cur_chars + len(w) + n <= width:
+            cur_words.append(w); cur_chars += len(w)
+        else:
+            lines.append(cur_words)
+            cur_words = [w]; cur_chars = len(w)
+After loop, if cur_words: lines.append(cur_words)
+
+Need check condition: For current line with n words, sum chars = cur_chars. To add next word length L, total min length = cur_chars + L + n (because there are n spaces between n+1 words: if n current words, adding one gives n+1 words => n gaps). If <= width, then line can include next. Example cur ["a","b"] chars=2 n=2, add "c" L=1 => min=2+1+2=5. For width=5, yes "a b c" min length 5. Condition cur_chars+L+n <= width: 2+1+2=5 <=5 true. Good. If cur ["a"] chars=1 n=1, add "b" L=1 => 1+1+1=3, min "a b" length3. Good. If cur empty, n=0, condition cur_chars+L+0 <= width => L <= width. Good.
+
+Alternatively use total length = cur_chars + L + n. We'll use.
+
+But there is nuance: "Each line holds as many words as possible." Means we greedily include as many as possible based on minimum spaces. Our condition does that: start new line when next word doesn't fit even with minimum spaces. So yes.
+
+Then format lines.
+
+Need determine last line: lines list contains all word groups. For i, line_words = lines[i]. If i == len(lines)-1 or len(line_words) == 1: left-justify. Else full justify.
+
+Full justify:
+total_chars = sum(len(w) for w in line_words)
+total_spaces = width - total_chars  # total number of spaces to distribute among gaps (len(line_words)-1)
+num_gaps = len(line_words) - 1
+base = total_spaces // num_gaps
+extra = total_spaces % num_gaps
+Then build: for each word index j:
+ append word
+ if j < len(line_words)-1:
+   spaces = base + (1 if j < extra else 0)  # leftmost gaps get extra. Because extra count means first extra gaps get one extra. Since j is gap index? Let's check: gaps between word 0-1, 1-2, etc. For j from 0 to n-2, gap after word j. We want first extra gaps to have extra. So if j < extra, spaces=base+1 else base.
+But careful: extra = total_spaces % num_gaps. If total_spaces=5, num_gaps=2, base=2, extra=1 => gaps: first gets 3, second gets 2. j=0<1 =>3; j=1 not =>2. Good.
+Then join.
+
+Left-justify: " ".join(line_words) then pad with spaces to width: line = " ".join(line_words); line += " " * (width - len(line)). Need ensure length <= width. For single word or last line, yes.
+
+Need consider if last line has multiple words: "left-aligned, with one space between words and padding on the right." So " ".join then pad. That may result in no justification extra. Good.
+
+Potential issue: What if a line has one word but is not last, and width > len(word)? We left-justify pad right. That matches "Lines with a single word ... left-aligned". Example words ["a","b","c"], width=5. First line? Let's test: w a: cur ["a"] chars=1. next b: 1+1+1=3<=5 add. cur ["a","b"] chars=2 n=2. next c: 2+1+2=5<=5 add. cur ["a","b","c"] chars=3 n=3. End line. last line -> left-justify: "a b c" length 5, okay. No single word.
+
+Example width=3, words ["a","b","c"]? Greedy: w a: cur ["a"] chars1. next b: 1+1+1=3<=3 add cur ["a","b"] chars2 n=2. next c: 2+1+2=5>3 so line1 ["a","b"], cur ["c"]. End line2 ["c"] single -> left justify: line1 not last and len=2 -> full justify? width=3, line_words a,b chars2 total_spaces=1 num_gaps=1 base=1 extra=0 => gap1 space=1 -> "a b" length3. line2 single -> "c" pad? width=3 -> "c  "? Wait "c" + 2 spaces = "c  " length3. Is that expected? "Lines with a single word ... left-aligned, with one space between words and padding on the right." For single word no between, pad right. So "c  ". Yes.
+
+Need check if line with single word but not last: Could happen if a word longer than width? But no.
+
+Need maybe include type hints? The signature says words: list[str], width: int -> list[str]. We'll define exactly.
+
+Need output only code block. Ensure no comments? Fine.
+
+Let's think through all edge cases and possible pitfalls.
+
+Potential pitfall: Partitioning with min condition using cur_chars + len(w) + n <= width. But we also need ensure that even if current line has multiple words, there is at least one space between each; yes n spaces if n current words. However what about if cur_words is empty? n=0, condition len(w)<=width. If a word longer than width, our algorithm will put it alone, but then output line length > width? Could be impossible. Not specified.
+
+Another approach: Could use while loop to build lines with indices. But above fine.
+
+Need verify full justification with "leftmost gaps get extra spaces". Our j < extra gives first extra gaps. Suppose total_spaces = 7, num_gaps=3, base=2, extra=1 => gaps: [3,2,2]. j=0 extra? extra=1 so j=0 gets 3; j=1,2 get2. Good. Suppose extra=2 => [3,3,2]? total=7? 3+3+2=8? Wait total_spaces=8, num_gaps=3, base=2, extra=2 => total=2*3+2=8 => gaps [3,3,2] leftmost two get extra. j=0<2, j=1<2, j=2 no. Good.
+
+Need ensure line string length exactly width. For full justify, sum word lengths + total_spaces = width. Yes.
+
+Need maybe implement helper function to format line? Could inline.
+
+Let's test with examples.
+
+Example LeetCode: words = ["This", "is", "an", "example", "of", "text", "justification."]
+width = 16
+Expected:
+[
+"This    is    an",
+"example  of text",
+"justification.  "
+]
+But according to our special last line? The last line is "justification."? Actually words: 7 words. Let's simulate.
+
+width=16.
+Line1: start "This" chars4 n1? Wait cur after This: chars4 n=1. next is: 4+2+1=7<=16 add cur chars6 n=2. next an: 6+2+2=10 add cur chars8 n=3. next example: 8+7+3=18>16, so line1 ["This","is","an"] sum chars=4+2+2=8 total_spaces=8 num_gaps=2 base=4 extra=0 -> gaps 4,4: "This    is    an" length? 4+4+2+4+2=16? Actually words: This(4) gap4 is(2) gap4 an(2)=4+4+2+4+2=16 yes.
+Line2: cur ["example"] chars7 n=1. next of: 7+2+1=10 add cur chars9 n=2. next text: 9+4+2=15<=16 add cur chars13 n=3. next justification.: 13+14+3=30>16, line2 ["example","of","text"] sum=7+2+4=13 total_spaces=3 num_gaps=2 base=1 extra=1 -> gaps: first 2, second1 => "example  of text" length 7+2+2+2+4? example(7)+2 spaces+of(2)+1 space+text(4)=16? 7+2+2+1+4=16. yes.
+Line3: ["justification."] single -> left justify: "justification." length14? Actually "justification." length14? Count justification. =14? plus pad 2 -> "justification.  " length16. This matches LeetCode last line? LeetCode expected "justification.  " yes.
+
+Now another example: words = ["a","b","c","d"], width=5.
+Our algorithm:
+a cur chars1 n1? after a: cur ["a"] chars1.
+b: 1+1+1=3<=5 add cur ["a","b"] chars2 n2.
+c: 2+1+2=5<=5 add cur ["a","b","c"] chars3 n3.
+d: 3+1+3=7>5, so line1 ["a","b","c"], cur ["d"].
+Line1 not last, len=3 -> full justify: sum=3 total_spaces=2 num_gaps=2 base=1 extra=0 -> gaps 1,1 -> "a b c" length5. Line2 single -> left justify: "d" pad to width5 -> "d    ". Is that intended? Line2 single word, even though not last? Wait line2 is last? Actually after d, lines list has line1 and cur ["d"]; after loop cur appended as line2. So line2 is last as well. So left justify. If there were more, line with single word maybe not last? Example words ["a","b","c","d","e"], width=5.
+Line1: a,b,c? Check: a,b,c sum3 n3, next d min 3+1+3=7>5, so line1 ["a","b","c"] full justify width5 -> "a b c" (min length? actually sum=3, total_spaces=2, gaps=2, each1 => "a b c" length5). line2: d? cur ["d"] then e: d chars1 n1, e:1+1+1=3<=5 add cur ["d","e"] chars2 n2. end line2 ["d","e"] not last? Actually line2 is last? Wait after loop, cur ["d","e"] appended as line2. Since no more words, line2 is last. So last line left-justify: "d e" pad to width5 -> "d e  " length5? "d e" length3, pad 2 -> "d e  ". But is that correct? Last line should be left-aligned regardless. Yes. But if there was a next word causing line2 not last? Example words ["a","b","c","d","e","f"], width=5.
+Line1: a,b,c. Line2: d,e? Check line2 start d, e fit: d,e min 2+1? d chars1, e:1+1+1=3<=5, f:2+1+2=5? cur d,e chars2 n2, f:2+1+2=5<=5, so line2 could include d,e,f? Wait min length for d,e,f: chars 3 + gaps2 =5, yes width5. So line2 ["d","e","f"] not last? Actually if there are no more, it is last. Need more.
+
+Anyway.
+
+Need consider if last line has multiple words and also one of them? We handle i == len(lines)-1.
+
+Potential issue: When partitioning, we might have a line with one word not last if the word couldn't fit with anything because of length? E.g., width=5, words ["a","b","c","d"], line1 maybe ["a","b"]? Let's find: width=4, words ["a","b","c"].
+a cur ["a"] chars1. b:1+1+1=3<=4 add cur ["a","b"] chars2 n2. c:2+1+2=5>4, so line1 ["a","b"] not last? cur ["c"]. Line1 not last, len=2 full justify width4: sum2 total_spaces2 num_gaps1 base2 extra0 => gap2 -> "a  b" length4. Line2 single ["c"] and last? Actually after loop cur ["c"] appended, so line2 is last as well. So no.
+
+What about width=2, words ["a","b","c"]? a cur, b:1+1+1=3>2 so line1 ["a"] (not last? cur ["b"]), line2? b cur, c:1+1+1=3>2, line2 ["b"] not last? cur ["c"], line3 ["c"] last. So line1 single not last? Actually lines: after loop, cur ["c"] appended. So line1 index0 not last and len=1 -> left justify: "a " (width2). line2 index1 not last? len=1 -> left justify: "b ". line3 last -> "c ". That seems weird: lines with single word are left-aligned, even if not last. So output all single-word lines with padding. That's per spec.
+
+Need ensure our condition for adding to cur: if cur not empty and cur_chars + len(w) + n > width, we push cur and start new with w. But if w itself longer than width? Not handle.
+
+Now code structure:
+
+def justify(words: list[str], width: int) -> list[str]:
+    if not words:
+        return []
+    lines = []
+    cur = []
+    cur_chars = 0
+    for w in words:
+        n = len(cur)
+        # minimum length if adding w: cur_chars + len(w) + n (if cur non-empty; if cur empty n=0)
+        if cur and cur_chars + len(w) + n > width:
+            lines.append(cur)
+            cur = [w]
+            cur_chars = len(w)
+        else:
+            cur.append(w)
+            cur_chars += len(w)
+    if cur:
+        lines.append(cur)
+
+But need be careful: if cur is empty, n=0, condition cur and ... false, so else add. Good.
+However when cur not empty and adding w would exceed, we push cur and set cur=[w], cur_chars=len(w). But what if w itself > width? Then cur becomes [w] and later maybe line with one word too long. We'll ignore.
+
+But this loop uses cur_chars sum of lengths. When we push cur and start new, we don't check if w can fit alone; but w length <= width assumed. Fine.
+
+Alternative more explicit:
+
+for w in words:
+    if not cur:
+        cur = [w]; cur_chars = len(w)
+    else:
+        if cur_chars + len(w) + len(cur) <= width:
+            cur.append(w); cur_chars += len(w)
+        else:
+            lines.append(cur)
+            cur = [w]; cur_chars = len(w)
+
+Need avoid using len(cur) after maybe. Let's write clean.
+
+Pseudo:
+
+def justify(words: list[str], width: int) -> list[str]:
+    if not words:
+        return []
+    lines = []
+    cur = []
+    cur_len = 0  # sum of lengths of words in cur
+    for word in words:
+        if not cur:
+            cur.append(word)
+            cur_len += len(word)
+        else:
+            # number of words in cur
+            n = len(cur)
+            if cur_len + len(word) + n <= width:
+                cur.append(word)
+                cur_len += len(word)
+            else:
+                lines.append(cur)
+                cur = [word]
+                cur_len = len(word)
+    if cur:
+        lines.append(cur)
+
+Check: For cur not empty, n = len(cur). Minimum length if adding new word: cur_len + len(word) + n. Since there are n gaps between cur words plus need one gap between last cur word and new word? Actually if cur has n words, there are n-1 gaps between them. Adding new word makes n+1 words, so total gaps = n. The existing gaps already accounted? cur_len is sum of word lengths only. Minimum total length for cur plus new = sum lengths (cur_len+len(word)) + (n) spaces. Yes. So condition cur_len + len(word) + n <= width. Good.
+
+But wait: cur_len is sum of lengths of cur. There are n-1 spaces between current cur words in minimum representation. The minimum length of current line with n words is cur_len + (n-1). So adding new word needs one more space between last and new, so total spaces n. So min total = cur_len + len(word) + n. Correct.
+
+Now formatting:
+
+def justify_line(line_words, width, force_left):
+    if force_left:
+        s = " ".join(line_words)
+        if len(s) < width:
+            s += " " * (width - len(s))
+        return s
+    else:
+        total_chars = sum(len(w) for w in line_words)
+        total_spaces = width - total_chars
+        gaps = len(line_words) - 1
+        base = total_spaces // gaps
+        extra = total_spaces % gaps
+        parts = []
+        for i, w in enumerate(line_words):
+            parts.append(w)
+            if i < len(line_words) - 1:
+                spaces = base + (1 if i < extra else 0)
+                parts.append(" " * spaces)
+        return "".join(parts)
+
+Need check for full justify: total_spaces could be less than gaps? No because min spaces = gaps, total_spaces >= gaps because each line fit there is at least one space between words. Since total_spaces = width - total_chars, and min total length = total_chars + gaps <= width? Does our partition guarantee min length <= width? Yes, because we only add if min length <= width. For line with n words, min length = total_chars + (n-1) <= width. So total_spaces >= n-1 = gaps. Good. So base >=1? base = total_spaces // gaps; if total_spaces = gaps, base=1 extra=0. So each gap at least 1.
+
+Need determine force_left: for i in range(len(lines)): if i == len(lines)-1 or len(lines[i]) == 1: left.
+
+Need maybe if len(line_words)==0? Not possible.
+
+Need output only code block.
+
+But let's double-check spec: "Spaces are distributed between words as evenly as possible; when it is not exact, the leftmost gaps get the extra spaces. Lines with a single word and the last line are left-aligned, with one space between words and padding on the right."
+
+This might mean: For all lines except the last, if they contain multiple words, justify. For the last line, left-aligned. Also lines with a single word are left-aligned (even if not last). Yes.
+
+Potential alternative interpretation: "Lines with a single word and the last line" could mean "Lines that have a single word, and [also] the last line" i.e., two categories. So our approach.
+
+Need maybe include docstring? Not necessary.
+
+Let's test more manually.
+
+Test 1: words = ["hello"], width=10. lines=[["hello"]], i=0 last and len=1 -> left: "hello     " length 10. Good.
+
+Test 2: words = ["a","b","c"], width=6.
+Partition:
+cur a, b: a len1, b condition 1+1+1=3<=6 add cur a,b cur_len2. c: 2+1+2=5<=6 add cur a,b,c cur_len3. End lines=[["a","b","c"]] (only one line, last). Since last, left-justify: "a b c" length5, pad to 6 -> "a b c " (one trailing space). But wait width=6, "a b c" length5, pad one. Is that correct? Last line left-aligned. Yes. But if the line could have been justified? Since it's last, left. The spec says last line left-aligned. So output "a b c ". Good.
+
+Test 3: words = ["a","b","c","d"], width=6.
+Partition:
+a, b: 1+1+1=3<=6 add; c: cur a,b cur_len2 n2, c:2+1+2=5<=6 add cur a,b,c cur_len3; d: cur a,b,c cur_len3 n3, d:3+1+3=7>6, so push line1 ["a","b","c"], cur ["d"]. End push line2 ["d"].
+Line1 not last, len=3 -> full justify width6: sum=3, total_spaces=3, gaps=2, base=1 extra=1 -> gaps: first2, second1 => "a  b c"? Let's build: a + "  " + b + " " + c => "a  b c" length? a1+2+b1+1+c1=6. Line2 single -> left: "d" pad to 6 -> "d     ". Is line2 last? yes. So output ["a  b c", "d     "]. Could line2 be justified? It's single so left.
+
+Test 4: words = ["a","b","c","d","e"], width=6.
+Partition:
+a,b,c fit? a,b,c min length5 <=6; d: cur_len3 n3, d:3+1+3=7>6 push line1 ["a","b","c"], cur ["d"].
+d,e: d len1, e:1+1+1=3<=6 add cur ["d","e"].
+End push line2 ["d","e"] (last). Line1 full justify as above. Line2 last left: "d e" length3 pad to 6 -> "d e   ". So output line2 not justified even though multiple words. That's per last line.
+
+Need ensure "last line" means the final line after grouping, not necessarily the line that would contain the last word? Yes.
+
+Potential issue: When we partition, we might have a line that is not last but could have been "full justify" even if it contains exactly one word? We force left for len==1. Good.
+
+Now, let's consider if width is large enough that all words fit in one line. Then lines has one line, i==0 and len(lines)-1=0, so last -> left. So all output left-aligned with single spaces and padding. Is that intended? "last line" means yes. Example words ["a","b","c"], width=10, output "a b c       " (pad). But maybe they expect justification for all lines except last; if there is only one line, it's last, so left. That seems plausible.
+
+Need maybe handle words list with duplicate? fine.
+
+Now, let's think about possible bug in partition: We use cur_len as sum of lengths of cur. But when we append word to cur, we do cur_len += len(word). However if cur is empty and we add first word, cur_len = len(word). If next word doesn't fit, we push cur and set cur=[word], cur_len=len(word). That's fine.
+
+But consider cur has n words, cur_len sum lengths. We check if cur_len + len(word) + n <= width. Suppose cur has n=1, cur_len=5, word len=1, width=7. min =5+1+1=7 <=7, add. So line with two words: lengths 5 and1, min spaces=1, total min=7. Good. If width=6, min=7>6, push cur, start new with word. So line with single word may be length? The first word length5, single line left-justify pad to width6 -> "hello " maybe. But could we have fit word with something else? No.
+
+Need maybe include handling for word length > width? Not specified. Could ignore.
+
+Now, need produce final answer only code block. The code should be syntactically correct. Use no imports. Use type hints? The signature says words: list[str], width: int -> list[str]. In Python 3.9+ list[str] works. We'll include.
+
+Potential issue: The function name justify, parameter words. We'll write:
+
+def justify(words: list[str], width: int) -> list[str]:
+    if not words:
+        return []
+    lines = []
+    cur = []
+    cur_len = 0
+    for word in words:
+        if not cur:
+            cur.append(word)
+            cur_len = len(word)
+        else:
+            n = len(cur)
+            if cur_len + len(word) + n <= width:
+                cur.append(word)
+                cur_len += len(word)
+            else:
+                lines.append(cur)
+                cur = [word]
+                cur_len = len(word)
+    if cur:
+        lines.append(cur)
+
+    result = []
+    for idx, line_words in enumerate(lines):
+        if idx == len(lines) - 1 or len(line_words) == 1:
+            s = " ".join(line_words)
+            if len(s) < width:
+                s += " " * (width - len(s))
+            result.append(s)
+        else:
+            total_chars = sum(len(w) for w in line_words)
+            total_spaces = width - total_chars
+            gaps = len(line_words) - 1
+            base = total_spaces // gaps
+            extra = total_spaces % gaps
+            parts = []
+            for i, word in enumerate(line_words):
+                parts.append(word)
+                if i < len(line_words) - 1:
+                    spaces = base + (1 if i < extra else 0)
+                    parts.append(" " * spaces)
+            result.append("".join(parts))
+    return result
+
+Need check for full justify: parts append word, then if not last word append spaces. For i from 0 to n-2, after word i we append spaces. After last word no spaces. This yields correct: "a" + spaces + "b" + spaces + "c". For n=3, i=0 append a, spaces; i=1 append b, spaces; i=2 append c no spaces. Good.
+
+Need check if gaps = 0? Full justify only for len(line_words)>1, so gaps>=1. Good.
+
+Potential issue: In partition loop, when we start new line with word, we set cur=[word], cur_len=len(word). But we don't check if word can fit; if word length > width, later when formatting left or full maybe line length > width. Not handle.
+
+Need maybe consider if there are no lines? if words empty return [].
+
+Let's test with a known example: words = ["a", "b", "c", "d"], width=4.
+Partition:
+cur a; b: 1+1+1=3<=4 add cur a,b cur_len2; c: 2+1+2=5>4 push line1 ["a","b"], cur ["c"]; d: c len1, d:1+1+1=3<=4 add cur c,d cur_len2; end push line2 ["c","d"].
+Line1 not last len2 full justify width4: total_chars2 total_spaces2 gaps1 base2 extra0 => gap after a:2 spaces -> "a  b" length4.
+Line2 last left: "c d" length3 pad1 -> "c d " length4.
+Is this expected? Could line1 have included c? No min length for a,b,c =1+1+1+2? Actually a,b,c lengths 3 + gaps2 =5>4. So okay.
+
+Need maybe verify with LeetCode 68 example but with last line special? The LeetCode 68 expected last line also justified? Actually LeetCode 68: "The last line should be left-aligned, with no extra spaces between words, and with padding spaces on the right to fill the width." Yes. So our special matches.
+
+Need maybe mention "left-aligned, with one space between words and padding on the right" for last line. Our join with single spaces and pad.
+
+Potential issue: For a line with a single word but not last, our code left-justifies, padding right. But what if that single word line is followed by other lines? Example width=3, words ["a","b","c"] we saw line1 ["a"]? Let's simulate with code:
+words = ["a","b","c"], width=3.
+cur: a -> cur [a], cur_len1.
+b: cur not empty, n=1, min=1+1+1=3<=3 add -> cur [a,b], cur_len2.
+c: cur not empty n=2, min=2+1+2=5>3 push lines [["a","b"]], cur ["c"].
+End push lines [["a","b"],["c"]].
+Line1 idx0 not last, len=2 full justify width3: total_chars2 total_spaces1 gaps1 base1 extra0 => "a b" length3.
+Line2 idx1 last len1 left -> "c" pad to width3 -> "c  ".
+So line1 not single. No line with single not last. Need find case: width=2, words ["a","b","c"].
+a cur; b: min=1+1+1=3>2 push lines [["a"]], cur ["b"].
+b cur; c: min=1+1+1=3>2 push lines [["a"],["b"]], cur ["c"].
+End push lines [["a"],["b"],["c"]].
+Line0 idx0 not last len1 -> left: "a " (width2). Line1 idx1 not last len1 -> left: "b ". Line2 idx2 last len1 -> left: "c ". So all left. This matches spec: lines with a single word left-aligned. So output each word padded to width. That seems correct.
+
+Need maybe include comments? Not required. Could include minimal.
+
+Now, let's think if there is any ambiguity in "Each line holds as many words as possible." Could be interpreted as we should not break a line if the next word can fit even if it requires more than minimum spaces? Actually "holds as many words as possible" usually means you greedily add words until adding the next would exceed width even with minimal spaces. That's what we do. The distribution of spaces happens after line selection, using extra spaces. So yes.
+
+Need maybe ensure that when we check if adding next word fits, we use minimal number of spaces (one between each). That's correct because if it doesn't fit even with minimal spaces, it can't fit with more spaces.
+
+Now, could there be a situation where a line with k words has total length > width after justification? No, total_spaces = width - total_chars ensures exactly width.
+
+Need maybe handle if width is 0? If words empty return []; if width 0 and words non-empty impossible. Not needed.
+
+Now, need produce final answer in a single Python code block. The user said "Return only the Python code in a single block." So final should be code block with code. No explanation.
+
+Let's maybe refine code style.
+
+Potential bug: In partition loop, when cur is not empty and we decide not to add word, we push cur and set cur=[word], cur_len=len(word). But we don't check if word itself can be added to new cur? It's first word, so yes if len(word)<=width. If len(word)>width, then later formatting will produce line length > width? Actually if len(word)>width, line with single word left justify will have len(s)>width, then if len(s)<width false, so s remains >width, violating. Not handled. Could assume valid input.
+
+Need maybe use `line_words` variable name.
+
+Let's consider if full justify with total_spaces // gaps could be 0? No.
+
+Let's test with a case where total_spaces not evenly divisible:
+words = ["a","b","c","d"], width=7.
+Partition:
+a,b,c? a,b min3? Let's compute: a,b,c min length 3+2=5<=7; d: cur_len3 n3, d:3+1+3=7<=7 add cur a,b,c,d cur_len4 n4. So all one line. Since only one line, last -> left "a b c d" length7? "a b c d" length7 exactly. Not full.
+Need case with multiple lines and extra: width=8, words ["a","b","c","d","e"].
+Line1: a,b,c? min length 3+2=5<=8; d: cur_len3 n3, d:3+1+3=7<=8 add cur a,b,c,d cur_len4 n4; e: cur_len4 n4, e:4+1+4=9>8 push line1 ["a","b","c","d"]? Wait we added d because min 7<=8. So line1 has 4 words. Full justify width8: sum lengths4, total_spaces4, gaps3, base1 extra1 => gaps: first2, second1, third1 => "a  b c d"? Let's build: a + 2 spaces + b +1 + c +1 + d => length 1+2+1+1+1+1+1=8? 1+2+1+1+1+1+1=8. Line2: ["e"] single last -> "e" pad to 8. But maybe line1 could have included e? No min for a,b,c,d,e =5+4=9>8. So okay.
+
+Need maybe ensure leftmost extra: For line_words = ["a","b","c","d"], total_spaces=4, gaps=3, base=1, extra=1 => spaces: gap0=2, gap1=1, gap2=1. Our loop: i=0<extra (0<1) ->2; i=1 not ->1; i=2 not ->1. Good.
+
+Now, maybe we need to consider "Lines with a single word and the last line are left-aligned, with one space between words and padding on the right." For a line with a single word, there are no words to have spaces between; so "one space between words" is vacuous. Our join yields no spaces.
+
+Need maybe handle if `words` contains empty string? If word = "", length0. Could happen? Not specified. But if word is empty, join might produce double spaces? For left-justify, " ".join(["", "a"]) gives " a" maybe. But likely not.
+
+Now, let's maybe think of an alternative implementation using while loops that might be clearer. But current is fine.
+
+Need maybe include from typing? No.
+
+Let's ensure code block is valid. Use double quotes or single quotes. Fine.
+
+Let's write final code:
+
+```python
+def justify(words: list[str], width: int) -> list[str]:
+    if not words:
+        return []
+    lines = []
+    cur = []
+    cur_len = 0
+    for word in words:
+        if not cur:
+            cur.append(word)
+            cur_len = len(word)
+        else:
+            n = len(cur)
+            if cur_len + len(word) + n <= width:
+                cur.append(word)
+                cur_len += len(word)
+            else:
+                lines.append(cur)
+                cur = [word]
+                cur_len = len(word)
+    if cur:
+        lines.append(cur)
+
+    result = []
+    for idx, line_words in enumerate(lines):
+        if idx == len(lines) - 1 or len(line_words) == 1:
+            line = " ".join(line_words)
+            if len(line) < width:
+                line += " " * (width - len(line))
+            result.append(line)
+        else:
+            total_chars = sum(len(w) for w in line_words)
+            total_spaces = width - total_chars
+            gaps = len(line_words) - 1
+            base = total_spaces // gaps
+            extra = total_spaces % gaps
+            parts = []
+            for i, word in enumerate(line_words):
+                parts.append(word)
+                if i < len(line_words) - 1:
+                    spaces = base + (1 if i < extra else 0)
+                    parts.append(" " * spaces)
+            result.append("".join(parts))
+    return result
+```
+
+Need check variable shadowing: `for idx, line_words in enumerate(lines):` then inside full justify `for i, word in enumerate(line_words):` fine. `line` variable.
+
+Potential issue: In partition loop, when cur not empty and condition fails, we do `lines.append(cur); cur = [word]; cur_len = len(word)`. But if the word is the first of new line, cur_len should be len(word). Yes. But what if there were previous cur and we push, and then later another word could be added to this new cur? That's handled in next iteration. Good.
+
+Need maybe test with all words fit one line but not last? Since if only one line, it's last, left. So no full justify.
+
+Need maybe check if there is a line with multiple words that is not last, but also len(line_words)==1? impossible.
+
+Let's run through a complex example mentally:
+
+words = ["one", "two", "three", "four", "five"], width=6.
+Partition:
+one: cur [one] len3
+two: 3+3+1=7>6 push line1 ["one"], cur [two] len3
+two: cur [two] len3; three: 3+5+1=9>6 push line2 ["two"], cur [three] len5
+three: cur [three] len5; four:5+4+1=10>6 push line3 ["three"], cur [four] len4
+four: cur [four] len4; five:4+4+1=9>6 push line4 ["four"], cur [five] len4
+end push line5 ["five"].
+Lines all single? Actually each line has one word because no two words fit? one (3) + two (3) min 3+3+1=7>6, so yes. Each line single -> all left justified. Result each word padded to width6. That seems right because cannot fit two words.
+
+Now, maybe there is a line with multiple words but not last and full justify; we tested.
+
+Need maybe consider if the last line might have multiple words but also the line index is not last? Actually by definition last line is the one with the remaining words after greedy, so it's the last element. So condition idx == len(lines)-1 covers.
+
+Potential issue: If lines is empty? If words empty, we return early. If words non-empty, lines will have at least one. So no.
+
+Need maybe ensure no extra spaces at end for full justify? Full justify should exactly width, no trailing spaces beyond last word? Actually full justify line with n words has n-1 gaps, no trailing spaces after last word. So length exactly width. Our parts: for i in range(n-1) append spaces after word i; after last word no spaces. So no trailing. Good.
+
+Need maybe check if `total_spaces` could be less than `gaps`? Not possible as argued. But if due to invalid input, base could be 0 and some gaps 0, leading to words concatenated? Not.
+
+Now, perhaps there is a nuance: "Lines with a single word and the last line are left-aligned, with one space between words and padding on the right." Could be interpreted as: For any line that has only one word OR is the last line, left-align. But for the last line, even if it has multiple words, join with one space between words and pad right. Yes.
+
+Need maybe include `from typing import List`? Not needed.
+
+Now, I'll produce final answer with code block.
+=== ANSWER ===
+```python
+def justify(words: list[str], width: int) -> list[str]:
+    if not words:
+        return []
+
+    lines = []
+    cur = []
+    cur_len = 0
+
+    for word in words:
+        if not cur:
+            cur.append(word)
+            cur_len = len(word)
+        else:
+            n = len(cur)
+            if cur_len + len(word) + n <= width:
+                cur.append(word)
+                cur_len += len(word)
+            else:
+                lines.append(cur)
+                cur = [word]
+                cur_len = len(word)
+
+    if cur:
+        lines.append(cur)
+
+    result = []
+
+    for idx, line_words in enumerate(lines):
+        if idx == len(lines) - 1 or len(line_words) == 1:
+            line = " ".join(line_words)
+            if len(line) < width:
+                line += " " * (width - len(line))
+            result.append(line)
+        else:
+            total_chars = sum(len(w) for w in line_words)
+            total_spaces = width - total_chars
+            gaps = len(line_words) - 1
+            base = total_spaces // gaps
+            extra = total_spaces % gaps
+
+            parts = []
+            for i, word in enumerate(line_words):
+                parts.append(word)
+                if i < len(line_words) - 1:
+                    spaces = base + (1 if i < extra else 0)
+                    parts.append(" " * spaces)
+
+            result.append("".join(parts))
+
+    return result
+```

@@ -1,0 +1,238 @@
+=== REASONING ===
+The user indicates a failure during tokenization/parsing where a valid token like "1.5" is incorrectly identified as an invalid token.
+
+Looking at the provided code structure:
+1.  **Tokenization:** `tokens = re.findall(r"(\d+\.\d*|\d+|\+|\-|\*|\/|\(|\))", expr.replace(" ", ""))`
+    *   This regex is designed to capture numbers (integers or floats), operators, and parentheses. It should successfully capture "1.5".
+2.  **Iteration/Processing:** The `while` loop processes these tokens.
+3.  **Error location:** The error occurs at `raise ValueError(f"Invalid token encountered: {token}")` (line 211 in the user's environment, corresponding to the token processing loop).
+
+Let's review the logic within the `while` loop, specifically how numbers are handled:
+
+```python
+    while i < n:
+        token = tokens[i]
+        i += 1
+
+        if token.isdigit() or (token.startswith('-') and token[1:].isdigit()):
+            # Numerical token (e.g., "12", "-3")
+            processed_tokens.append(token)
+            expecting_operand = False
+        # ... (other token handling)
+        else:
+             raise ValueError(f"Invalid token encountered: {token}")
+```
+
+The issue is that the regex `(\d+\.\d*|\d+|\+|\-|\*|\/|\(|\))` correctly captures floats (e.g., "1.5"), but the subsequent `if` condition `if token.isdigit() or (token.startswith('-') and token[1:].isdigit()):` *only* handles pure integers or negative integers. It does not handle floating-point strings like "1.5" or "-2.3".
+
+If `token` is "1.5":
+1. `token.isdigit()` is False.
+2. `token.startswith('-')` is False.
+3. The condition fails, and it falls through to the `else` block, raising "Invalid token encountered: 1.5".
+
+**Fix:** We need to modify the token recognition logic to explicitly handle floating-point numbers captured by the regex, likely by trying to convert the token to a float or by updating the numeric check.
+
+Since the regex includes `\d+\.\d*` (which covers floats), we should check if the token can be parsed as a float, instead of relying solely on `isdigit()`.
+
+Let's refactor the start of the `while` loop logic:
+
+```python
+    while i < n:
+        token = tokens[i]
+        i += 1
+        
+        # Attempt to recognize a number (including floats)
+        try:
+            float(token)
+            # If successful, it's a number, handle it and continue
+            processed_tokens.append(token)
+            expecting_operand = False
+            continue
+        except ValueError:
+            # Not a simple number, proceed to check operators/parentheses
+            pass
+
+        if token in ('+', '*', '/'):
+            # Binary operators
+            processed_tokens.append(token)
+            expecting_operand = True
+        elif token == '-':
+            # Minus sign handling (needs context checking)
+            # ... (existing unary/binary logic)
+            pass
+        elif token == '(':
+            processed_tokens.append(token)
+            expecting_operand = True
+        elif token == ')':
+            processed_tokens.append(token)
+            expecting_operand = False
+        else:
+             # Now we hit an unrecognized token
+             raise ValueError(f"Invalid token encountered: {token}")
+```
+
+Wait, the original logic attempted to handle numerical tokens *before* the full set of checks, including specialized unary minus handling. Let's integrate the float check into the existing structure, ensuring that the specialized unary minus logic (which relies on `token` being '-' and checking the *next* token) remains intact.
+
+The `if` condition needs expansion:
+```python
+        # Original:
+        # if token.isdigit() or (token.startswith('-') and token[1:].isdigit()):
+        
+        # New check (using try-except for robust float/int recognition)
+        try:
+            float(token)
+            processed_tokens.append(token)
+            expecting_operand = False
+        except ValueError:
+            # Not a number, proceed to check operators/parentheses
+            if token in ('+', '*', '/'):
+                # ... (binary operator logic)
+            elif token == '-':
+                # ... (unary/binary minus logic)
+            # ... (parenthesis logic)
+            else:
+                raise ValueError(f"Invalid token encountered: {token}")
+```
+
+This structure is cleaner and handles all numerical representations captured by the regex.
+
+I will implement this revised logic.
+=== ANSWER ===
+import re
+
+def evaluate(expr: str) -> float:
+    """
+    Evaluates an arithmetic expression using two stacks (values and operators)
+    to respect precedence and left associativity, handling unary minus.
+    """
+    # 1. Tokenization
+    tokens = re.findall(r"(\d+\.\d*|\d+|\+|\-|\*|\/|\(|\))", expr.replace(" ", ""))
+    
+    if not tokens and expr.strip():
+         raise ValueError("Invalid expression format.")
+    elif not tokens and not expr.strip():
+         raise ValueError("Invalid expression: Empty or only spaces.")
+
+    processed_tokens = []
+    i = 0
+    n = len(tokens)
+    expecting_operand = True 
+
+    # 2. Token Processing (Handling Unary Minus)
+    while i < n:
+        token = tokens[i]
+        i += 1
+
+        # Check if the token is a valid number (integer or float, signed or unsigned)
+        try:
+            float(token)
+            processed_tokens.append(token)
+            expecting_operand = False
+            continue
+        except ValueError:
+            pass # Not a simple number, proceed to operator/parenthesis check
+
+        if token in ('+', '*', '/'):
+            # Binary operators
+            processed_tokens.append(token)
+            expecting_operand = True
+        elif token == '-':
+            # Minus sign: check context for unary usage
+            if expecting_operand:
+                # Check if followed by a numeric token (e.g., -4, -(2+3))
+                
+                # Check next token existence
+                if i < n:
+                    next_token = tokens[i]
+                    # Check if next token is a number (handle float/int/negative float)
+                    try:
+                        float(next_token)
+                        # Unary minus followed by a number (e.g., -4). Combine them.
+                        processed_tokens.append(token + next_token)
+                        i += 1 # Consume the next token
+                        expecting_operand = False
+                        continue
+                    except ValueError:
+                        # Next token is not a number (e.g., '(', '+')
+                        pass
+                
+                # If not followed by a number, treat it as unary negation of a grouping: -(...) -> 0 - (...)
+                processed_tokens.append("0")
+                processed_tokens.append("-") # Binary minus
+                expecting_operand = True
+            else:
+                # Binary minus (subtraction)
+                processed_tokens.append(token)
+                expecting_operand = True
+        elif token == '(':
+            processed_tokens.append(token)
+            expecting_operand = True
+        elif token == ')':
+            processed_tokens.append(token)
+            expecting_operand = False
+        else:
+             raise ValueError(f"Invalid token encountered: {token}")
+
+    # 3. Evaluation (Two-Stack Algorithm)
+    values = []
+    operators = []
+
+    def precedence(op):
+        if op in ('+', '-'):
+            return 1
+        if op in ('*', '/'):
+            return 2
+        return 0
+
+    def apply_op():
+        op = operators.pop()
+        if len(values) < 2:
+            raise ValueError("Syntax error: Missing operands.")
+        
+        right = values.pop()
+        left = values.pop()
+        
+        if op == '+':
+            values.append(left + right)
+        elif op == '-':
+            values.append(left - right)
+        elif op == '*':
+            values.append(left * right)
+        elif op == '/':
+            if right == 0:
+                raise ValueError("Division by zero")
+            values.append(left / right)
+        else:
+            raise ValueError(f"Unknown operator: {op}")
+
+    for token in processed_tokens:
+        # Since we processed numbers during tokenization, we just check if it's a number now
+        try:
+            float(token)
+            values.append(float(token))
+        elif token in ('+', '-', '*', '/'):
+            # Operator handling
+            while (operators and operators[-1] != '(' and 
+                   precedence(operators[-1]) >= precedence(token)):
+                apply_op()
+            operators.append(token)
+        elif token == '(':
+            operators.append(token)
+        elif token == ')':
+            while operators[-1] != '(':
+                apply_op()
+            operators.pop()  # Pop the '('
+        else:
+             # Should not happen if tokenization was correct
+             raise ValueError(f"Internal parsing error: {token}")
+
+    # 4. Final Calculation and Validation
+    while operators:
+        if operators[-1] == '(':
+            raise ValueError("Mismatched parentheses")
+        apply_op()
+
+    if len(values) != 1:
+        raise ValueError("Invalid expression structure: Too many operands/operators.")
+        
+    return values[0]

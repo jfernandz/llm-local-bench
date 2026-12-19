@@ -1,0 +1,42 @@
+=== REASONING ===
+Here's a plan to create the bash script:
+1.  Define the script structure and handle the first argument (`$1`).
+2.  Check if an argument is provided. If not, print usage to stderr and exit 2.
+3.  Check if the provided argument is a directory. If not, exit 3.
+4.  Count the regular files (`-f`) directly within the directory.
+5.  Print the count.
+
+*Self-Correction/Refinement:* To count *only* items directly inside the target directory, I must use globbing or `find` restricted to depth 1 and ensure I filter out directories and symlinks that might match. Using `find "$DIR" -maxdepth 1 -type f` is the most robust way, but since we are already in the directory context, simple globbing (`"$DIR"/*`) and filtering is often faster. However, globbing might include hidden files (`.*`). A better approach is using `find` or a glob pattern that includes hidden files if necessary, or just relying on `find -maxdepth 1`.
+
+Let's stick with `find -maxdepth 1 -type f`.
+
+**Implementation details:**
+*   Input directory: `$1`
+*   Usage message: "usage: script.sh DIR"
+*   Exit codes: 2 (No argument), 3 (Not a directory).
+
+Let's write the code.
+=== ANSWER ===
+#!/bin/bash
+
+# Check if an argument is provided
+if [ -z "$1" ]; then
+    echo "usage: script.sh DIR" >&2
+    exit 2
+fi
+
+DIR="$1"
+
+# Check if the argument is a directory
+if [ ! -d "$DIR" ]; then
+    exit 3
+fi
+
+# Count regular files directly inside the directory.
+# -maxdepth 1 ensures we only check the target directory itself, not subdirectories.
+# -type f ensures we only count regular files.
+# We use find and wc -l to get the count.
+count=$(find "$DIR" -maxdepth 1 -type f | wc -l)
+
+# Print the result
+echo "$count"

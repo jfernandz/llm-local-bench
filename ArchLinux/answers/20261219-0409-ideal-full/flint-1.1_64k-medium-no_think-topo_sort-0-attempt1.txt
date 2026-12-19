@@ -1,0 +1,72 @@
+=== REASONING ===
+
+=== ANSWER ===
+We need to write a Python function topo_sort that takes a dict where keys are tasks and values are lists of tasks they depend on (i.e., prerequisites). The tasks that appear in values but not as keys are also tasks that need to be included (since they are dependencies). The function should return a list of all tasks in topological order, with tie-breaking: at each step, among the tasks whose dependencies are all already output, choose the alphabetically smallest. If there is a cycle, raise ValueError.
+
+We need to implement Kahn's algorithm with a priority queue (min-heap) or we can sort available tasks each time.
+
+Steps:
+- Collect all tasks: set of keys and all values (dependencies).
+- Build graph: for each task, we need to know its prerequisites (dependencies). Also we need to track indegree: for each task, count of dependencies (things it depends on) that are not yet satisfied.
+- Actually, typical approach: For each task, we have dependencies (things that must come before). So we need to process tasks whose dependencies are all satisfied.
+- We can compute indegree as number of dependencies for each task. Then for each dependency, we need to add task as dependent (i.e., tasks that depend on that dependency). We'll use adjacency list: dep -> tasks that depend on it.
+- Initialize all tasks (including those that appear only as dependencies). For each task, compute indegree = number of its dependencies (unique? probably set to avoid duplicates? The problem says list, might contain duplicates? We'll assume it's a list possibly with duplicates, but we can deduplicate to avoid overcounting. We'll treat dependencies as a set for indegree count? Usually dependencies are unique, but we can handle duplicates by using set to compute indegree count. We'll convert each dependency list to a set for indegree count.
+- Also we need to know all tasks: set(keys) | set(all values). 
+- For each task, indegree[task] = len(set(deps[task])) if task in deps else 0.
+- Then build a graph: for each task t, for each dep in set(deps[t]), add t to dependents[dep]. (i.e., dep -> t)
+- Initialize priority queue with all tasks where indegree == 0.
+- While queue not empty: pop smallest task, append to result, for each dependent of that task, decrement indegree; if indegree becomes 0, push to queue.
+- If len(result) != number of tasks, cycle -> raise ValueError.
+
+We need to ensure that we include tasks that appear only as dependencies. They are tasks, we should include them.
+
+Implementation details:
+- Use heapq for priority queue.
+- We'll use sets for dependencies per task to avoid duplicates in indegree.
+
+Edge cases: tasks with no dependencies are initially available. The output order must be alphabetical among available.
+
+We'll write code accordingly.
+
+Now, output: only the Python code in a single block. We'll include function definition and necessary imports.
+
+Let's write the code.</think>```python
+import heapq
+from typing import Dict, List, Set
+
+def topo_sort(deps: Dict[str, List[str]]) -> List[str]:
+    # Collect all tasks
+    tasks: Set[str] = set(deps.keys())
+    for dep_list in deps.values():
+        tasks.update(dep_list)
+    
+    # Build indegree and adjacency
+    indegree = {task: 0 for task in tasks}
+    dependents: Dict[str, List[str]] = {task: [] for task in tasks}
+    
+    # Process each task's dependencies
+    for task, dep_list in deps.items():
+        # Remove duplicates to avoid overcounting indegree
+        unique_deps = set(dep_list)
+        indegree[task] = len(unique_deps)
+        for dep in unique_deps:
+            dependents[dep].append(task)
+    
+    # Initialize priority queue with tasks having indegree 0
+    heap = [task for task in tasks if indegree[task] == 0]
+    heapq.heapify(heap)
+    
+    result = []
+    while heap:
+        task = heapq.heappop(heap)
+        result.append(task)
+        for dependent in dependents[task]:
+            indegree[dependent] -= 1
+            if indegree[dependent] == 0:
+                heapq.heappush(heap, dependent)
+    
+    if len(result) != len(tasks):
+        raise ValueError("Cycle detected in dependencies")
+    
+    return result
+```

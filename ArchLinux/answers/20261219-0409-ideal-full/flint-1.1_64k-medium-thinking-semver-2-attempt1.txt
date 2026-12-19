@@ -1,0 +1,210 @@
+=== REASONING ===
+We need to write a Python function compare_versions(a, b) -> int. It compares two SemVer 2.0 versions. Format: MAJOR.MINOR.PATCH with optional prerelease and build metadata. Build metadata is ignored.
+
+We need to parse versions into major, minor, patch, prerelease (list of identifiers), and ignore build. Then compare.
+
+Rules:
+- Version with prerelease is lower than same version without.
+- Prerelease identifiers compared one by one:
+  - Numeric identifiers (all digits) are compared numerically.
+  - Alphanumeric identifiers are compared lexicographically (ASCII order).
+  - Numeric identifiers always have lower precedence than alphanumeric ones.
+  - If all identifiers are equal, then the one with more identifiers wins (i.e., longer list wins if all preceding equal? Actually rule: "if all of the preceding identifiers are equal, the one with more identifiers wins." So if we have [alpha] and [alpha, beta], then [alpha] < [alpha, beta] because longer list is greater. So compare lists element-wise; if one is prefix of other, the longer one is greater.
+
+Implementation steps:
+- Define function parse_version(version): returns (major, minor, patch, prerelease_list) where prerelease_list is list of identifiers or None (if no prerelease). We'll strip build metadata: split on '+' and take first part.
+- Split version on '-' for prerelease? Actually format: MAJOR.MINOR.PATCH[-prerelease][+build]
+Better: use regex or manual parsing.
+Simpler: first split off build: version.split('+')[0]. Then if '-' in version, split at first '-': core_part, prerelease_str = version.split('-', 1). Else core_part = version, prerelease_str = None.
+Then core_part is "major.minor.patch" split by '.'.
+Major, minor, patch are integers.
+
+Prerelease: if present, split by '.' to get identifiers (list). Each identifier is either numeric (isdigit()) or alphanumeric.
+
+Comparison:
+- Compare major, minor, patch numerically.
+- If they differ, return -1 if a < b else 1.
+- If all equal:
+  - If a has no prerelease and b has prerelease -> a > b (since no prerelease is higher).
+  - If a has prerelease and b has no prerelease -> a < b (since prerelease is lower).
+  - If both have prerelease: compare identifiers list.
+    - Iterate over min length: for each pair, compare:
+      - If one numeric and other alphanumeric: numeric < alphanumeric.
+      - If both numeric: compare as int.
+      - If both alphanumeric: compare as string (ASCII order, Python string comparison does lexicographic based on Unicode code points, but for ASCII it's fine).
+      - If they are equal, continue.
+    - If all compared equal up to min length, then if one list has more identifiers, that one is greater (since more identifiers wins).
+    - If equal lengths and all equal, versions equal (return 0).
+
+Edge cases: version strings may have leading zeros? SemVer says no leading zeros for numeric identifiers? Actually SemVer says: "Numeric identifiers MUST NOT include leading zeroes." But we can ignore that; we can parse as int, but if there are leading zeros it might be invalid but we can still compare as int (since "01" -> int 1). But we can just use int() if digit else string.
+
+We'll write robust parsing.
+
+Let's implement:
+
+def parse_version(version):
+    # Remove build metadata: split on '+'
+    version = version.split('+')[0]
+    # Split core and prerelease
+    if '-' in version:
+        core, pre = version.split('-', 1)
+        pre_list = pre.split('.')
+    else:
+        core = version
+        pre_list = None
+    major, minor, patch = core.split('.')
+    major = int(major)
+    minor = int(minor)
+    patch = int(patch)
+    # Pre_list: list of strings, but we'll convert later
+    return (major, minor, patch, pre_list)
+
+Now compare:
+
+def compare_versions(a,b):
+    a_core, a_pre = parse_version(a) ... Actually we'll write a helper to get (major, minor, patch, pre) where pre is either None or list of strings.
+
+Then compare.
+
+Let's write code.
+
+Potential pitfalls: version like "1.0.0-alpha" -> pre = ["alpha"]; version like "1.0.0-alpha.1" -> pre = ["alpha", "1"].
+
+Implement compare_prerelease(pre_a, pre_b) -> int.
+
+Pseudo:
+
+def compare_prerelease(pre_a, pre_b):
+    # pre_a and pre_b are lists or None; assume both not None? Actually we handle no prerelease earlier.
+    # But we can handle both.
+    # First, if pre_a is None and pre_b is not None: pre_a > pre_b? Actually we already handle in main compare: if one has pre and other not, we know.
+    # So here both have pre.
+    for id_a, id_b in zip(pre_a, pre_b):
+        a_num = id_a.isdigit()
+        b_num = id_b.isdigit()
+        if a_num and b_num:
+            ia, ib = int(id_a), int(id_b)
+            if ia != ib: return -1 if ia < ib else 1
+        elif a_num and not b_num:
+            return -1  # numeric lower
+        elif not a_num and b_num:
+            return 1   # alphanumeric higher
+        else: # both alphanumeric
+            if id_a != id_b: return -1 if id_a < id_b else 1
+    # All equal up to min length
+    if len(pre_a) < len(pre_b): return -1
+    elif len(pre_a) > len(pre_b): return 1
+    else: return 0
+
+Now main compare:
+
+def compare_versions(a,b):
+    a_major, a_minor, a_patch, a_pre = parse_version(a)
+    b_major, b_minor, b_patch, b_pre = parse_version(b)
+    # compare core
+    if (a_major, a_minor, a_patch) < (b_major, b_minor, b_patch):
+        return -1
+    elif (a_major, a_minor, a_patch) > (b_major, b_minor, b_patch):
+        return 1
+    else:
+        # core equal
+        if a_pre is None and b_pre is None:
+            return 0
+        elif a_pre is None:
+            return 1  # no pre > has pre
+        elif b_pre is None:
+            return -1 # has pre < no pre
+        else:
+            # both have pre
+            return compare_prerelease(a_pre, b_pre)
+
+We need to ensure parse_version returns pre as list or None. Also note: prerelease identifiers may contain hyphens? Actually SemVer: prerelease is dot-separated identifiers, each identifier can contain alphanumerics and hyphens. So our split by '.' is fine.
+
+Let's test with some examples:
+
+"1.0.0-alpha" vs "1.0.0-alpha.1": pre lists: ["alpha"] vs ["alpha","1"] -> compare first: "alpha" == "alpha", then length: 1 < 2 => -1? Actually rule: if all preceding equal, the one with more identifiers wins. So ["alpha"] < ["alpha","1"] => return -1.
+
+"1.0.0-alpha" vs "1.0.0-beta": "alpha" < "beta" => -1.
+
+"1.0.0-1" vs "1.0.0-alpha": "1" numeric, "alpha" alphanumeric => numeric < alphanumeric => -1.
+
+"1.0.0-1" vs "1.0.0-2": numeric compare.
+
+"1.0.0" vs "1.0.0-alpha": no pre > pre => 1.
+
+Edge: version might have leading/trailing spaces? Probably not.
+
+Also build metadata ignored: we already split on '+'.
+
+Implement parse_version carefully: core might have more than 3 parts? SemVer says exactly three. We'll assume valid.
+
+Write code accordingly.
+
+We'll output only the Python code in a single block. Use function definition.
+
+Let's write the code.
+=== ANSWER ===
+```python
+def compare_versions(a: str, b: str) -> int:
+    def parse_version(version: str):
+        # Remove build metadata (everything after '+')
+        version = version.split('+')[0]
+        # Split core and prerelease
+        if '-' in version:
+            core, pre_str = version.split('-', 1)
+            pre_list = pre_str.split('.')
+        else:
+            core = version
+            pre_list = None
+        # Parse core
+        major, minor, patch = core.split('.')
+        major = int(major)
+        minor = int(minor)
+        patch = int(patch)
+        return (major, minor, patch, pre_list)
+
+    def compare_prerelease(pre_a, pre_b):
+        # Both lists are non-None
+        for id_a, id_b in zip(pre_a, pre_b):
+            a_num = id_a.isdigit()
+            b_num = id_b.isdigit()
+            if a_num and b_num:
+                ia, ib = int(id_a), int(id_b)
+                if ia != ib:
+                    return -1 if ia < ib else 1
+            elif a_num and not b_num:
+                return -1  # numeric < alphanumeric
+            elif not a_num and b_num:
+                return 1   # alphanumeric > numeric
+            else:
+                if id_a != id_b:
+                    return -1 if id_a < id_b else 1
+        # All compared identifiers equal, longer list wins
+        if len(pre_a) < len(pre_b):
+            return -1
+        elif len(pre_a) > len(pre_b):
+            return 1
+        else:
+            return 0
+
+    a_major, a_minor, a_patch, a_pre = parse_version(a)
+    b_major, b_minor, b_patch, b_pre = parse_version(b)
+
+    # Compare core
+    a_core = (a_major, a_minor, a_patch)
+    b_core = (b_major, b_minor, b_patch)
+    if a_core < b_core:
+        return -1
+    if a_core > b_core:
+        return 1
+
+    # Core equal, compare prerelease
+    if a_pre is None and b_pre is None:
+        return 0
+    if a_pre is None:      # no prerelease > has prerelease
+        return 1
+    if b_pre is None:      # has prerelease < no prerelease
+        return -1
+    # Both have prerelease
+    return compare_prerelease(a_pre, b_pre)
+```

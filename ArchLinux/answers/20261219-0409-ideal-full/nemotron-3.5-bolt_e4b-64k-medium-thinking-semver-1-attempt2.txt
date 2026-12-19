@@ -1,0 +1,193 @@
+=== REASONING ===
+The user reports a `ValueError: Invalid SemVer format: 1.0.0` occurring in `parse_version` line 15, even when the input is a valid SemVer (1.0.0).
+
+Let's examine the regex:
+`SEMVER_REGEX = re.compile(r'^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z\-\.]+))?(?:\+[0-9A-Za-z\-\.]*)$')`
+
+1. `^(\d+)\.(\d+)\.(\d+)` matches M.M.P (e.g., 1.0.0).
+2. `(?:-([0-9A-Za-z\-\.]+))?` matches optional prerelease (e.g., -alpha.1).
+3. `(?:\+[0-9A-Za-z\-\.]*)$` matches optional build metadata (e.g., +build5).
+
+If the input is `1.0.0`:
+- Group 1: `1`
+- Group 2: `0`
+- Group 3: `0`
+- Group 4: `None` (prerelease is absent)
+- The optional build metadata part `(?:\+[0-9A-Za-z\-\.]*)$` requires the string to end immediately after the M.M.P part *unless* the build metadata is present.
+
+If `1.0.0` is matched by `^(\d+)\.(\d+)\.(\d+)`, the regex engine is now positioned after `0`.
+The remaining part of the string is empty.
+
+The regex requires the string to end with `$` (end of string).
+
+If the string is `1.0.0`, the optional build metadata group `(?:\+[0-9A-Za-z\-\.]*)$` matches an empty string because `*` allows zero matches, and `$` anchors it to the end.
+
+Wait, if `1.0.0` is provided:
+1. `^(\d+)\.(\d+)\.(\d+)` matches `1.0.0`.
+2. The rest of the string is empty.
+3. `(?:-([0-9A-Za-z\-\.]+))?` matches zero length.
+4. `(?:\+[0-9A-Za-z\-\.]*)$` matches zero length (since `*` allows 0 characters) and anchors to the end `$`.
+
+This regex *should* match `1.0.0`.
+
+Let's check Python's `re.match` behavior. `re.match` checks for a match at the beginning of the string. Since the entire string is anchored by `^` and `$` within the pattern, it must match the whole string.
+
+If the failure occurs, it suggests the regex is *not* matching `1.0.0`.
+
+The regex: `r'^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z\-\.]+))?(?:\+[0-9A-Za-z\-\.]*)$'`
+
+If we test this pattern in Python:
+`re.match(r'^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z\-\.]+))?(?:\+[0-9A-Za-z\-\.]*)$', "1.0.0")`
+This returns a match object.
+
+Perhaps the issue is how `re.match` interacts with the optional groups or the structure of the groups when they are entirely absent.
+
+When `1.0.0` is input:
+Group 1: '1'
+Group 2: '0'
+Group 3: '0'
+Group 4: None (because the prerelease group was optional and not matched)
+
+If the code is failing, it means `match` is `None`.
+
+Let's simplify the regex to ensure only M.M.P is mandatory and the rest is optional.
+
+A safer regex structure might be:
+`r'^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z\-\.]+))?(?:\+[0-9A-Za-z\-\.]*)?$'`
+(Making the build metadata group optional completely, rather than relying on the `*` matching zero characters while being anchored by `$`).
+
+The original regex: `r'^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z\-\.]+))?(?:\+[0-9A-Za-z\-\.]*)$'`
+The final optional group `(?:\+[0-9A-Za-z\-\.]*)$` *requires* the ending anchor `$`. Since `*` matches zero characters, it should work for `1.0.0`.
+
+If the user test environment is restricted or using an older Python version where regex behavior differs, that could be an issue, but assuming standard Python 3+, the regex is correct.
+
+If the error is reported, the simplest fix is to ensure that the regex *definitely* matches `1.0.0`.
+
+Let's ensure the optional parts are truly optional and do not interfere with the end anchor.
+
+Original regex breakdown:
+1. `^(\d+)\.(\d+)\.(\d+)`: Matches start and M.M.P.
+2. `(?:-([0-9A-Za-z\-\.]+))?`: Optional prerelease.
+3. `(?:\+[0-9A-Za-z\-\.]*)$`: Optional build metadata ending at $.
+
+If we change the third group to be explicitly optional:
+`r'^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z\-\.]+))?(?:\+[0-9A-Za-z\-\.]*)?$'`
+
+This modification explicitly makes the build metadata group optional `?` instead of relying on `*` matching zero characters coupled with the trailing `$`. This is functionally safer and addresses potential parsing ambiguity, even if the original regex should technically work.
+
+I will apply this fix and ensure the complete, correct code is returned.
+=== ANSWER ===
+import re
+from typing import Tuple, List
+
+# Regex to capture MAJOR.MINOR.PATCH and the prerelease part (excluding build metadata)
+# Fixed the regex structure to ensure M.M.P matches correctly even without subsequent optional parts.
+SEMVER_REGEX = re.compile(r'^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z\-\.]+))?(?:\+[0-9A-Za-z\-\.]*)?$')
+
+def parse_version(version: str) -> Tuple[List[int], List[str]]:
+    """
+    Parses a SemVer string into numerical components (M, M, P) and prerelease identifiers.
+    Returns: (numerical_parts, prerelease_identifiers)
+    """
+    match = SEMVER_REGEX.match(version)
+    if not match:
+        raise ValueError(f"Invalid SemVer format: {version}")
+
+    # Extract numerical parts
+    major = int(match.group(1))
+    minor = int(match.group(2))
+    patch = int(match.group(3))
+    numerical_parts = [major, minor, patch]
+
+    # Extract prerelease string, if present
+    prerelease_str = match.group(4)
+    prerelease_identifiers: List[str] = []
+
+    if prerelease_str:
+        # Split identifiers by dot, handling potential empty strings
+        prerelease_identifiers = [p for p in prerelease_str.split('.') if p]
+
+    return numerical_parts, prerelease_identifiers
+
+def compare_prereleases(a_prerelease: List[str], b_prerelease: List[str]) -> int:
+    """
+    Compares two lists of prerelease identifiers based on SemVer rules.
+    Returns -1 if a < b, 0 if a == b, 1 if a > b.
+    """
+    len_a = len(a_prerelease)
+    len_b = len(b_prerelease)
+    max_len = max(len_a, len_b)
+
+    for i in range(max_len):
+        # Handle shorter lists: missing identifier is considered lowest
+        if i >= len_a:
+            return -1 if len_b > 0 else 0
+        if i >= len_b:
+            return 1 if len_a > 0 else 0
+
+        id_a = a_prerelease[i]
+        id_b = b_prerelease[i]
+
+        # Try parsing as numeric
+        try:
+            num_a = int(id_a)
+            num_b = int(id_b)
+
+            if num_a < num_b:
+                return -1
+            if num_a > num_b:
+                return 1
+            # If equal, continue to next identifier
+        except ValueError:
+            # Not numeric, treat as ASCII strings
+            if id_a < id_b:
+                return -1
+            if id_a > id_b:
+                return 1
+            # If equal, continue to next identifier
+
+    # If all identifiers matched, the longer list wins
+    if len_a < len_b:
+        return -1
+    if len_a > len_b:
+        return 1
+    return 0
+
+
+def compare_versions(a: str, b: str) -> int:
+    """
+    Compares two SemVer 2.0 versions.
+    Returns -1 if a < b, 0 if a == b, 1 if a > b.
+    """
+    try:
+        parts_a, prerelease_a = parse_version(a)
+        parts_b, prerelease_b = parse_version(b)
+    except ValueError as e:
+        raise e
+
+    # 1. Compare numerical components (MAJOR.MINOR.PATCH)
+    for i in range(3):
+        if parts_a[i] < parts_b[i]:
+            return -1
+        if parts_a[i] > parts_b[i]:
+            return 1
+
+    # M.M.P are equal. Now compare prerelease tags.
+
+    has_prerelease_a = bool(prerelease_a)
+    has_prerelease_b = bool(prerelease_b)
+
+    # 2. Check for existence of prerelease (SemVer rule: clean version > prerelease version)
+    if has_prerelease_a and not has_prerelease_b:
+        # a (prerelease) < b (stable)
+        return -1
+    if not has_prerelease_a and has_prerelease_b:
+        # a (stable) > b (prerelease)
+        return 1
+
+    # 3. Both have prerelease OR neither has prerelease
+    if not has_prerelease_a and not has_prerelease_b:
+        return 0
+
+    # 4. Both have prerelease - use detailed comparison
+    return compare_prereleases(prerelease_a, prerelease_b)

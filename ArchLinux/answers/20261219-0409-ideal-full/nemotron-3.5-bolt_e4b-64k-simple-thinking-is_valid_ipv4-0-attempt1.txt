@@ -1,0 +1,48 @@
+=== REASONING ===
+Here's a plan to write the `is_valid_ipv4` function:
+1.  **Split:** The input string `s` must be split by dots (`.`). There must be exactly four parts.
+2.  **Validate Parts:** Each part must be validated:
+    *   It must consist only of digits.
+    *   It must be an integer between 0 and 255 inclusive.
+    *   It cannot have leading zeros (unless the number itself is '0'). E.g., '01' is invalid, but '0' is valid.
+3.  **Edge Cases:** Handle empty input, non-string input (though type hinting usually handles this, robustness requires checking), and ensure no extra characters (spaces, signs) slipped in.
+
+Let's implement the validation logic.
+A helper function for validating a single segment is useful.
+A segment `part` is valid if:
+1. `part.isdigit()` is True. (Handles non-digits, signs, and spaces within the segment).
+2. `len(part) > 0`. (Handles empty segments like `1..2.3.4`).
+3. If `len(part) > 1` and `part.startswith('0')`, it's invalid (e.g., '01').
+4. `0 <= int(part) <= 255`.
+
+Now, apply this to the four segments.
+=== ANSWER ===
+def is_valid_ipv4(s):
+    parts = s.split('.')
+    if len(parts) != 4:
+        return False
+
+    for part in parts:
+        # 1. Check for empty segment (e.g., '1..2.3.4')
+        if not part:
+            return False
+
+        # 2. Check if it contains only digits (disallows spaces and signs)
+        if not part.isdigit():
+            return False
+
+        # 3. Check for leading zeros (unless the segment is '0' itself)
+        if len(part) > 1 and part.startswith('0'):
+            return False
+
+        # 4. Check the numerical range
+        try:
+            num = int(part)
+        except ValueError:
+            # Should not happen if part.isdigit() is True, but kept for robustness
+            return False
+
+        if not (0 <= num <= 255):
+            return False
+
+    return True

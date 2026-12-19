@@ -1,0 +1,56 @@
+=== REASONING ===
+We need to write a bash script that takes a directory as first argument. No arg: print "usage: script.sh DIR" to stderr and exit 2. If arg not a directory: exit 3. Otherwise print number of regular files directly inside that directory (i.e., in the given directory, not in subdirectories). Count only regular files (not directories, symlinks? The prompt says "regular files", so we need to count files that are regular (type f). We should consider hidden files? Typically yes, regular files including hidden ones. Also, we need to count only the direct entries in the directory. So we can use a for loop over "$dir"/* and check if each is a regular file. But glob might not include hidden files if not using dotglob. We can set shopt -s dotglob to include hidden files. Or we can use find with -maxdepth 1 -type f. Since it's bash, we can use find. The simplest: count=$(find "$dir" -maxdepth 1 -type f | wc -l). That counts all regular files (type f) directly in that directory (maxdepth 1 means only the directory itself, not subdirectories). But note: find will also match the directory itself? Actually find with path and maxdepth 1: it will list the directory itself? Let's test: find /tmp -maxdepth 1 -type f will list only files that are directly in /tmp (since maxdepth 1 means only the starting point is considered depth 0, depth 1 are entries inside it). It will list only files, not directories. So that works. However, find might also include symlinks to files? -type f checks the type of the file itself (regular file), symlinks are type l, so they are not counted. That's correct.
+
+Alternatively, we can use a loop: for file in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do ... but find is simpler.
+
+Edge cases: The directory might not have read permission? But we can assume it exists and is readable? Not specified. We'll assume it's accessible.
+
+The script should be robust: check if argument is provided, check if it's a directory (using -d). If not, exit 3. If it is, count and print.
+
+We need to output only the bash script in a code block. No extra text.
+
+We'll write:
+
+#!/bin/bash
+if [ $# -lt 1 ]; then
+    echo "usage: script.sh DIR" >&2
+    exit 2
+fi
+dir="$1"
+if [ ! -d "$dir" ]; then
+    exit 3
+fi
+count=$(find "$dir" -maxdepth 1 -type f | wc -l)
+echo "$count"
+
+But we should ensure find works even if the directory name contains spaces. We quote "$dir". Also, if there are no files, count will be 0.
+
+We can also use a more bash-only approach: use a for loop with nullglob. But find is fine.
+
+Make sure to output just the count, not any other text. So echo "$count".
+
+Let's write the script in a code block. We'll include shebang.
+
+One more thing: The prompt says "takes a directory as its first argument." So we should check if at least one argument. If no argument, we print usage to stderr and exit 2. If the argument is not a directory, exit 3. So we need to check if the first argument is a directory. Also, we might need to check if there are more arguments? Not specified; we can ignore extras.
+
+We'll implement as described.
+
+Let's produce the final answer.
+=== ANSWER ===
+```bash
+#!/bin/bash
+
+if [ $# -lt 1 ]; then
+    echo "usage: script.sh DIR" >&2
+    exit 2
+fi
+
+dir="$1"
+
+if [ ! -d "$dir" ]; then
+    exit 3
+fi
+
+count=$(find "$dir" -maxdepth 1 -type f | wc -l)
+echo "$count"
+```

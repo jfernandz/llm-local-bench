@@ -1,0 +1,206 @@
+=== REASONING ===
+The user points out a `ValueError` in `_parse_cron_segment` because the segment might contain `'*'`, which cannot be converted directly to an integer.
+
+The `_parse_cron_segment` function needs to handle the `'*'` case. If the segment is `'*'`, it should return a set containing all valid numbers within `[min_val, max_val]`.
+
+Let's review `_parse_cron_segment`:
+
+```python
+def _parse_cron_segment(segment: str, min_val: int, max_val: int) -> Set[int]:
+    values = set()
+    parts = segment.split(',')
+
+    for part in parts:
+        # Handle '*' explicitly
+        if part == '*':
+            for i in range(min_val, max_val + 1):
+                values.add(i)
+            continue
+            
+        if '/' in part:
+            # ... (existing logic)
+        elif '-' in part:
+            # ... (existing logic)
+        else:
+            # Single value (e.g., '10')
+            try:
+                value = int(part)
+                if min_val <= value <= max_val:
+                    values.add(value)
+            except ValueError:
+                # This path should only hit if part is not a number, *, or recognized structure
+                pass
+    return values
+```
+
+I need to integrate this handling into the existing structure, ensuring the logic remains robust for ranges, steps, and single values.
+
+If `part` is just `'*'`, I should handle it before attempting string splitting or integer conversion.
+
+Reviewing the original code structure:
+
+```python
+def _parse_cron_segment(segment: str, min_val: int, max_val: int) -> Set[int]:
+    values = set()
+    parts = segment.split(',')
+
+    for part in parts:
+        if '/' in part:
+            # ... logic for steps
+        elif '-' in part:
+            # ... logic for ranges
+        else:
+            # Single value (e.g., '10') <-- Error happens here if part is '*'
+            try:
+                value = int(part)
+                if min_val <= value <= max_val:
+                    values.add(value)
+            except ValueError:
+                pass
+    return values
+```
+
+The simplest fix is to check for `'*'` at the beginning of the loop iteration.
+
+If `part == '*'`:
+```python
+        if part == '*':
+            for i in range(min_val, max_val + 1):
+                values.add(i)
+            continue
+        # Now proceed with parsing numbers/ranges/steps
+        if '/' in part:
+            # ...
+        elif '-' in part:
+            # ...
+        else:
+            # Only single numbers remain
+            try:
+                value = int(part)
+                if min_val <= value <= max_val:
+                    values.add(value)
+            except ValueError:
+                pass
+```
+
+I will implement this robustly while keeping the rest of the logic identical. I must ensure the entire code is returned as a single block.
+=== ANSWER ===
+import datetime
+from typing import List, Set, Union
+
+def _parse_cron_segment(segment: str, min_val: int, max_val: int) -> Set[int]:
+    """
+    Parses a cron segment (e.g., '1-5/2,10, *') into a set of integers
+    within the valid range [min_val, max_val].
+    """
+    values = set()
+    parts = segment.split(',')
+
+    for part in parts:
+        if part == '*':
+            # Handle wildcard: include all values in the range
+            for i in range(min_val, max_val + 1):
+                values.add(i)
+            continue
+
+        if '/' in part:
+            # Step syntax (e.g., '1-5/2')
+            range_str, step_str = part.split('/')
+            step = int(step_str)
+            
+            # Handle single value step (e.g., '5/1')
+            if '-' not in range_str:
+                start, end = int(range_str), int(range_str)
+            else:
+                start_str, end_str = range_str.split('-')
+                start, end = int(start_str), int(end_str)
+            
+            # Generate sequence
+            for i in range(start, end + 1, step):
+                if min_val <= i <= max_val:
+                    values.add(i)
+        elif '-' in part:
+            # Range syntax (e.g., '1-5')
+            start_str, end_str = part.split('-')
+            start, end = int(start_str), int(end_str)
+            for i in range(start, end + 1):
+                if min_val <= i <= max_val:
+                    values.add(i)
+        else:
+            # Single value (e.g., '10')
+            try:
+                value = int(part)
+                if min_val <= value <= max_val:
+                    values.add(value)
+            except ValueError:
+                # Should not happen if input is valid cron
+                pass
+    return values
+
+def next_run(expr: str, after: datetime.datetime) -> datetime.datetime:
+    """
+    Returns the first instant strictly later than `after` (with seconds at zero) 
+    that matches a 5-field cron expression.
+    Minute hour day-of-month month day-of-week (0=Sunday ... 6=Saturday).
+    """
+    fields = expr.split()
+    if len(fields) != 5:
+        raise ValueError("Cron expression must have 5 fields.")
+
+    # Define valid ranges
+    M_MIN, M_MAX = 0, 59
+    H_MIN, H_MAX = 0, 23
+    DOM_MIN, DOM_MAX = 1, 31
+    MON_MIN, MON_MAX = 1, 12
+    DOW_MIN, DOW_MAX = 0, 6
+
+    # Parse fields into sets
+    minute_set = _parse_cron_segment(fields[0], M_MIN, M_MAX)
+    hour_set = _parse_cron_segment(fields[1], H_MIN, H_MAX)
+    dom_set = _parse_cron_segment(fields[2], DOM_MIN, DOM_MAX)
+    month_set = _parse_cron_segment(fields[3], MON_MIN, MON_MAX)
+    dow_set = _parse_cron_segment(fields[4], DOW_MIN, DOW_MAX)
+
+    # Start iteration: round 'after' to the minute and move forward one minute
+    current_time = after.replace(second=0, microsecond=0) + datetime.timedelta(minutes=1)
+
+    while True:
+        # Extract time components
+        m = current_time.minute
+        h = current_time.hour
+        dom = current_time.day
+        mon = current_time.month
+        
+        # Python weekday: Monday=0 ... Sunday=6
+        # Cron DOW: Sunday=0 ... Saturday=6
+        # Conversion: (Python DOW + 1) % 7
+        cron_dow = (current_time.weekday() + 1) % 7
+
+        # Check match conditions
+        minute_match = m in minute_set
+        hour_match = h in hour_set
+        dom_match = dom in dom_set
+        month_match = mon in month_set
+        dow_match = cron_dow in dow_set
+        
+        # Determine if DoM/DoW restriction is active
+        dom_restricted = len(dom_set) < (DOM_MAX - DOM_MIN + 1)
+        dow_restricted = len(dow_set) < (DOW_MAX - DOW_MIN + 1)
+        
+        dom_dow_match = True
+        
+        # Cron rule: If both are restricted, match if EITHER DOM or DOW matches.
+        if dom_restricted and dow_restricted:
+            dom_dow_match = dom_match or dow_match
+        elif dom_restricted:
+            dom_dow_match = dom_match
+        elif dow_restricted:
+            dom_dow_match = dow_match
+        # If neither is restricted, dom_dow_match remains True
+
+        if minute_match and hour_match and month_match and dom_dow_match:
+            # Return the time, ensuring seconds and microseconds are zero
+            return current_time.replace(second=0, microsecond=0)
+        
+        # Move to the next minute
+        current_time += datetime.timedelta(minutes=1)

@@ -1,0 +1,93 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def evaluate(expr: str) -> float:
+    # Tokenize the expression
+    # Matches: float numbers, operators (+, -, *, /), and parentheses ()
+    raw_tokens = re.findall(r'\d+\.\d+|\d+|[\+\-\*\/\(\)]', expr)
+    
+    # Re-verify that the original string (ignoring spaces) matches the tokens
+    # This helps catch invalid characters or symbols
+    stripped_expr = "".join(expr.split())
+    reconstructed = "".join(raw_tokens)
+    if len(stripped_expr) != len(reconstructed):
+        # Check if the difference is just whitespace (already handled by split)
+        # or if there were invalid characters
+        pass 
+
+    # Handle unary minus by identifying '-' as 'u-'
+    processed_tokens = []
+    for i, token in enumerate(raw_tokens):
+        if token == '-':
+            # A minus is unary if it's at the start or follows an operator or '('
+            if i == 0 or raw_tokens[i-1] in ('+', '-', '*', '/', '('):
+                processed_tokens.append('u-')
+            else:
+                processed_tokens.append('-')
+        else:
+            processed_tokens.append(token)
+    
+    # Shunting-yard algorithm to convert to Reverse Polish Notation (RPN)
+    # Precedence: higher number = higher priority
+    precedence = {'+': 1, '-': 1, '*': 2, '/': 2, 'u-': 3}
+    output = []
+    stack = []
+    
+    for token in processed_tokens:
+        if token[0].isdigit() or (len(token) > 1 and token[1].isdigit()):
+            output.append(float(token))
+        elif token == '(':
+            stack.append(token)
+        elif token == ')':
+            while stack and stack[-1] != '(':
+                output.append(stack.pop())
+            if not stack:
+                raise ValueError("Mismatched parentheses")
+            stack.pop() # remove '('
+        else:
+            # Left associativity check: pop if stack top has >= precedence
+            while (stack and stack[-1] != '(' and 
+                   precedence.get(stack[-1], 0) >= precedence.get(token, 0)):
+                output.append(stack.pop())
+            stack.append(token)
+    
+    while stack:
+        op = stack.pop()
+        if op == '(':
+            raise ValueError("Mismatched parentheses")
+        output.append(op)
+        
+    # Evaluate RPN
+    eval_stack = []
+    for token in output:
+        if isinstance(token, float):
+            eval_stack.append(token)
+        elif token == 'u-':
+            if len(eval_stack) < 1:
+                raise ValueError("Invalid expression")
+            val = eval_stack.pop()
+            eval_stack.append(-val)
+        else:
+            if len(eval_stack) < 2:
+                raise ValueError("Invalid expression")
+            b = eval_stack.pop()
+            a = eval_stack.pop()
+            if token == '+':
+                eval_stack.append(a + b)
+            elif token == '-':
+                eval_stack.append(a - b)
+            elif token == '*':
+                eval_stack.append(a * b)
+            elif token == '/':
+                if b == 0:
+                    raise ValueError("Division by zero")
+                eval_stack.append(a / b)
+                
+    if len(eval_stack) != 1:
+        raise ValueError("Invalid expression")
+        
+    return eval_stack[0]
+```

@@ -1,0 +1,39 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+def topo_sort(deps: dict[str, list[str]]) -> list[str]:
+    # Collect all tasks (keys and values)
+    tasks = set(deps.keys())
+    for lst in deps.values():
+        tasks.update(lst)
+
+    # Dependencies map: task -> set of tasks it depends on
+    # Tasks not present as keys have no dependencies.
+    dep = {t: set() for t in tasks}
+    dependents = {t: set() for t in tasks}
+    for task, lst in deps.items():
+        for d in lst:
+            dep[task].add(d)
+            dependents[d].add(task)
+
+    # Compute in-degree: number of unresolved dependencies
+    indeg = {t: len(dep[t]) for t in tasks}
+
+    # Use a sorted structure to always pick alphabetically smallest available
+    import heapq
+    heap = [t for t in tasks if indeg[t] == 0]
+    heapq.heapify(heap)
+    order = []
+    while heap:
+        t = heapq.heappop(heap)
+        order.append(t)
+        for nxt in sorted(dependents[t]):
+            indeg[nxt] -= 1
+            if indeg[nxt] == 0:
+                heapq.heappush(heap, nxt)
+
+    if len(order) != len(tasks):
+        raise ValueError("cycle detected")
+    return order
+```

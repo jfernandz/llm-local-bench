@@ -1,0 +1,236 @@
+=== REASONING ===
+Here's a plan to implement the `evaluate` function without `eval`, `exec`, or `ast`:
+
+1.  **Tokenization:** Break the input string into meaningful tokens (numbers, operators, parentheses, unary minus indicators).
+2.  **Shunting-Yard Algorithm (or similar):** Convert the infix expression (tokens) to Reverse Polish Notation (RPN). This handles operator precedence and associativity.
+3.  **RPN Evaluation:** Evaluate the RPN list using a stack.
+4.  **Error Handling:** Implement robust error checking during tokenization and evaluation (e.g., mismatched parentheses, invalid syntax, division by zero).
+
+Let's detail the steps.
+
+### 1. Tokenization
+
+We need to handle:
+*   Numbers (including decimals, e.g., `1.5`, `-3`).
+*   Operators (`+`, `-`, `*`, `/`).
+*   Parentheses (`(`, `)`).
+*   Spaces (ignore them).
+*   *Crucially*, distinguish between binary subtraction (`a - b`) and unary negation (`-a` or `-(a)`).
+
+A common technique for unary minus is to check the context. A minus sign is unary if it follows:
+1.  The start of the expression.
+2.  An opening parenthesis `(`.
+3.  Another operator (`+`, `-`, `*`, `/`).
+
+We can process the string character by character, accumulating numbers, and classifying the operators.
+
+### 2. Shunting-Yard Implementation
+
+*   **Precedence:** `*`, `/` (2) > `+`, `-` (1).
+*   **Associativity:** Left-associative for all binary operators.
+*   **Handling Unary Minus:** When we encounter a unary minus, we should treat it as a specialized operator (e.g., `NEG`) that has high precedence (higher than multiplication/division) and is right-associative (though standard negation doesn't require associativity checks usually, treating it as a unary function is best).
+
+### 3. RPN Evaluation
+
+Use a stack. Pop operands, apply the operator, push the result.
+
+### Implementation Structure
+
+Since we need to handle unary minus correctly during tokenization, let's refine the token stream.
+
+Example: `-(2+3)*-4`
+1.  `(` (unary context)
+2.  `-` (unary negation) -> Token: `NEG`
+3.  `(`
+4.  `2`
+5.  `+`
+6.  `3`
+7.  `)`
+8.  `)`
+9.  `*`
+10. `-` (unary context, after `*`) -> Token: `NEG`
+11. `4`
+
+Let's start coding.
+
+---
+*(Self-Correction/Refinement: The complexity of fully tokenizing and then using Shunting-Yard might be overkill if we implement a recursive descent parser or an operator precedence parser (like Dijkstra's implementation) directly on the token stream, but Shunting-Yard is robust. Let's stick to Shunting-Yard for maximum reliability in handling precedence.)*
+
+---
+
+Let's write the code structure, ensuring all error checks (syntax, division by zero, unbalanced parens) are in place.
+=== ANSWER ===
+def evaluate(expr: str) -> float:
+    """
+    Evaluates an arithmetic expression using Shunting-Yard algorithm and RPN evaluation.
+    Handles + - * / , parentheses, decimal numbers, spaces, and unary minus.
+    """
+
+    def tokenize(expression: str) -> list:
+        tokens = []
+        i = 0
+        n = len(expression)
+        
+        # State tracking for unary minus detection: 
+        # True if the previous token was an operator or an opening parenthesis, 
+        # or if we are at the start.
+        expecting_unary = True 
+
+        while i < n:
+            char = expression[i]
+
+            if char.isspace():
+                i += 1
+                continue
+
+            # 1. Numbers (including decimals)
+            if char.isdigit() or char == '.':
+                j = i
+                while j < n and (expression[j].isdigit() or expression[j] == '.'):
+                    j += 1
+                try:
+                    tokens.append(float(expression[i:j]))
+                    i = j
+                    expecting_unary = False
+                    continue
+                except ValueError:
+                    # Should not happen if logic is correct, but handles malformed numbers
+                    raise ValueError("Invalid number format.")
+
+            # 2. Parentheses
+            elif char == '(' or char == ')':
+                tokens.append(char)
+                i += 1
+                # After '(', we might expect a unary operator
+                if char == '(':
+                    expecting_unary = True
+                # After ')', we must expect a binary operator or end
+                elif char == ')':
+                    expecting_unary = False
+                continue
+
+            # 3. Operators (+, -, *, /)
+            elif char in '+-*/':
+                is_unary = False
+                # Check if the minus is unary: it appears at the start, after '(', or after another operator
+                if char == '-':
+                    if expecting_unary:
+                        is_unary = True
+                
+                if is_unary:
+                    tokens.append('NEG')  # Use 'NEG' token for unary minus
+                    expecting_unary = True
+                else:
+                    # Binary operator
+                    tokens.append(char)
+                    expecting_unary = True
+                
+                i += 1
+                continue
+
+            else:
+                raise ValueError(f"Invalid character in expression: {char}")
+        
+        # Final check: ensure expression ends correctly (not expecting a unary operator unless it's empty)
+        if expecting_unary and tokens:
+             # If the last token was an operator and we are still expecting unary, 
+             # it means the expression ended prematurely (e.g., "2 +")
+             if tokens[-1] not in ['(', 'NEG'] and tokens[-1] not in ['+', '*', '/']:
+                pass # OK, ends with a number or ')'
+             else:
+                 raise ValueError("Invalid expression syntax (incomplete operator).")
+
+        return tokens
+
+    def shunting_yard(tokens: list) -> list:
+        output = []
+        operator_stack = []
+
+        precedence = {'+': 1, '-': 1, '*': 2, '/': 2, 'NEG': 3} # NEG has highest precedence
+
+        for token in tokens:
+            if isinstance(token, float):
+                output.append(token)
+            elif token == '(':
+                operator_stack.append(token)
+            elif token == ')':
+                while operator_stack and operator_stack[-1] != '(':
+                    output.append(operator_stack.pop())
+                
+                if not operator_stack or operator_stack[-1] != '(':
+                    raise ValueError("Mismatched parentheses.")
+                
+                operator_stack.pop()  # Pop the '('
+            elif token in precedence:
+                p1 = precedence[token]
+                while (operator_stack and operator_stack[-1] != '(' and 
+                       precedence.get(operator_stack[-1], 0) >= p1):
+                    output.append(operator_stack.pop())
+                operator_stack.append(token)
+            else:
+                # Should not happen if tokenization is correct
+                raise ValueError("Internal tokenization error.")
+
+        # Pop remaining operators from the stack
+        while operator_stack:
+            op = operator_stack.pop()
+            if op == '(' or op == ')':
+                raise ValueError("Mismatched parentheses.")
+            output.append(op)
+        
+        return output
+
+    def evaluate_rpn(rpn_tokens: list) -> float:
+        stack = []
+
+        for token in rpn_tokens:
+            if isinstance(token, float):
+                stack.append(token)
+            elif token in ('+', '-', '*', '/', 'NEG'):
+                if token == 'NEG':
+                    if len(stack) < 1:
+                        raise ValueError("Invalid RPN expression: missing operand for negation.")
+                    operand = stack.pop()
+                    stack.append(-operand)
+                
+                # Binary operators
+                elif token in ('+', '-', '*', '/'):
+                    if len(stack) < 2:
+                        raise ValueError(f"Invalid RPN expression: missing operands for binary operator {token}.")
+                    
+                    right = stack.pop()
+                    left = stack.pop()
+                    
+                    if token == '+':
+                        result = left + right
+                    elif token == '-':
+                        result = left - right
+                    elif token == '*':
+                        result = left * right
+                    elif token == '/':
+                        if right == 0:
+                            raise ZeroDivisionError("Division by zero.")
+                        result = left / right
+                    
+                    stack.append(result)
+            else:
+                # Should not happen
+                raise ValueError("Internal RPN evaluation error.")
+
+        if len(stack) != 1:
+            raise ValueError("Invalid expression syntax: too many operands or operators remaining.")
+
+        return stack[0]
+
+    try:
+        tokens = tokenize(expr)
+        rpn = shunting_yard(tokens)
+        result = evaluate_rpn(rpn)
+        return result
+    except (ValueError, ZeroDivisionError) as e:
+        # Propagate specific errors as required
+        raise ValueError(str(e))
+    except Exception as e:
+        # Catch unexpected errors during processing
+        raise ValueError(f"Evaluation failed due to internal error: {e}")
+```

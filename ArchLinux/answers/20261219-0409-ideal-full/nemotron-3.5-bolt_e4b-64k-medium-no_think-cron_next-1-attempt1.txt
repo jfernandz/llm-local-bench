@@ -1,0 +1,140 @@
+=== REASONING ===
+
+=== ANSWER ===
+import datetime
+import re
+
+def parse_cron_field(expr: str, min_val: int, max_val: int, step: int = 1) -> set[int]:
+    """Parses a single cron field expression."""
+    if expr == '*':
+        return set(range(min_val, max_val + 1))
+
+    values = set()
+    parts = []
+
+    # Handle ranges and steps
+    if '/' in expr:
+        base_expr, step_str = expr.split('/')
+        step = int(step_str)
+        
+        # Handle ranges within the base expression
+        range_parts = []
+        for part in base_expr.split(','):
+            if '-' in part:
+                start, end = map(int, part.split('-'))
+                range_parts.append((start, end))
+            else:
+                range_parts.append((int(part), int(part)))
+
+        for start, end in range_parts:
+            for i in range(start, end + 1, step):
+                values.add(i)
+        return values
+    else:
+        # Handle comma lists or single values
+        for part in expr.split(','):
+            if '-' in part:
+                start, end = map(int, part.split('-'))
+                for i in range(start, end + 1):
+                    values.add(i)
+            else:
+                values.add(int(part))
+        return values
+
+def check_match(minute: int, hour: int, day_of_month: int, month: int, day_of_week: int, 
+                 fields: list[set[int]]) -> bool:
+    """Checks if the given time components match the parsed cron fields."""
+    # fields: [minute_set, hour_set, dom_set, month_set, dow_set]
+    
+    minute_match = minute in fields[0]
+    hour_match = hour in fields[1]
+    month_match = month in fields[3]
+    
+    # Cron logic: If both day_of_month and day_of_week are restricted (i.e., not '*'), 
+    # matching either one is enough.
+    dom_restricted = fields[2] != set(range(1, 32)) # A proxy for checking if it wasn't '*'
+    dow_restricted = fields[4] != set(range(0, 7)) # A proxy for checking if it wasn't '*'
+
+    dom_match = day_of_month in fields[2]
+    dow_match = day_of_week in fields[4]
+    
+    if dom_restricted and dow_restricted:
+        return minute_match and hour_match and month_match and (dom_match or dow_match)
+    elif dom_restricted:
+        return minute_match and hour_match and month_match and dom_match
+    elif dow_restricted:
+        return minute_match and hour_match and month_match and dow_match
+    else:
+        # If only one or neither is restricted, standard AND logic applies
+        return minute_match and hour_match and month_match and dom_match and dow_match
+
+
+def next_run(expr: str, after: datetime.datetime) -> datetime.datetime:
+    """
+    Returns the first instant strictly later than `after` (with seconds at zero) 
+    that matches a 5-field cron expression.
+    """
+    
+    # Ensure 'after' has seconds and microseconds set to zero for clean checking
+    after = after.replace(second=0, microsecond=0)
+
+    # Parse fields: minute, hour, day_of_month, month, day_of_week
+    # Ranges: Min=0, Max=59; Hour=0, 23; DOM=1, 31; Month=1, 12; DOW=0, 6
+    
+    # 1. Minute (0-59)
+    m_set = parse_cron_field(expr.split()[0], 0, 59)
+    # 2. Hour (0-23)
+    h_set = parse_cron_field(expr.split()[1], 0, 23)
+    # 3. Day of Month (1-31)
+    dom_set = parse_cron_field(expr.split()[2], 1, 31)
+    # 4. Month (1-12)
+    mon_set = parse_cron_field(expr.split()[3], 1, 12)
+    # 5. Day of Week (0-6)
+    dow_set = parse_cron_field(expr.split()[4], 0, 6)
+
+    fields = [m_set, h_set, dom_set, mon_set, dow_set]
+    
+    current_time = after + datetime.timedelta(minutes=1) # Start checking strictly after 'after'
+    
+    # Since we check minute-by-minute, we are guaranteed to find a match within a few days
+    # if one exists, especially given standard cron ranges cover the whole cycle.
+    # We limit the search to a reasonable window (e.g., 30 days) to prevent infinite loops
+    # in case of faulty cron expressions, though standard cron is deterministic.
+    max_iterations = 30 * 24 * 60 
+    
+    for _ in range(max_iterations):
+        # Reset seconds and microseconds to zero for comparison
+        current_time = current_time.replace(second=0, microsecond=0)
+        
+        minute = current_time.minute
+        hour = current_time.hour
+        day_of_month = current_time.day
+        month = current_time.month
+        day_of_week = current_time.weekday() # Monday=0, Sunday=6. Wait, cron uses Sunday=0.
+        
+        # Adjust weekday: Python's weekday() is Monday=0 to Sunday=6. Cron is Sunday=0 to Saturday=6.
+        # Convert Python weekday (0-6) to cron day of week (0-6)
+        # If Python weekday is 0 (Mon) -> Cron 1
+        # If Python weekday is 6 (Sun) -> Cron 0
+        cron_dow = (current_time.weekday() + 1) % 7
+        
+        if check_match(minute, hour, day_of_month, month, cron_dow, fields):
+            return current_time
+        
+        current_time += datetime.timedelta(minutes=1)
+        
+    # Should theoretically not be reached for valid cron expressions
+    raise RuntimeError("Could not find a matching time within the search window.")
+
+if __name__ == '__main__':
+    # Example usage verification (not part of the required output)
+    # Test Case: Every minute, every hour, every day, every month, every day-of-week (always true)
+    # expr1 = "* * * * *" 
+    # after1 = datetime.datetime(2023, 1, 1, 10, 0, 0)
+    # print(f"Test 1: {next_run(expr1, after1)}") # Should be 2023-01-01 10:01:00
+
+    # Test Case: Every hour on the hour, on the first day of the month
+    # expr2 = "0 * 1 * *"
+    # after2 = datetime.datetime(2023, 1, 30, 10, 0, 0)
+    # print(f"Test 2: {next_run(expr2, after2)}") # Should be 2023-02-01 00:00:00 (if Feb 1 exists)
+```

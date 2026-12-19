@@ -1,0 +1,88 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def evaluate(expr: str) -> float:
+    # Remove all whitespace
+    expr = expr.replace(" ", "")
+    
+    # Tokenize the expression
+    # Matches floats/ints, operators, and parentheses
+    tokens_raw = re.findall(r'\d+\.\d+|\d+|[+\-*/()]', expr)
+    
+    # Validation: ensure the concatenation of tokens matches the stripped input
+    if "".join(tokens_raw) != expr:
+        raise ValueError("Invalid characters in expression")
+
+    # Identify unary minus and format tokens
+    # A minus is unary if it's at the start or follows an open parenthesis
+    processed_tokens = []
+    for i, token in enumerate(tokens_raw):
+        if token == '-' and (i == 0 or tokens_raw[i-1] == '('):
+            processed_tokens.append('u-')
+        else:
+            processed_tokens.append(token)
+
+    # Shunting-yard algorithm to convert infix to Reverse Polish Notation (RPN)
+    # Higher precedence values indicate higher priority
+    precedence = {'+': 1, '-': 1, '*': 2, '/': 2, 'u-': 3}
+    output = []
+    stack = []
+
+    for token in processed_tokens:
+        # Check if token is a number
+        if re.match(r'^\d', token):
+            output.append(float(token))
+        elif token == '(':
+            stack.append(token)
+        elif token == ')':
+            while stack and stack[-1] != '(':
+                output.append(stack.pop())
+            if not stack:
+                raise ValueError("Mismatched parentheses")
+            stack.pop()  # Pop '('
+        else:
+            # Operator handling
+            while stack and stack[-1] != '(' and precedence.get(stack[-1], 0) >= precedence[token]:
+                output.append(stack.pop())
+            stack.append(token)
+    
+    while stack:
+        op = stack.pop()
+        if op == '(':
+            raise ValueError("Mismatched parentheses")
+        output.append(op)
+
+    # Evaluate RPN
+    eval_stack = []
+    for token in output:
+        if isinstance(token, float):
+            eval_stack.append(token)
+        elif token == 'u-':
+            if len(eval_stack) < 1:
+                raise ValueError("Invalid expression")
+            val = eval_stack.pop()
+            eval_stack.append(-val)
+        else:
+            if len(eval_stack) < 2:
+                raise ValueError("Invalid expression")
+            b = eval_stack.pop()
+            a = eval_stack.pop()
+            if token == '+':
+                eval_stack.append(a + b)
+            elif token == '-':
+                eval_stack.append(a - b)
+            elif token == '*':
+                eval_stack.append(a * b)
+            elif token == '/':
+                if b == 0:
+                    raise ValueError("Division by zero")
+                eval_stack.append(a / b)
+                
+    if len(eval_stack) != 1:
+        raise ValueError("Invalid expression")
+    
+    return eval_stack[0]
+```

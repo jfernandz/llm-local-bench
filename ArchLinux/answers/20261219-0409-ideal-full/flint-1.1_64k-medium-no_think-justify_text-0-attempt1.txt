@@ -1,0 +1,288 @@
+=== REASONING ===
+
+=== ANSWER ===
+We need to write a Python function justify(words, width) that returns a list of strings, each line of length exactly width. The algorithm is classic text justification (like from "Algorithms" textbook). We need to handle the special cases: single word lines and the last line are left-aligned (i.e., no extra spaces beyond the one space between words; if a line has only one word, it should be padded on the right with spaces to reach width). For other lines, we need to distribute spaces between words to make the line exactly width, with as many spaces as possible between words, and extra spaces go to the leftmost gaps.
+
+Key points:
+- Input: list of words (strings), width (int). The words contain no spaces? Typically yes, each word is a string without spaces.
+- Output: list of strings, each string has length exactly width.
+- Process: we need to "greedily" fill lines: each line should contain as many words as possible given the width, but we need to compute how many words fit. The typical approach: we try to add words until the total length (sum of word lengths + at least one space between each pair) would exceed width. However, we need to consider that we can have multiple spaces between words, but the minimum requirement is: for a line with k words, we need at least (k-1) spaces (if k>0). The total minimum length is sum of word lengths + (k-1) spaces. So we can fit a set of words if that sum + (k-1) <= width. We can add words greedily: start from first word, keep adding next word if the current sum + (len(current_word)+1) <= width? Actually standard approach: we try to include as many words as possible such that the sum of word lengths + (number of words - 1) <= width. We'll iterate through words, adding until adding the next word would make the minimum length exceed width. Then we justify that line.
+
+- Justification for normal lines (not last, not single word): we have a list of words in that line. Let total words = k. Let total spaces = width - sum(len(w) for w in words). We need to distribute these spaces among k-1 gaps. The gaps are between words: there are k-1 gaps. We give each gap at least 1 space? Actually the minimum is 1 space between consecutive words. So we have total_spaces = width - sum_lens. We have gaps count = k-1. Each gap gets at least 1 space. So we can distribute extra spaces: extra = total_spaces - (k-1). Then we give one extra to each of the first extra gaps (leftmost) until extra is exhausted. So for gap i (0-indexed), it gets 1 + (1 if i < extra else 0). So we construct the line: join words with spaces, but we need to replace the single space between each pair with the appropriate number of spaces.
+
+- For last line: left-aligned: join words with single space, and pad right with spaces to make length width.
+
+- For single word line (only one word in the line, even if it's not last? Typically a line with only one word is also left-aligned: we put the word and pad right with spaces. That is also the case for the last line. So we can treat any line with len(words)==1 as left-aligned. So we check if len(words)==1 or it's the last line.
+
+Now, we need to implement greedily: we iterate through words, building lines. We'll have an index i. We'll build a line by taking words until we can't fit more. We'll collect words for the current line in a list. We'll compute the minimal length required: sum of len(word) for word in current_words + max(0, len(current_words)-1) (since at least one space between each pair). If adding next word (if any) would exceed width (i.e., min_len after adding > width), then we break. So we stop adding when the minimal length of current_words + next word (i.e., sum lengths + (len(current_words)) spaces? Actually if we have current_words, and we consider adding next word, the minimal length would be sum of lengths of current_words + len(next) + (len(current_words)) because between the last of current and next there is at least one space. But easier: we can keep adding words until sum_lengths + (len(words_so_far)) > width? Let's think.
+
+We'll implement a helper to check if a set of words can fit minimally: min_len = sum(len(w) for w in words) + max(0, len(words)-1). So we can keep adding words while min_len <= width.
+
+Pseudo:
+
+def justify(words, width):
+    res = []
+    i = 0
+    n = len(words)
+    while i < n:
+        # start a new line
+        line_words = []
+        # compute min_len for line_words; we'll add until cannot
+        # We'll use a loop: add word i, then check if we can add next.
+        # Actually we'll take the first word, then keep adding while min_len of line_words + next word's length + (len(line_words)) <= width? Let's do:
+        # Initialize line_words with first word.
+        line_words = [words[i]]
+        i += 1
+        # Now try to add more words while the minimal length of line_words + next word is <= width
+        # min_len_current = sum(len(w) for w in line_words) + len(line_words)-1 if len>0
+        # We can compute min_len_current each time, but we can also just try to add next word: if min_len_current + 1 (space) + len(next_word) <= width? Actually minimal length with next word added: we need to add at least one space between the last word and the next, plus the length of next word. So the condition is: min_len_current + 1 + len(next_word) <= width? Not exactly: min_len_current includes the spaces between existing words. When we add a new word, we need to insert at least one space before it (since there will be at least one gap between the last existing word and the new one). So the new minimal length = min_len_current + 1 + len(next_word). So we can check if min_len_current + 1 + len(next_word) <= width. If yes, we can add it.
+        # So we'll do a while loop: while i < n and min_len(line_words) + 1 + len(words[i]) <= width: add words[i], i++.
+        # But careful: min_len(line_words) is sum of lengths + (len(line_words)-1) if len>0 else 0.
+        # We'll implement a helper function min_length(words_list) = sum(len(w) for w in words_list) + max(0, len(words_list)-1).
+
+        # Let's implement more straightforward: we collect words until the minimal length would exceed width.
+        # We'll use a loop: while i < n:
+        #   candidate_line = line_words + [words[i]]
+        #   if min_length(candidate_line) <= width: then we can add, so we do line_words = candidate_line, i++
+        #   else break.
+        # This is clean.
+
+So algorithm:
+- Initialize result list.
+- i=0
+- while i < n:
+    line_words = []
+    # We'll try to add words greedily:
+    while i < n:
+        # check if we can add words[i] to line_words
+        # compute min_len of line_words + [words[i]]
+        test = line_words + [words[i]]
+        if min_len(test) <= width:
+            line_words.append(words[i])
+            i += 1
+        else:
+            break
+    # after loop, line_words contains the words for this line.
+    # Now we need to justify the line.
+    # Determine if it's the last line or has only one word: then left-aligned.
+    # But we need to check: if i >= n (i.e., we just consumed all words) => last line.
+    # Also if len(line_words) == 1 => single word.
+    if len(line_words) == 1 or i >= n:  # i>=n means we've processed all words, so this is the last line.
+        # left-aligned: join with single space, pad right.
+        line = ' '.join(line_words)
+        # pad right to width
+        line = line + ' ' * (width - len(line))
+    else:
+        # justify normally
+        # compute total spaces = width - sum(len(w) for w in line_words)
+        total_spaces = width - sum(len(w) for w in line_words)
+        gaps = len(line_words) - 1
+        # each gap gets at least 1 space, so base spaces = gaps (since there are gaps gaps)
+        # Actually total_spaces must be >= gaps (since each gap at least 1 space) and also >= gaps.
+        # extra = total_spaces - gaps
+        extra = total_spaces - gaps
+        # Now we distribute: for each gap index j (0..gaps-1), spaces = 1 + (1 if j < extra else 0)
+        # Build line: for each word, append word, then if not last word, append spaces (as per gap index)
+        line_parts = []
+        for j, word in enumerate(line_words):
+            line_parts.append(word)
+            if j < gaps-1: # not last word, need a gap after this word? Actually we need to insert spaces between words.
+                # Determine number of spaces for gap j (between word j and j+1)
+                spaces = 1 + (1 if j < extra else 0)
+                line_parts.append(' ' * spaces)
+        line = ''.join(line_parts)
+    res.append(line)
+- Return res
+
+But careful: The condition for last line: we should check if this is the last line, i.e., after collecting line_words, we have consumed all words (i >= n). However, in the loop we break when we can't add more, but we might still have i < n. So we need to know if we are at the end. The loop stops when we can't add more, but if we couldn't add because we reached end, i will be n. So we can check after the inner while: if i >= n: it's last line. That's correct.
+
+Also, for the left-aligned case, we must ensure that the line has exactly width characters. The join with single space and padding right will produce exactly width if the sum of lengths of words + (len(words)-1) <= width. Since we have already checked that min_len <= width, it should fit.
+
+Now, let's test with examples.
+
+Example: words = ["This", "is", "an", "example", "of", "text", "justification."], width=16. Classic output: ["This    is    an    example", "of text     justification."] etc. We'll test later.
+
+Edge cases: width small, words maybe long? But we assume each word length <= width? Not necessarily; if a word longer than width, then it can't fit; but the problem likely ensures words are shorter than width? The problem statement doesn't specify, but we can assume each word length <= width. We'll proceed.
+
+Also, need to handle empty list? Probably not.
+
+Now, implement min_len function: def min_len(word_list): return sum(len(w) for w in word_list) + max(0, len(word_list)-1)
+
+Let's code carefully.
+
+Potential pitfalls: When we break due to not being able to add next word, we have line_words. We check if i >= n to decide if last line. But what if we break because we couldn't add next word, but there are still words left? That's normal, we have more lines. So last line only when i >= n. Also, if len(line_words) == 1, we treat as left-aligned even if not last? The problem says: "Lines with a single word and the last line are left-aligned". So yes, any line with a single word is left-aligned.
+
+Now, let's write the function.
+
+We'll write clean code.
+
+Testing mentally:
+
+words = ["a", "b", "c"], width=5.
+i=0, line_words=[], try add "a": min_len(["a"])=1 <=5, add, i=1.
+try add "b": min_len(["a","b"])=1+1+1=3? Actually sum lengths=2, gaps=1 => min_len=3 <=5, add, i=2.
+try add "c": min_len(["a","b","c"])=3+2? sum=3, gaps=2 => min_len=5 <=5, add, i=3.
+Now i=3=n, loop ends. line_words=["a","b","c"], i>=n => last line, left-aligned: join with single space => "a b c", length=5, already width, no padding.
+
+words = ["a","b","c"], width=4.
+i=0: add "a", i=1
+try add "b": min_len(["a","b"])=1+1+1=3 <=4, add, i=2
+try add "c": min_len(["a","b","c"])=3+2=5 >4, break.
+line_words=["a","b"], i=2 < n (since n=3, i=2). Not last, len>1, so justify normally.
+total_spaces = width - sum(len)=4 - (1+1)=2, gaps=1, extra=2-1=1, so gap 0 gets 1+1=2 spaces. line: "a" + 2 spaces + "b" => "a  b" (length 4). Then next line: i=2, line_words=["c"], i=3=n => last line, left-aligned: "c" + padding to width 4: "c   ". So output: ["a  b", "c   "]? Check: first line length 4, second length 4. Works.
+
+Now, we need to ensure that when we have multiple gaps, extra is distributed to leftmost gaps. In the loop for building the line, we iterate over words, and for each gap (between word j and j+1), we assign spaces = 1 + (1 if j < extra else 0). So if extra=2, gaps=3, then gaps 0 and 1 get 2 spaces each, gap 2 gets 1 space.
+
+Edge case: width large, many spaces.
+
+Now, let's implement min_len as a small inner function or lambda.
+
+We'll write the code in a single block. Only code.
+
+We need to be careful with the indexing of gaps: line_words list, for j in range(len(line_words)-1) we have a gap after word j. So we'll do:
+
+line = ''
+for j, word in enumerate(line_words):
+    line += word
+    if j < len(line_words)-1: # not last word
+        spaces = 1 + (1 if j < extra else 0)
+        line += ' ' * spaces
+
+But we need to ensure that we add spaces after each word except the last. So we can do:
+
+line = ''
+for j in range(len(line_words)):
+    line += line_words[j]
+    if j < len(line_words)-1:
+        # gap between j and j+1
+        spaces = 1 + (1 if j < extra else 0)
+        line += ' ' * spaces
+
+This works.
+
+Now, also we need to handle the case where total_spaces might be less than gaps? That shouldn't happen because min_len <= width ensures total_spaces >= gaps? Actually min_len = sum_len + gaps, so width - sum_len >= gaps => total_spaces >= gaps. So extra >=0.
+
+Now, let's write the final code.
+
+We'll include type hints: def justify(words: list[str], width: int) -> list[str]:
+
+We'll import typing? Not needed.
+
+We'll write the function.
+
+Let's test with classic example mentally:
+
+words = ["This", "is", "an", "example", "of", "text", "justification."]
+width=16
+
+We'll simulate:
+
+i=0, line_words=[]
+try add "This": min_len=4 <=16, add, i=1
+try add "is": min_len(["This","is"])=4+2+1=7 <=16, add, i=2
+try add "an": min_len=4+2+2+2? sum=4+2+2=8, gaps=2 => min_len=10 <=16, add, i=3
+try add "example": sum=4+2+2+7=15, gaps=3 => min_len=18 >16, break.
+line_words=["This","is","an"], i=3 < n (n=7). Not last, len>1, justify:
+sum_len=4+2+2=8, total_spaces=16-8=8, gaps=2, extra=8-2=6. gaps: 0 and 1. spaces: gap0 gets 1+1=2? Actually extra=6, so j=0<6 => spaces=2, j=1<6 => spaces=2. So total spaces = 2+2=4? Wait, that would be 4 spaces total, but total_spaces should be 8. Let's compute: total_spaces = width - sum_len = 16-8=8. gaps=2. base spaces per gap =1 each => total base=2, extra=8-2=6. So we need to add 6 extra spaces across 2 gaps: each gap gets 1+ (1 if j<extra else 0). So if extra=6, then for j=0: 1+1=2, j=1: 1+1=2? That's only 2+2=4 spaces, not 8. Something is off. Let's recalc: total_spaces = width - sum_len = 16-8=8. gaps=2. The number of spaces total should be 8. The base is 1 per gap => 2, extra=6. So we need to distribute 6 extra spaces among 2 gaps: each gap can have at most? Actually we add one extra to each of the first extra gaps. Since extra=6 > number of gaps (2), we can add more than one extra to each? Wait, the rule: "when it is not exact, the leftmost gaps get the extra spaces." Typically we compute extra = total_spaces - (number of gaps) because each gap gets at least 1 space. So extra = total_spaces - gaps = 8 - 2 = 6. Then we distribute the extra spaces one by one to the leftmost gaps: so the first gap gets as many extra as we have, then the second, etc. But the typical algorithm is: for each gap, spaces = 1 + (1 if i < extra else 0) where i is the index of the gap (0-based). This only gives at most one extra per gap. That is incorrect if extra > number of gaps. Actually, the standard approach: we have total_spaces = width - sum_len. There are gaps = k-1 gaps. We need to assign spaces to each gap such that sum = total_spaces, each gap >=1. So we can think: each gap gets at least 1, so we have base = gaps. extra = total_spaces - gaps. Then we distribute the extra spaces one by one to the leftmost gaps. So if extra > gaps, we will give all gaps at least one extra, but we need to give the remaining extra to the first gap, then second, etc. The typical formula: for gap i (0-indexed), spaces = 1 + max(0, extra - i) ? Let's derive: we have extra spaces to distribute. We start with each gap having 1. Then we add 1 to the first extra gaps? Actually the common approach: let extra = total_spaces - gaps. Then for each gap index i (0..gaps-1), we assign spaces = 1 + (1 if i < extra else 0) only works if extra <= gaps. But if extra > gaps, we need to add more than one extra to some gaps. The standard solution (from "Programming Interviews" or "Cracking the Coding Interview") is: compute the number of spaces each gap should have: spaces = [1]*gaps, then distribute extra by adding 1 to the first extra % gaps gaps? Actually I've seen: 
+Let number of spaces per gap = total_spaces // gaps + (1 if i < total_spaces % gaps else 0). But that's for a different distribution? Let's check: if we have total_spaces spaces to distribute among gaps (including the mandatory one?), we can think: we need to assign spaces to gaps such that sum = total_spaces. Each gap gets at least 1. So we can set base = 1, and then we have extra = total_spaces - gaps. Then we distribute extra: the first extra % gaps gaps get one extra, and the remaining extra // gaps gaps get the remaining? Actually, a common method: spaces per gap = total_spaces // gaps, and then add 1 to the first total_spaces % gaps gaps. This gives each gap either floor or ceil of total_spaces/gaps. But that doesn't guarantee at least 1 space? Actually if total_spaces >= gaps, then floor(total_spaces/gaps) >=1 if total_spaces>=gaps. So we can compute: base = total_spaces // gaps, remainder = total_spaces % gaps. Then for i in range(gaps): spaces = base + (1 if i < remainder else 0). This ensures each gap has at least base (>=1 if total_spaces>=gaps). This is a simpler distribution: the leftmost gaps get the extra when there is a remainder. This matches the requirement: "when it is not exact, the leftmost gaps get the extra spaces." So we can use that method.
+
+In the example: total_spaces=8, gaps=2, base=4, remainder=0 => each gap gets 4 spaces. So line: "This" + 4 spaces + "is" + 4 spaces + "an"? That would be 4+4+4=12? Wait, sum lengths=8, spaces=8, total length=16. Words: "This" (4), "is" (2), "an" (2) => total lengths=8, spaces=8, total=16. With each gap 4 spaces, we have gap0=4, gap1=4 => total spaces=8. So line: "This    is    an" (with 4 spaces between each). That matches typical output? Actually typical for width=16: "This    is    an    example" maybe? Let's check: The classic example: "This    is    an    example" for first line? I recall the output: "This    is    an    example" has 4 spaces after This? Actually the first line might contain "This", "is", "an", "example"? Let's compute: words lengths: This(4), is(2), an(2), example(7). Sum=15, gaps=3 => min_len=15+3=18>16, so cannot include example. So first line has 3 words. So the justification for that line: sum_len=8, total_spaces=8, gaps=2 => each gap 4 spaces => "This    is    an" (4 spaces between each). That seems correct.
+
+So we should use the method: base = total_spaces // gaps, remainder = total_spaces % gaps. Then for i in range(gaps): spaces = base + (1 if i < remainder else 0). This automatically gives at least 1 space because base>=1 if total_spaces>=gaps.
+
+So in our code, we can compute total_spaces = width - sum_len, gaps = len(line_words)-1, base = total_spaces // gaps, remainder = total_spaces % gaps. Then for gap index i (0..gaps-1), spaces = base + (1 if i < remainder else 0). That is cleaner.
+
+We'll adopt that.
+
+Now, for the left-aligned case, we just join with single space and pad.
+
+Let's rewrite the justification part:
+
+if len(line_words) == 1 or i >= n:
+    # left-aligned
+    line = ' '.join(line_words)
+    # pad right
+    line += ' ' * (width - len(line))
+else:
+    # justify
+    total_spaces = width - sum(len(w) for w in line_words)
+    gaps = len(line_words) - 1
+    base = total_spaces // gaps
+    remainder = total_spaces % gaps
+    line = ''
+    for j, word in enumerate(line_words):
+        line += word
+        if j < gaps: # not last word
+            spaces = base + (1 if j < remainder else 0)
+            line += ' ' * spaces
+
+This is correct.
+
+Now, check the condition for last line: we check if i >= n. But what if we break because we couldn't add a word, but i < n? Then not last. Also if len(line_words)==1, we treat as left-aligned regardless. So condition: if len(line_words) == 1 or i >= n: left-aligned.
+
+But careful: if len(line_words)==1 and i < n (meaning we couldn't add next word because the next word doesn't fit even alone? Actually if len(line_words)==1, that means we only took one word, but maybe there are more words left. That could happen if the first word alone doesn't leave room for a second word even with minimal spaces. For example, words = ["a", "bbbb"], width=3? "a" fits, then "bbbb" length 4 > width? But we assume each word <= width. If a word is long, maybe it can't fit with another. In that case, we have a single word line, and it's not last. But the problem says "Lines with a single word and the last line are left-aligned". So we treat any single-word line as left-aligned.
+
+So condition is correct.
+
+Now, we need to implement the greedy selection. We'll write a helper function min_len to compute minimal length for a list of words.
+
+Let's code.
+
+Potential issue: when we are building line_words, we use while loop: while i < n: test = line_words + [words[i]]; if min_len(test) <= width: line_words.append(words[i]); i+=1; else break. But note that we need to check min_len of the test list including the new word. This will correctly add words as long as the minimal length of the set (including the new word) does not exceed width. This ensures we pick the maximum number of words that can fit with minimal spacing.
+
+We'll implement:
+
+def min_len(lst):
+    if not lst:
+        return 0
+    return sum(len(w) for w in lst) + max(0, len(lst)-1)
+
+But note: max(0, len(lst)-1) is same as (len(lst)-1) if len>0 else 0. So we can do: return sum(len(w) for w in lst) + len(lst) - 1 if lst else 0.
+
+Now, let's write the full code.
+
+We'll also handle empty words? Not needed.
+
+Now, produce final answer: only Python code in a single block.</think>```python
+def justify(words: list[str], width: int) -> list[str]:
+    def min_len(lst):
+        if not lst:
+            return 0
+        return sum(len(w) for w in lst) + len(lst) - 1
+
+    result = []
+    i = 0
+    n = len(words)
+
+    while i < n:
+        line_words = []
+        # Greedily collect words for the current line
+        while i < n:
+            test = line_words + [words[i]]
+            if min_len(test) <= width:
+                line_words.append(words[i])
+                i += 1
+            else:
+                break
+
+        # Decide how to format the line
+        if len(line_words) == 1 or i >= n:
+            # Left-aligned: single space between words, right padding
+            line = ' '.join(line_words)
+            line += ' ' * (width - len(line))
+        else:
+            # Justified: distribute spaces evenly, extra spaces to the left
+            total_spaces = width - sum(len(w) for w in line_words)
+            gaps = len(line_words) - 1
+            base = total_spaces // gaps
+            remainder = total_spaces % gaps
+            line = ''
+            for j, word in enumerate(line_words):
+                line += word
+                if j < gaps:  # not the last word
+                    spaces = base + (1 if j < remainder else 0)
+                    line += ' ' * spaces
+        result.append(line)
+
+    return result
+```

@@ -1,0 +1,39 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+def compare_versions(a: str, b: str) -> int:
+    def parse(v):
+        core, _, rest = v.partition('+')
+        nums, _, pre = core.partition('-')
+        major, minor, patch = nums.split('.')
+        return (int(major), int(minor), int(patch)), (pre.split('.') if pre else None)
+
+    (na, prea), (nb, preb) = parse(a), parse(b)
+
+    if na != nb:
+        return -1 if na < nb else 1
+
+    if prea is None and preb is None:
+        return 0
+    if prea is None:
+        return 1
+    if preb is None:
+        return -1
+
+    for x, y in zip(prea, preb):
+        if x == y:
+            continue
+        if x.isdigit() and y.isdigit():
+            xi, yi = int(x), int(y)
+            return -1 if xi < yi else 1
+        if x.isdigit():
+            return -1
+        if y.isdigit():
+            return 1
+        return -1 if x < y else 1
+
+    if len(prea) == len(preb):
+        return 0
+    return -1 if len(prea) < len(preb) else 1
+```

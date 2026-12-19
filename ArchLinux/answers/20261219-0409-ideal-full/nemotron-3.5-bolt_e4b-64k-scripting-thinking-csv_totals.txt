@@ -1,0 +1,26 @@
+=== REASONING ===
+Plan:
+1. Read the CSV file `data.csv`.
+2. Skip the header row.
+3. Extract the department (field 2) and salary (field 3) for each employee.
+4. Group the salaries by department and calculate the sum.
+5. Format the output as "department total".
+6. Sort the results by department name.
+7. Use standard Unix tools (awk, sort) for efficiency.
+
+Steps implementation using AWK and SORT:
+
+1. `tail -n +2 data.csv` skips the header.
+2. `awk -F ',' '{dept[$2] += $3} END {for (d in dept) print d, dept[d]}'`:
+   - Sets the field separator to comma (`-F ','`).
+   - Accumulates salaries into an array indexed by department (`dept[department] += salary`). (Wait, the header is "name,department,salary". So department is field 2, salary is field 3).
+   - Correction: `awk -F ',' 'NR > 1 {dept[$2] += $3} END {for (d in dept) print d, dept[d]}' data.csv`
+3. `sort`: Sorts the output by department name (which is the first field).
+
+Combine:
+`awk -F ',' 'NR > 1 {dept[$2] += $3} END {for (d in dept) print d, dept[d]}' data.csv | sort`
+
+This looks correct and efficient.
+=== ANSWER ===
+#!/bin/bash
+awk -F ',' 'NR > 1 {dept[$2] += $3} END {for (d in dept) print d, dept[d]}' data.csv | sort

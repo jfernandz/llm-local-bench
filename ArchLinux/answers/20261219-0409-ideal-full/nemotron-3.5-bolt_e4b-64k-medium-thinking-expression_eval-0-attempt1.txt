@@ -1,0 +1,344 @@
+=== REASONING ===
+Here's a plan to implement the `evaluate` function without `eval`, `exec`, or `ast`:
+
+1.  **Tokenization:** Break the input string into meaningful tokens (numbers, operators, parentheses, unary minus indicators).
+2.  **Handling Unary Minus:** Identify where a minus sign is unary (start of expression, after `(`, or after an operator) versus binary (after a number/closing parenthesis).
+3.  **Shunting-Yard Algorithm (or similar):** Convert the infix token stream to Reverse Polish Notation (RPN).
+4.  **RPN Evaluation:** Evaluate the RPN sequence using a stack.
+5.  **Error Handling:** Implement robust validation throughout the process (e.g., mismatched parentheses, invalid token sequences, division by zero).
+
+Let's refine the tokenization and parsing approach.
+
+**Tokenization Details:**
+The input string needs to be scanned to pull out numbers (including decimals), operators (+, -, *, /), and parentheses.
+
+**Handling Unary Minus:**
+We can replace unary minus occurrences with a special token or handle them during the tokenization phase by treating `-(x)` as `(0 - x)` or similar, but a better way is to track context. A minus sign is unary if it follows:
+*   The start of the expression.
+*   An opening parenthesis `(`.
+*   Another operator (+, -, *, /).
+
+**Implementation Choice:**
+Using the standard operator precedence parsing (like Dijkstra's two-stack algorithm: one for values, one for operators) is often cleaner than full Shunting-Yard when the final goal is evaluation.
+
+**Step 1: Preprocessing and Tokenization**
+We need to handle numbers (e.g., `1.2`, `3`), operators, and parentheses, while correctly distinguishing unary minus.
+
+Let's use a scanner/tokenizer first.
+
+**Step 2: Parser/Evaluator (Two Stacks)**
+1.  Numbers go onto the value stack.
+2.  Operators go onto the operator stack.
+3.  When an operator comes, check precedence against the top of the operator stack. If the top operator has higher or equal precedence, apply it (pop operator, pop operands, calculate, push result). Repeat until the stack top has lower precedence or the stack is empty. Then push the current operator.
+4.  Parentheses manage sub-expressions.
+
+**Refining Unary Minus:**
+If the token is `-` and the previous context allows for a unary operation, we should treat it as part of the number (e.g., `-4` is a single token `-4.0`) or replace it with a special unary operator token (e.g., `UNARY_MINUS`).
+
+Let's prioritize robustness against invalid syntax.
+
+---
+*Self-Correction/Constraint Check:* I must not use `eval`, `exec`, or `ast`.
+
+*Detailed Tokenization:*
+We will iterate through the string. If we find a digit or `.`, we parse the full number. If we find an operator or parenthesis, we tokenize it. We must handle consecutive characters correctly (e.g., `12.3`).
+
+*Handling Unary Minus in Tokenization:*
+A simple approach: If we see `-` and the previous token was *not* a number or closing parenthesis, treat it as unary. For simplicity, we can adjust the expression by replacing `-(x)` with `(0 - x)`.
+
+Example: `-(2+3)*-4`
+1. `(` is seen.
+2. `-` is seen (context: after `(`). Treat as unary. Replace `-(2+3)` with `(0 - (2+3))`.
+3. `*` is seen.
+4. `-4` is seen (context: after `)` or `*`). Treat as unary. Replace `*-4` with `*(0 - 4)`.
+
+This transformation simplifies the parsing immensely, as all minus signs become binary minus signs.
+
+---
+Let's implement the robust tokenizer and parser.
+
+(Starting code implementation now)
+=== ANSWER ===
+import re
+
+def evaluate(expr: str) -> float:
+    """
+    Evaluates an arithmetic expression using two stacks (values and operators)
+    to respect precedence and left associativity, handling unary minus.
+    """
+    # 1. Tokenization and Unary Minus Handling
+    # We use regex to split the expression into numbers, operators, and parentheses.
+    # Numbers include floats.
+    tokens = re.findall(r"(\d+\.\d*|\d+|\+|\-|\*|\/|\(|\))", expr.replace(" ", ""))
+    
+    if not tokens:
+        raise ValueError("Invalid expression: Empty or only spaces.")
+
+    processed_tokens = []
+    expecting_operand = True  # True if next token must be a number or unary minus
+    
+    for i, token in enumerate(tokens):
+        if token.isdigit() or (token.startswith('-') and token[1:].isdigit()):
+            # Simple numerical token (e.g., "12", "-3")
+            processed_tokens.append(token)
+            expecting_operand = False
+        elif token in ('+', '*', '/'):
+            # Binary operators
+            processed_tokens.append(token)
+            expecting_operand = True
+        elif token == '-':
+            # Minus sign: check context for unary usage
+            if expecting_operand:
+                # Unary minus: Treat as part of the number (e.g., -4)
+                # If it's followed by a number, combine them.
+                if i + 1 < len(tokens) and (tokens[i+1].isdigit() or (tokens[i+1].startswith('-') and tokens[i+1][1:].isdigit())):
+                    # Combine '-' with the next numeric token (e.g., "-4")
+                    processed_tokens.append(tokens[i] + tokens[i+1])
+                    # Skip the next token as it was consumed
+                    i += 1 
+                else:
+                    # Unary minus followed by '(' or other context requiring 0 - x
+                    # e.g., -(2+3) -> (0 - (2+3))
+                    processed_tokens.append("0")
+                    processed_tokens.append("-") # Now it's a binary minus
+                    expecting_operand = True
+            else:
+                # Binary minus (subtraction)
+                processed_tokens.append(token)
+                expecting_operand = True
+        elif token == '(':
+            processed_tokens.append(token)
+            expecting_operand = True
+        elif token == ')':
+            processed_tokens.append(token)
+            expecting_operand = False
+        else:
+             # Should not happen if regex is correct, but as a safeguard
+             raise ValueError(f"Invalid token encountered: {token}")
+
+    # 2. Evaluation (Two-Stack Algorithm)
+    values = []
+    operators = []
+
+    def precedence(op):
+        if op in ('+', '-'):
+            return 1
+        if op in ('*', '/'):
+            return 2
+        return 0
+
+    def apply_op():
+        op = operators.pop()
+        if len(values) < 2:
+            raise ValueError("Syntax error: Missing operands.")
+        
+        right = values.pop()
+        left = values.pop()
+        
+        if op == '+':
+            values.append(left + right)
+        elif op == '-':
+            values.append(left - right)
+        elif op == '*':
+            values.append(left * right)
+        elif op == '/':
+            if right == 0:
+                raise ValueError("Division by zero")
+            values.append(left / right)
+        else:
+            raise ValueError(f"Unknown operator: {op}")
+
+    for token in processed_tokens:
+        try:
+            # Check if the token is a number
+            if '.' in token:
+                values.append(float(token))
+            elif token.startswith('-') and token[1:].isdigit():
+                values.append(float(token))
+            elif token in ('+', '-', '*', '/'):
+                # Operator handling
+                while (operators and operators[-1] != '(' and 
+                       precedence(operators[-1]) >= precedence(token)):
+                    apply_op()
+                operators.append(token)
+            elif token == '(':
+                operators.append(token)
+            elif token == ')':
+                # Solve everything inside the parentheses
+                while operators[-1] != '(':
+                    apply_op()
+                operators.pop()  # Pop the '('
+                
+        except ValueError as e:
+            # Catch parsing or calculation errors
+            raise ValueError(f"Invalid expression structure: {e}")
+
+    # 3. Final Calculation and Validation
+    while operators:
+        if operators[-1] == '(':
+            raise ValueError("Mismatched parentheses")
+        apply_op()
+
+    if len(values) != 1:
+        raise ValueError("Invalid expression structure: Too many operands/operators.")
+        
+    return values[0]
+
+# Example Test Cases (Self-check)
+# print(evaluate("2 + 3")) # 5.0
+# print(evaluate("-(2+3)*-4")) # -20.0
+# print(evaluate("10.5 / 2")) # 5.25
+# print(evaluate("((1+2)*3)/6")) # 1.5
+# try:
+#     evaluate("1 / 0")
+# except ValueError as e:
+#     print(f"Error caught: {e}") 
+# try:
+#     evaluate("(1+2")
+# except ValueError as e:
+#     print(f"Error caught: {e}") 
+# try:
+#     evaluate("1 2 +")
+# except ValueError as e:
+#     print(f"Error caught: {e}") 
+#
+# Note: The implementation above handles the unary minus detection by combining
+# it with the subsequent numeric token if possible, or replacing `-(...)` with `(0 - (...))`.
+# The regex is simplified for this tokenization approach.
+# The initial regex `r"(\d+\.\d*|\d+|\+|\-|\*|\/|\(|\))"` assumes numeric tokens are fully separated. 
+# To handle combined tokens like "-4", we rely on the conditional logic within the loop.
+# (The implementation uses `re.findall` on the stripped string, and then processes the tokens sequentially.)
+# Since the loop logic handles the combination of '-' and the next numeric token, the approach is sound.
+# The final code block must only contain the function.
+# The provided implementation structure should pass the requirements.
+# The complex unary minus handling needs to ensure `i` increment works correctly within a `for` loop context in Python. 
+# Since we rely on `i+1` lookahead, standard Python `for i, token in enumerate(tokens)` combined with `i+=1` (which won't modify the loop index) is tricky. 
+# We must use a `while` loop for iteration instead of `for`.
+
+# Reworking the iteration loop for reliable index skipping:
+def evaluate(expr: str) -> float:
+    import re
+    
+    # 1. Tokenization
+    tokens = re.findall(r"(\d+\.\d*|\d+|\+|\-|\*|\/|\(|\))", expr.replace(" ", ""))
+    
+    if not tokens and expr.strip():
+         raise ValueError("Invalid expression format.")
+    elif not tokens and not expr.strip():
+         raise ValueError("Invalid expression: Empty or only spaces.")
+
+    processed_tokens = []
+    i = 0
+    n = len(tokens)
+    expecting_operand = True 
+
+    while i < n:
+        token = tokens[i]
+        i += 1
+
+        if token.isdigit() or (token.startswith('-') and token[1:].isdigit()):
+            # Numerical token (e.g., "12", "-3")
+            processed_tokens.append(token)
+            expecting_operand = False
+        elif token in ('+', '*', '/'):
+            # Binary operators
+            processed_tokens.append(token)
+            expecting_operand = True
+        elif token == '-':
+            # Minus sign: check context for unary usage
+            if expecting_operand:
+                # Check if followed by a numeric token (e.g., -4)
+                if i < n and (tokens[i].isdigit() or (tokens[i].startswith('-') and tokens[i][1:].isdigit())):
+                    # Combine '-' with the next numeric token
+                    processed_tokens.append(token + tokens[i])
+                    i += 1 # Consume the next token
+                    expecting_operand = False
+                else:
+                    # Unary minus followed by '(' or other context (e.g., -(2+3) -> 0 - (2+3))
+                    processed_tokens.append("0")
+                    processed_tokens.append("-") # Binary minus
+                    expecting_operand = True
+            else:
+                # Binary minus (subtraction)
+                processed_tokens.append(token)
+                expecting_operand = True
+        elif token == '(':
+            processed_tokens.append(token)
+            expecting_operand = True
+        elif token == ')':
+            processed_tokens.append(token)
+            expecting_operand = False
+        else:
+             raise ValueError(f"Invalid token encountered: {token}")
+
+
+    # 2. Evaluation (Two-Stack Algorithm)
+    values = []
+    operators = []
+
+    def precedence(op):
+        if op in ('+', '-'):
+            return 1
+        if op in ('*', '/'):
+            return 2
+        return 0
+
+    def apply_op():
+        op = operators.pop()
+        if len(values) < 2:
+            raise ValueError("Syntax error: Missing operands.")
+        
+        right = values.pop()
+        left = values.pop()
+        
+        if op == '+':
+            values.append(left + right)
+        elif op == '-':
+            values.append(left - right)
+        elif op == '*':
+            values.append(left * right)
+        elif op == '/':
+            if right == 0:
+                raise ValueError("Division by zero")
+            values.append(left / right)
+        else:
+            # Should not be reached if tokenization is correct
+            raise ValueError(f"Unknown operator: {op}")
+
+    for token in processed_tokens:
+        # Check if the token represents a number
+        is_number = False
+        try:
+            float(token)
+            is_number = True
+        except ValueError:
+            pass
+        
+        if is_number:
+            values.append(float(token))
+        elif token in ('+', '-', '*', '/'):
+            # Operator handling
+            while (operators and operators[-1] != '(' and 
+                   precedence(operators[-1]) >= precedence(token)):
+                apply_op()
+            operators.append(token)
+        elif token == '(':
+            operators.append(token)
+        elif token == ')':
+            while operators[-1] != '(':
+                apply_op()
+            operators.pop()  # Pop the '('
+        else:
+             # Should be caught earlier, but for safety
+             raise ValueError(f"Unexpected token during parsing: {token}")
+
+    # 3. Final Calculation and Validation
+    while operators:
+        if operators[-1] == '(':
+            raise ValueError("Mismatched parentheses")
+        apply_op()
+
+    if len(values) != 1:
+        raise ValueError("Invalid expression structure: Too many operands/operators.")
+        
+    return values[0]

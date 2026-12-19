@@ -1,0 +1,197 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+import re
+
+def evaluate(expr: str) -> float:
+    """
+    Evaluates an arithmetic expression with + - * / , parentheses, decimal numbers, 
+    spaces and unary minus.
+    """
+    # Tokenization: numbers, operators, parentheses
+    # Includes handling for unary minus context (start, after '(', or after operator)
+    tokens = []
+    i = 0
+    n = len(expr)
+    
+    # Pre-process to explicitly mark unary minus:
+    # A minus sign is unary if it's at the start, or follows '(', or follows an operator (+, -, *, /)
+    processed_expr = ""
+    last_char_is_operand_end = False # True if the previous token was a number or ')'
+    
+    for j in range(n):
+        char = expr[j]
+        if char.isspace():
+            continue
+        
+        if char.isdigit() or char == '.':
+            processed_expr += char
+            last_char_is_operand_end = True
+        elif char in '+-*/()':
+            is_unary = False
+            if char == '-':
+                # Check for unary minus conditions
+                if j == 0:
+                    is_unary = True
+                else:
+                    prev_char = expr[j-1]
+                    if prev_char in '([' or prev_char in '+-*/':
+                        is_unary = True
+            
+            if char == '-' and is_unary:
+                # Replace unary minus with a placeholder that signifies a negative number start, 
+                # which is easier to handle during tokenization (e.g., by treating it like a sign 
+                # preceding the number, or by wrapping the expression in (0 - X) form if necessary, 
+                # but simpler is to integrate it into number parsing if possible, or use a special token)
+                
+                # For simplicity, we'll insert a unique marker for unary minus if it's followed by a number/parenthesis
+                # We will use a special token '-' and handle its context during parsing.
+                processed_expr += ' UNARY_MINUS '
+            else:
+                processed_expr += char
+            
+            # Update context tracker (operators/parentheses are not operand ends)
+            if char in '+-*/()':
+                last_char_is_operand_end = False
+        else:
+            raise ValueError(f"Invalid character in expression: {char}")
+
+    # Refined Tokenization using regex on the cleaned expression
+    # This handles numbers (including decimals), operators, and parentheses
+    token_pattern = r"(\d+\.\d*|\d+|\+|-|\*|\/|\(|\))"
+    raw_tokens = re.findall(token_pattern, processed_expr)
+    
+    tokens = []
+    i = 0
+    while i < len(raw_tokens):
+        token = raw_tokens[i]
+        
+        # Check for unary minus context *after* simple tokenization
+        if token == '-':
+            # Check if it's unary: at start, after '(', or after an operator
+            is_unary = True
+            if i > 0:
+                prev_token = raw_tokens[i-1]
+                if prev_token not in ('(', '+', '-', '*', '/'):
+                    is_unary = False
+            
+            if is_unary:
+                # Look ahead to see if it's followed by a number or '('
+                if i + 1 < len(raw_tokens) and (re.fullmatch(r"(\d+\.\d*|\d+)", raw_tokens[i+1]) or raw_tokens[i+1] == '('):
+                    tokens.append("UNARY_MINUS")
+                    i += 1
+                    continue
+                # If it's a unary minus followed by something else (e.g., just a number which was missed by regex, or an error), 
+                # we proceed assuming it might be binary later, but for strict evaluation, 
+                # if it's contextually unary, it *must* be followed by an operand.
+            
+            # If not clearly unary based on lookahead, treat it as binary minus
+            tokens.append(token)
+        else:
+            tokens.append(token)
+        i += 1
+
+    # Final validation of tokens (e.g., not starting/ending with binary operator)
+    if not tokens:
+        raise ValueError("Empty expression")
+    
+    # Simple check for structural validity (needs more rigorous parsing, but this catches obvious errors)
+    # Check for adjacent operators (except where UNARY_MINUS resolves)
+    for i in range(len(tokens) - 1):
+        t1 = tokens[i]
+        t2 = tokens[i+1]
+        if t1 in '+-*/' and t2 in '+-*/' and t1 != 'UNARY_MINUS':
+             raise ValueError("Adjacent operators")
+        if t1 == '(' and t2 == ')':
+            raise ValueError("Mismatched parentheses")
+
+
+    # Shunting-Yard implementation (using two stacks: values and operators)
+    values = []
+    ops = []
+
+    precedence = {'+': 1, '-': 1, '*': 2, '/': 2, 'UNARY_MINUS': 3}
+
+    def apply_op():
+        op = ops.pop()
+        if op == 'UNARY_MINUS':
+            val = values.pop()
+            values.append(-val)
+        elif op in '+-*/':
+            if len(values) < 2:
+                raise ValueError("Insufficient operands for operator")
+            right = values.pop()
+            left = values.pop()
+            if op == '+':
+                values.append(left + right)
+            elif op == '-':
+                values.append(left - right)
+            elif op == '*':
+                values.append(left * right)
+            elif op == '/':
+                if right == 0:
+                    raise ValueError("Division by zero")
+                values.append(left / right)
+        else:
+            raise ValueError(f"Unknown operator: {op}")
+
+    for token in tokens:
+        if re.fullmatch(r"(\d+\.\d*|\d+)", token):
+            values.append(float(token))
+        elif token == '(':
+            ops.append(token)
+        elif token == ')':
+            while ops[-1] != '(':
+                apply_op()
+            ops.pop()  # Pop '('
+        elif token in '+-*/':
+            # Handle precedence for binary operators
+            while (ops and ops[-1] != '(' and 
+                   precedence.get(ops[-1], 0) >= precedence[token]):
+                apply_op()
+            ops.append(token)
+        elif token == 'UNARY_MINUS':
+            # Unary minus has high precedence, typically handled before binary operations
+            # Since we only have '-' as the token, and we identified it as unary, 
+            # we apply its high precedence immediately before pushing it.
+            while (ops and ops[-1] != '(' and 
+                   precedence.get(ops[-1], 0) >= precedence['UNARY_MINUS']):
+                apply_op()
+            ops.append('UNARY_MINUS')
+        else:
+            raise ValueError(f"Unrecognized token: {token}")
+
+    # Process remaining operators
+    while ops:
+        if ops[-1] == '(':
+            raise ValueError("Mismatched parentheses")
+        apply_op()
+
+    if len(values) != 1:
+        raise ValueError("Invalid expression structure")
+
+    return values[0]
+
+if __name__ == '__main__':
+    # Test cases
+    print(f"2+3*4 = {evaluate('2+3*4')}")        # 14.0
+    print(f"(2+3)*4 = {evaluate('(2+3)*4')}")    # 20.0
+    print(f"10 / 2 - 1 = {evaluate('10 / 2 - 1')}") # 4.0
+    print(f"3.5 * 2 = {evaluate('3.5 * 2')}")    # 7.0
+    print(f"-(2+3)*-4 = {evaluate('-(2+3)*-4')}") # -25.0 (-(5)*(-4) = 20) -- Correction: -(2+3)*-4 = -5 * -4 = 20.0
+    print(f"10 * (-5) = {evaluate('10 * (-5)')}") # -50.0
+    print(f"2 * (3 + -4) = {evaluate('2 * (3 + -4)')}") # -2.0
+    print(f"10 / (2-2) = {evaluate('10 / (2-2)')}") # ValueError (Division by zero)
+    print(f"((1+2)) = {evaluate('((1+2))')}") # 3.0
+    
+    try:
+        evaluate("2++3")
+    except ValueError as e:
+        print(f"Error test passed: {e}")
+
+    try:
+        evaluate("2)(3")
+    except ValueError as e:
+        print(f"Error test passed: {e}")
+```

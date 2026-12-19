@@ -1,0 +1,44 @@
+=== REASONING ===
+
+=== ANSWER ===
+```python
+def justify(words: list[str], width: int) -> list[str]:
+    res = []
+    current_line = []
+    current_length = 0
+
+    for word in words:
+        # Check if adding the next word exceeds the width
+        # (current_length + word_length + number_of_spaces_needed)
+        if current_length + len(word) + len(current_line) > width:
+            # Calculate spaces for the current line
+            if len(current_line) == 1:
+                # Left-aligned for single word
+                res.append(current_line[0] + ' ' * (width - len(current_line[0])))
+            else:
+                total_spaces = width - current_length
+                space_between = total_spaces // (len(current_line) - 1)
+                extra_spaces = total_spaces % (len(current_line) - 1)
+                
+                line_str = ""
+                for i in range(len(current_line) - 1):
+                    line_str += current_line[i]
+                    # Add base spaces + 1 extra if we haven't exhausted extra_spaces
+                    spaces_to_add = space_between + (1 if i < extra_spaces else 0)
+                    line_str += ' ' * spaces_to_add
+                line_str += current_line[-1]
+                res.append(line_str)
+            
+            current_line = [word]
+            current_length = len(word)
+        else:
+            current_line.append(word)
+            current_length += len(word)
+
+    # Handle the last line (left-aligned)
+    if current_line:
+        last_line_str = " ".join(current_line)
+        res.append(last_line_str + ' ' * (width - len(last_line_str)))
+
+    return res
+```
