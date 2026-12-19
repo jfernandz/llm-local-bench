@@ -54,7 +54,7 @@ Options:
   --smoke           minimal run to check that the script works; not a valid measurement
   --check           only show the conditions, warnings and estimated duration; loads no model
   --resume F.json   continue an interrupted run, skipping what is already measured
-  --summary         report.adoc with every saved run, and report.pdf and README.pdf if asciidoctor-pdf is installed
+  --summary         report.adoc with the results of every saved run
   --selftest        check the script's own helpers; needs no Ollama
 
 Without models it uses the ones in opencode.jsonc, smallest first. model@N sets the repetitions of the
@@ -90,7 +90,7 @@ UNITS = {'load': 400, 'burst': 350, 'read': 300, 'technical': (60, 700), 'script
 CONTEXT_TARGETS = (30000, 50000)
 # Version of the benchmark, saved with every run. Major: results stop being comparable with earlier ones
 # (prompts, tests, grading, what is measured). Minor: anything else.
-VERSION = '5.4'
+VERSION = '5.5'
 # Grade of a model, 0 to 10, one per thinking mode. It is the weighted share of tasks passed (quality), lowered by up
 # to GRADE_SPEED_COST for being slow: speed alone earns nothing, because a fast wrong answer is worthless. Speed is on a
 # log scale between GRADE_SPEED tok/s (0 and 100 points). The weights are a judgement call, not a measurement:
@@ -1259,7 +1259,7 @@ def ansi_terminal():
 
 
 def summary():
-    """AsciiDoc report of every run saved next to the script (Windows/, ArchLinux/...): report.adoc, and the PDFs if asciidoctor-pdf is installed.
+    """AsciiDoc report of every run saved next to the script (Windows/, ArchLinux/...), written to report.adoc.
     One section per run, newest first: a table with one column per model and one row per result, then what each model got wrong."""
     def frac(d, retry=False):
         if not d:
@@ -1309,7 +1309,7 @@ def summary():
                 ('RAM held by Ollama', lambda m, r, x: g(r, 'conditions', 'ollama_ram_max_gb', unit=' GB')), ('Lowest free RAM', lambda m, r, x: g(r, 'conditions', 'ram_min_gb', unit=' GB')),
                 ('GPU power while working', lambda m, r, x: g(r, 'conditions', 'gpu_w_busy', unit=' W')), ('Highest CPU temperature', lambda m, r, x: g(r, 'conditions', 'cpu_temp_max', unit=' °C'))]
         warn = len(d.get('warnings', [])) + sum(len(r.get('warnings', [])) + (1 if r.get('error') else 0) for r in d['models'].values())
-        out.extend(['', '<<<', f"== {d['run']}", '',
+        out.extend(['', f"== {d['run']}", '',
                     f"{os.path.basename(os.path.dirname(path))}, {e['date']}. Scenario `{e['scenario']}`, level `{e.get('level', '-')}`, benchmark version {e.get('bench_version', '-')}, "
                     f"charger {e.get('watts_declared') or '?'} W, Ollama {e.get('ollama', '?')}. " + (f'{warn} warnings: see the `.log` of the run.' if warn else 'No warnings.'), '',
                     f'[%header,cols="5,{",".join("3" * len(cols))}"]', '|===',
@@ -1327,12 +1327,6 @@ def summary():
     here = os.path.dirname(os.path.abspath(__file__)); report = os.path.join(here, 'report.adoc')
     open(report, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
     print('\n'.join(out)); print(f'\nwritten: {report}')
-    if shutil.which('asciidoctor-pdf'):
-        for doc in (report, os.path.join(here, 'README.adoc')):
-            if os.path.exists(doc) and subprocess.run(['asciidoctor-pdf', doc]).returncode == 0:
-                print('written: ' + doc[:-5] + '.pdf')
-    else:
-        print('asciidoctor-pdf not found: no PDF written')
 
 
 def selftest():
@@ -1407,7 +1401,7 @@ def main():
     ap.add_argument('--smoke', action='store_true', help='minimal run to check the script; not a measurement')
     ap.add_argument('--check', action='store_true', help='only show conditions, warnings and estimated duration')
     ap.add_argument('--resume', metavar='JSON', help='continue an interrupted run, skipping what is already measured')
-    ap.add_argument('--summary', action='store_true', help='write report.adoc (and the PDFs) with every saved run')
+    ap.add_argument('--summary', action='store_true', help='write report.adoc with every saved run')
     ap.add_argument('--selftest', action='store_true', help='check the script helpers; needs no Ollama')
     a = ap.parse_args()
     try:

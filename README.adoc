@@ -59,7 +59,7 @@ Then run the script with `.venv/bin/python` (`.venv++\++Scripts++\++python` on W
 python bench.py --scenario ideal --watts 130 --check     # conditions, warnings and estimated duration; loads no model
 python bench.py --scenario ideal --watts 130             # quick level, the three models
 python bench.py --scenario ideal --watts 130 --level full nemotron-3.5-bolt:e4b-64k gemma4:12b-64k flint-1.1:64k@2
-python bench.py --summary                                # report.adoc with every saved run, plus report.pdf and README.pdf
+python bench.py --summary                                # report.adoc with the results of every saved run
 ----
 
 A run has two independent choices: the *scenario* (what is open) and the *level* (how much is measured).
@@ -196,7 +196,8 @@ The benchmark has a version (`VERSION` in `bench.py`), saved in every run and sh
 |5.1 |18 Dec 2026 |Grade formula: quality sets the grade and slowness only lowers it, by up to 10 %. Measurements unchanged, and the summary recomputes the grade of every saved run with the current formula
 |5.2 |18 Dec 2026 |`win_csv_filter` also accepts `Get-Content` piped to `ConvertFrom-Csv`
 |5.3 |18 Dec 2026 |Reports in AsciiDoc: `--summary` writes `report.adoc` and, with `asciidoctor-pdf` installed, `report.pdf` and `README.pdf`; this document moved from Markdown to `README.adoc`
-|5.4 |18 Dec 2026 |Readable report: `report.pdf` has one page per run, with one column per model, one row per result and the list of what each model got wrong
+|5.4 |18 Dec 2026 |Readable report: one section per run, with one column per model, one row per result and the list of what each model got wrong
+|5.5 |19 Dec 2026 |PDFs dropped: `--summary` only writes `report.adoc`, which GitHub renders
 |===
 
 == Grades
@@ -241,7 +242,7 @@ On Windows the free figure comes straight from the system and the Ollama one fro
 
 == Results
 
-The results of every saved run are in link:report.pdf[`report.pdf`]: one page per run, with a table that has one column per model, and the list of what each model got wrong. `python bench.py --summary` regenerates it.
+The results of every saved run are in link:report.adoc[`report.adoc`]: one section per run, with a table that has one column per model, and the list of what each model got wrong. `python bench.py --summary` regenerates it.
 
 === Full run
 
@@ -330,3 +331,7 @@ Linux, 18 Dec 2026, `ideal`, `quick`, 130 W charger, without thinking. Two runs 
 * The average power while working barely moved (36.5 W) and the generation speed did not change: the higher limit is only used in bursts.
 * Gemma and Flint are unaffected. They keep part of the model in RAM, so the CPU and the memory limit them, not the GPU power.
 * One run only. Grades moved within what quick runs move by themselves.
+
+== License
+
+MIT. See link:LICENSE[`LICENSE`].

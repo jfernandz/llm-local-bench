@@ -1,5 +1,5 @@
 = llm-local-bench: results
-Generated 2026-12-19 11:33 by bench.py 5.4
+Generated 2026-12-19 11:45 by bench.py 5.5
 :toc:
 
 Every section below is one run of the benchmark: the same questions and tasks given to each model, one model loaded at a time. The newest run comes first.
@@ -10,7 +10,6 @@ Every section below is one run of the benchmark: the same questions and tasks gi
 * "Thinking" columns appear only in runs of the `full` level, which measures each model with and without thinking.
 * Runs are only comparable when the first number of their benchmark version is the same.
 
-<<<
 == 20261219-1114-ideal-quick
 
 ArchLinux, 2026-12-19 11:14. Scenario `ideal`, level `quick`, benchmark version 5.4, charger 130 W, Ollama 0.40.23. No warnings.
@@ -42,7 +41,6 @@ ArchLinux, 2026-12-19 11:14. Scenario `ideal`, level `quick`, benchmark version 
 * *gemma4:12b-64k*: technical: `cron_count`, `umask`, `win_winrm_port`; scripting: `find_duplicates`.
 * *flint-1.1:64k*: technical: `chmod_octal`, `cidr_hosts`, `cidr_network`, `cron_count`, `grub_root_shell`, `journal_unit`, `kill_default`, `ps_listening`, `tar_xz`, `umask`, `win_ad_unlock`, `win_csv_filter`, `win_winrm_port`; agent: `find`.
 
-<<<
 == 20261219-0409-ideal-full
 
 ArchLinux, 2026-12-19 04:09. Scenario `ideal`, level `full`, benchmark version 5.4, charger 130 W, Ollama 0.40.23. 2 warnings: see the `.log` of the run.
@@ -78,7 +76,6 @@ ArchLinux, 2026-12-19 04:09. Scenario `ideal`, level `full`, benchmark version 5
 * *flint-1.1:64k*: technical: `cidr_network`, `cron_count`, `kill_default`, `systemd_enable_now`, `tar_xz`, `umask`, `win_ad_unlock`, `win_csv_filter`, `win_icacls_modify`, `win_robocopy_mirror`; scripting: `rotate_backups`; simple: `top_k_words`; medium: `cron_next`.
 * *flint-1.1:64k (thinking)*: technical: `journal_unit`, `ssh_forward`, `svn_verify`, `win_icacls_modify`; scripting: `rotate_backups`; medium: `justify_text`.
 
-<<<
 == 20261218-2149-ideal-quick
 
 ArchLinux, 2026-12-18 21:49. Scenario `ideal`, level `quick`, benchmark version 5.3, charger 130 W, Ollama 0.40.23. No warnings.
@@ -110,7 +107,6 @@ ArchLinux, 2026-12-18 21:49. Scenario `ideal`, level `quick`, benchmark version 
 * *gemma4:12b-64k*: technical: `cron_count`, `umask`, `win_winrm_port`.
 * *flint-1.1:64k*: technical: `chmod_octal`, `cidr_network`, `cron_count`, `git_soft_reset`, `grub_root_shell`, `journal_unit`, `raid5`, `svn_verify`, `umask`, `win_ad_unlock`, `win_csv_filter`, `win_icacls_modify`, `win_robocopy_mirror`; scripting: `find_duplicates`, `rotate_backups`; simple: `to_snake_case`; agent: `find`.
 
-<<<
 == 20261218-2124-ideal-quick
 
 ArchLinux, 2026-12-18 21:24. Scenario `ideal`, level `quick`, benchmark version 5.1, charger 130 W, Ollama 0.40.23. No warnings.
